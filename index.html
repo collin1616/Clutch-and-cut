@@ -113,6 +113,9 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 10px;color:var(--a
   #side button{height:34px;padding:0 10px;font-size:12px}
   #buddy{bottom:calc(min(120px,32vh) + env(safe-area-inset-bottom))}
 }
+body.man .gear{width:clamp(56px,16vw,86px);height:clamp(60px,16vw,78px);font-size:28px;border-radius:14px}
+body.man .gear small{font-size:12px}
+@media (orientation:landscape) and (max-height:500px){body.man .gear{width:clamp(60px,12vw,86px);height:clamp(48px,19vh,74px)}}
 @media (prefers-reduced-motion:reduce){#eng.on{animation:none}#buddy.talk .mur{animation:none}#say{transition:none}}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
@@ -323,7 +326,7 @@ const TUNE=[
   // chassis
   {s:'Chassis',k:'tire',n:'Tires',o:['Drift','Street','Sport','Slicks'],v:[.8,1,1.08,1.16],d:1},
   {s:'Chassis',k:'susp',n:'Suspension',o:['Soft','Stock','Sport','Coilovers'],v:[0,1,2,3],d:1,note:'Stiffer = quicker lane changes, less body roll, lower ride.'},
-  {s:'Chassis',k:'brk',n:'Brakes',o:['Stock','Sport','Big brake kit'],v:[10,11.5,13],d:0},
+  {s:'Chassis',k:'brk',n:'Brakes',o:['Stock','Sport','Big brake kit'],v:[11.5,13,14.5],d:0},
   {s:'Chassis',k:'aero',n:'Aero',o:['None','Front lip','Big wing'],v:[0,1,2],d:0,bike:0,note:'Downforce adds grip at speed but costs a little top speed.'},
   {s:'Chassis',k:'wt',n:'Weight',o:['Stock','Light','Stripped'],v:[1,.9,.8],d:0},
   // looks
@@ -630,7 +633,7 @@ $('tmode').addEventListener('click',()=>setMode(!auto));
 function setMode(a){
   auto=a;store('cc-auto',a?'1':'0');
   $('mode').firstChild.textContent=a?'Auto ':'Manual ';$('tmode').textContent='Gearbox: '+(a?'automatic':'manual');
-  $('clutch').classList.toggle('dim',a);
+  $('clutch').classList.toggle('dim',a);document.body.classList.toggle('man',!a);placeBuddy();
   if(P){P.shT=0;P.shTo=0;P.clutch=0;if(a&&!P.on&&P.gi>=2)P.gi=1}
   if(state==='play')pop(a?'Automatic':'Manual','#fff');
 }
@@ -739,7 +742,7 @@ function ignite(){
 function spawn(init){
   if(OFF())return;
   const ln=Math.floor(Math.random()*LANES);
-  const truck=ln>=2&&Math.random()<.22,cop=!truck&&time>copCD&&!chase.on&&traffic.filter(o=>o.cop&&!o.chase).length<2&&Math.random()<.22,agg=!truck&&!cop&&Math.random()<.1;
+  const truck=ln>=2&&Math.random()<.22,cop=!truck&&time>copCD&&!chase.on&&!raceCalm()&&traffic.filter(o=>o.cop&&!o.chase).length<2&&Math.random()<.22,agg=!truck&&!cop&&Math.random()<.1;
   const D=DENS[densI],want=(truck?rnd(20,23):(31.5-ln*2.7)+rnd(-2,2))*D.sp*(agg?1.13:1);
   const ahead=AHEAD,behind=BEHIND;
   let z;
@@ -757,6 +760,7 @@ function spawn(init){
     col:truck?'#c8ccd2':cop?'#14161b':COLS[Math.floor(Math.random()*COLS.length)],cop,agg,wd:Math.random()*6,bc:rnd(4,20),bk:0,
     cd:rnd(1,4),sig:0,sigT:0,sigTo:0,brake:false,flash:0,side:Math.sign(z-P.z)||1,style:pu?'pickup':undefined});
 }
+const raceCalm=()=>race.on&&(!race.go||time<race.goT+15); // no police while a race gets going
 const raceClr=()=>race.on&&race.lanes&&(!race.go||time<race.goT+6); // the road opens up for the start of a race
 function laneFree(l,c){
   const x=lc(l);
@@ -841,7 +845,7 @@ function upTraffic(dt){
       }else{
         if(jump&&!race.jmp){race.jmp=1;say(pick(['They jumped the start! Cheaters!','Hey! They went early!']),1,true,'rjmp',5)}
         const lead=c.z>P.z,pl=laneOf(P.x),behindP=!lead&&Math.abs(c.x-P.x)<1.6&&P.z-c.z>4&&P.z-c.z<35;
-        let band=1+clamp((P.z-c.z)/450,-.1,.1)+(behindP?.05:0); // a little rubber band, plus your slipstream
+        let band=1+clamp((P.z-c.z)/500,-.06,.06)+(behindP?.04:0); // a little rubber band, plus your slipstream
         const wnt=c.rTop*band;
         a=Math.min(c.rG,c.rP/(car.mass*Math.max(c.v,4)))*band-(car.cd||.42)*c.v*c.v/car.mass;
         if(c.v>wnt)a=Math.min(a,(wnt-c.v)*1.5);
@@ -852,8 +856,9 @@ function upTraffic(dt){
         if(c.lf>0){c.lf-=dt;a=Math.min(a,-.6)}
         // pick a lane the way a player does: look for the most room, cut through gaps, block you, draft you
         if(c.cd<=0&&Math.abs(c.x-c.tx)<.5){
-          c.cd=rnd(.2,.55)*(1.3-B.agg);
-          let best=c.lane,bs=-1e9;const here=roomIn(c.lane,c);
+          c.cd=rnd(.4,1)*(1.3-B.agg);
+          let best=c.lane,bs=-1e9;const here=roomIn(c.lane,c);const why=here<70+c.v*2||B.blk&&c.z>P.z||B.draft&&c.z<P.z;
+          if(why)
           for(const l of [c.lane,c.lane-1,c.lane+1]){
             if(l<0||l>=LANES||l!==c.lane&&!raceFree(l,c,B.agg))continue;
             let sc=Math.min(roomIn(l,c),220)+(l===c.lane?B.stick:0)+rnd(0,B.chaos);
@@ -867,13 +872,19 @@ function upTraffic(dt){
           }
         }
       }
-      const s=3+c.v*(.32-.12*B.agg);if(gap<s)a=Math.min(a,-10*(1-gap/s)-1);
+      if(!go){const s0=3+c.v*.32;if(gap<s0)a=Math.min(a,-10*(1-gap/s0)-1)}
+      else{ // brake like a driver: ease down to the car ahead's speed instead of slamming the pedal
+        const cl=Math.max(0,c.v-lv),room=Math.max(gap-2-c.v*(.12-.06*B.agg),.5);
+        const need=cl*cl/(2*room);if(need>1.6+2*B.agg)a=Math.min(a,-need*1.25); // waits, then brakes firmly but smoothly
+        if(gap<2+c.v*.1)a=Math.min(a,cl>0?-9:0); // too close: hard brake only while still closing in
+      }
+      a=clamp(a,-10,10);c.ra=(c.ra||0)+clamp(a-(c.ra||0),-30*dt,30*dt);a=c.ra; // no instant jumps in acceleration
       c.v=Math.max(0,c.v+a*dt);c.brake=a<-1;c.z+=c.v*dt;c.flash=Math.max(0,c.flash-dt);c.sig=0;
       {const w0=3.2+.9*B.agg,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-9-4*B.agg,9+4*B.agg);c.lv=clamp((c.lv||0)+al*dt,-5-1.5*B.agg,5+1.5*B.agg);c.x+=c.lv*dt}
       continue;
     }
     // drivers are not robots: their cruising speed drifts, some brake-check, some skip the blinker
-    const wnt=c.want*(1+.07*Math.sin(time*.21+c.wd*4))*(raceClr()&&race.lanes.includes(c.lane)&&c.z>P.z-6?1.3:1); // stuck in a racing lane: they hurry out of the way
+    const wnt=c.want*(1+.07*Math.sin(time*.21+c.wd*4))*(raceClr()&&race.lanes.includes(c.lane)&&c.z>P.z-6?1.25:1); // stuck in a racing lane: they hurry out of the way
     const s=2.5+c.v*1.1+c.v*(c.v-lv)/(2*Math.sqrt(2.2*4));
     let a=2.2*(1-(c.v/wnt)**4-(Math.max(s,0)/Math.max(gap,.1))**2);
     c.bc-=dt;
@@ -1006,7 +1017,7 @@ function copUpdate(dt){
     if(!c.ah)continue; // a cop that came up from behind never saw you pass
     if(!c.pass){c.pass=time;c.pk=kmh} // you just went by them: they clock your speed as you pass
     const since=time-c.pass;
-    if(since>.6&&since<5&&dz>-110&&(c.pk>120||kmh>135))startChase(c); // a beat later, the lights come on
+    if(since>.6&&since<5&&dz>-110&&!raceCalm()&&(c.pk>120||kmh>135))startChase(c); // a beat later, the lights come on
   }
   if(!chase.on)return;
   chase.t+=dt;
@@ -1077,7 +1088,7 @@ function torque(r){return Math.max(car.min,car.pk-((r-car.rpk)/1000)**2*car.k)*(
 function sim(dt){
   if(!auto)P.clutch=clu()?Math.min(1,P.clutch+dt*7):Math.max(0,P.clutch-dt*1.25);
   P.thr+=((gas()?1:0)-P.thr)*Math.min(1,dt*(car.thrR||10));
-  P.brk+=((brk()?1:0)-P.brk)*Math.min(1,dt*(brk()?8:14));
+  P.brk+=((brk()?1:0)-P.brk)*Math.min(1,dt*(brk()?20:14));
   const FD=car.fd,M=car.mass,r=car.rat[P.gi],wc=P.vw/(2*Math.PI*RW)*60*r*FD;P.wc=wc;
   if(auto){ // torque-converter style auto clutch with quick shifts
     let tgt;
@@ -1127,7 +1138,7 @@ function sim(dt){
   P.vw+=(F-fx)/(car.wm||(car.drive==='A'?90:60))*dt;   // driven wheels + driveline as an equivalent mass
   const drag=(car.cd||.42)*P.v*Math.abs(P.v);
   const a=(fx-drag)/M-(OFF()?9.81*P.slope/Math.sqrt(1+P.slope*P.slope)+Math.sign(P.v)*(.2+Math.abs(P.v)*.012):0);P.v+=a*dt;P.ax+=(a-P.ax)*Math.min(1,dt*20);
-  const BD=Math.min((car.brkD||10)*(rain?.85:1),9.81*car.grip*WET*1.06*(1-clamp((M-1600)/9000,0,.18))),dec=(P.brk*BD+.15)*dt; // brakes can't stop harder than the tires grip
+  const BD=Math.min((car.brkD||10)*(rain?.85:1),9.81*car.grip*WET*1.2*(1-clamp((M-1600)/9000,0,.18))),dec=(P.brk*BD+.15)*dt; // brakes can't stop harder than the tires grip
   P.v=Math.abs(P.v)<=dec?0:P.v-Math.sign(P.v)*dec;
   const decw=P.brk*BD*dt;P.vw=Math.abs(P.vw)<=decw?0:P.vw-Math.sign(P.vw)*decw;
   if(Math.abs(P.v)<.05&&Math.abs(F)<1&&Math.abs(P.vw)<.3)P.vw=P.v;
@@ -1160,17 +1171,17 @@ function sim(dt){
      at high speed take longer because the same grip has to bend a faster car. */
   if(!P.spin){
     const av=Math.abs(P.v),WB=car.wb||car.l*.58,lv0=P.lv,lat=car.lat||1;
-    const kp=(1.9+Math.min(av,35)*.03)*lat,vmL=Math.min(av*.62,2.8+av*.17)*(OFF()?1.25:1);
-    const lvD=clamp((P.tx-P.x)*kp,-vmL,vmL),va=Math.max(av,.5);
+    const kp=(4+Math.min(av,35)*.055)*lat,vmL=Math.min(av*.85,4.5+av*.26)*(OFF()?1.25:1);
+    const lvD=clamp((P.tx-P.x-(P.lv||0)*.08)*kp,-vmL,vmL),va=Math.max(av,.5); // looks ahead: eases off as the car arrives, so quick cuts don't overshoot
     const hd=Math.asin(clamp(P.lv/va,-.9,.9)),hdD=Math.asin(clamp(lvD/va,-.9,.9));
     const sMax=(car.bike?.45:.6)/(1+(av/24)**2);
     const ine=clamp(Math.sqrt(1500/M),.68,1.15); // heavier cars turn in more lazily
-    const sT=clamp(Math.atan((hdD-hd)*(5.4+lat)*ine*WB/Math.max(av,1.5)),-sMax,sMax),sr=(car.bike?3.2:2.4)*ine*dt;
+    const sT=clamp(Math.atan((hdD-hd)*(6.6+lat)*ine*WB/Math.max(av,1.5)),-sMax,sMax),sr=(car.bike?6:6)*ine*dt;
     P.sa=(P.sa||0)+clamp(sT-(P.sa||0),-sr,sr);
     let yr=av*Math.tan(P.sa)/WB;
     const u=clamp(Math.abs(fx)/Math.max(mu,1),0,1),bu=clamp(P.brk*BD/(9.81*car.grip),0,1);
     const circ=Math.sqrt(Math.max(.12,1-(car.drive==='F'?.7:car.drive==='A'?.35:.2)*u*u-.5*bu*bu));
-    const ayM=(9.81*car.grip*1.15*lat*(car.bike?1.05:1)+(car.df||0)*av*av*car.grip/M)*(rain?.82:1)*(OFF()?.78:1)*(P.drift>.3?.85:1)*circ;
+    const ayM=(9.81*car.grip*1.9*lat*(car.bike?1.05:1)+(car.df||0)*av*av*car.grip/M)*(rain?.82:1)*(OFF()?.78:1)*(P.drift>.3?.85:1)*circ;
     const rMax=ayM/Math.max(av,.1);P.under=Math.abs(yr)>rMax?1:0;if(P.under)yr=Math.sign(yr)*rMax;
     if(av>.3){const h2=clamp(hd+yr*dt,-1.1,1.1);P.lv=av*Math.sin(h2)}else P.lv*=1-Math.min(1,dt*8);
     P.x+=P.lv*dt;
