@@ -442,7 +442,7 @@ function checkGoals(){
 function buildGoals(){const ag=activeGoals();
   $('goals').innerHTML=`<div class="gl">${gDone.size} of ${GOALS.length} done · each one is worth 2,000 points</div>`+(ag.length?ag.map(g=>`<div class="gi">○ ${g.n}</div>`).join(''):'<div class="gi">All goals done! You and Murphy are legends.</div>')}
 /* street races: now and then a driver beside you wants to race */
-let race={on:false},inv=null,raceCD=18;
+let race={on:false},inv=null,raceCD=rnd(12,50);
 let best=+(store('cc-best')||0),auto=true,fl=[],smoke=[],skids=[],deb=[],spk=[],crashT=0,crashWhy='',asphalt=null;
 const keys=new Set(),hold={};
 
@@ -456,7 +456,7 @@ addEventListener('resize',resize);resize();
 function reset(){
   const l0=laneMax();P={lane:l0,x:laneX(l0),tx:laneX(l0),z:0,v:0,gi:auto?2:1,rpm:900,on:true,clutch:0,thr:0,brk:0,l:car.l,w:car.w,lcPend:false,col:car.col,boost:0,pthr:0,vx:0,dF:0,dR:0,cut:false,launch:false,vw:0,ax:0,slip:0,sq:0,yaw:0,yr:0,spin:0,spinT:0,vtec:false,vT:-9,ae:0,shT:0,shTo:0,man:0,shDn:false,cslip:0,wc:0,flash:0,hiT:-9,drift:0,dDir:0,lv:0,steer:0,dT:0,whA:0,wT:0,under:1,nos:1,nosOn:false,splitT:0,pitd:false,la:0,top:0,esc:0,hp:100,pw:1,misT:0,hitT:-9,y:0,slope:0,sx:0,st:0};$('nos').hidden=!car.nosHp;$('spl').hidden=!car.split;fl=[];smoke=[];skids=[];deb=[];spk=[];crashT=0;
   traffic=[];score=0;combo=1;comboT=0;pops=[];shake=0;time=0;chase={on:false,t:0,bust:0,re:0,near:999};copCD=0;
-  run={cuts:0,shaves:0,horn:0,drift:0,raceW:0,goals:[]};race={on:false};inv=null;raceCD=18;offHit={};$('race').hidden=true;
+  run={cuts:0,shaves:0,horn:0,drift:0,raceW:0,goals:[]};race={on:false};inv=null;raceCD=rnd(12,50);offHit={};$('race').hidden=true;
   const D=DENS[densI];for(let i=0;i<D.c*6&&traffic.length<Math.round(D.c*.85);i++)spawn(true);
 }
 
@@ -866,6 +866,16 @@ function upTraffic(dt){
       a=clamp(a,-12,9);c.v=Math.min(Math.max(0,c.v+a*dt),Math.max(chase.pv||P.v,9));c.brake=a<-1;c.z+=c.v*dt;c.flash=.3;c.sig=0;
       {const w0=c.pitGo?4.2:3.4,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-12,12);c.lv=clamp((c.lv||0)+al*dt,-5,5);c.x+=c.lv*dt}continue;
     }
+    if(c.chal&&!c.race){
+      const pl=laneOf(P.x);let tl=pl+c.cs;if(tl<0||tl>=LANES){c.cs=-c.cs;tl=pl+c.cs}
+      c.cd-=dt;if(c.cd<=0&&Math.abs(c.x-c.tx)<.3&&tl!==c.lane){c.cd=.5;const l=c.lane+Math.sign(tl-c.lane);if(laneFree(l,c)){c.lane=l;c.tx=lc(l)}}
+      const wnt=Math.max(0,P.v+clamp((P.z-c.z)*.9,-8,15));let a=clamp((wnt-c.v)*2.2,-7,6);
+      const cl=Math.max(0,c.v-lv),need=cl*cl/(2*Math.max(gap-3-c.v*.15,.5));if(need>2)a=Math.min(a,-need*1.3);
+      const s0=3+c.v*.3;if(gap<s0)a=Math.min(a,-9*(1-gap/s0)-1);
+      c.v=Math.max(0,c.v+a*dt);c.brake=a<-1;c.z+=c.v*dt;c.flash=Math.max(0,c.flash-dt);c.sig=0;
+      {const w0=3,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-8,8);c.lv=clamp((c.lv||0)+al*dt,-5,5);c.x+=c.lv*dt}
+      continue;
+    }
     if(c.race){ // a street racer: lines up beside you, then drives like a person would
       const B=c.brain,jump=B.jump&&race.on&&!race.go&&!race.lu&&race.cn===1&&race.t>2.7;
       const go=race.on&&(race.go||jump)&&time>=(race.goT||0)+B.react*(race.go?1:0);
@@ -982,19 +992,33 @@ function raceTick(dt){
     return;
   }
   if(inv){
-    if(time>inv.t||inv.c.wreck||!traffic.includes(inv.c)||chase.on){inv=null;$('race').hidden=true;raceCD=time+25}
-    else if(Math.floor(time*2.5)%2)inv.c.flash=.25;
+    const c=inv.c;
+    if(time>inv.t||c.wreck||!traffic.includes(c)||chase.on){if(inv.app&&time>inv.t&&!chase.on)say(pick(['Guess they could not catch us!','They gave up. Too slow!']),0,true,'rgive',6);c.chal=0;inv=null;$('race').hidden=true;raceCD=time+rnd(20,70);return}
+    if(inv.app){ // still pulling up beside us
+      if(Math.abs(c.z-P.z)<3.5&&Math.abs(Math.abs(c.x-P.x)-LW)<.8){inv.app=false;inv.t=time+9;$('race').hidden=false;pop('Race challenge! Tap Race or G','#ffd23a');
+        say(pick(["They pulled up right next to us and they're revving! Tap Race (G)!","This one wants to race! Tap Race (G)!"]),1,true,'rinv',8)}
+      else if(c.z<P.z-8&&Math.random()<dt*2)c.flash=.2; // flashing their lights as they come up
+      return;
+    }
+    if(Math.floor(time*2.5)%2)c.flash=.25;
     return;
   }
   if(time<raceCD||chase.on||P.v<10||Math.random()>dt*.4)return;
-  const c=traffic.find(o=>!o.truck&&!o.cop&&!o.wreck&&!o.chase&&!(o.bk>0)&&o.z>P.z-16&&o.z<P.z+8&&Math.abs(o.x-P.x)>2&&Math.abs(o.x-P.x)<4.6);
+  const ok=o=>!o.truck&&!o.cop&&!o.wreck&&!o.chase&&!o.race&&!(o.bk>0);
+  if(Math.random()<.6){ // someone comes up from behind to line up with you
+    const cs=traffic.filter(o=>ok(o)&&o.z<P.z-20&&o.z>P.z-110);
+    if(cs.length){const c=cs[Math.floor(Math.random()*cs.length)];c.chal=1;c.cs=Math.sign(c.x-P.x)||(Math.random()<.5?-1:1);c.sig=0;c.bk=0;
+      inv={c,t:time+20,app:true};say(pick(['Someone is coming up fast behind us...','Headlights in the mirror! I think they want to race.']),0,true,'rapp',8);return}
+  }
+  const c=traffic.find(o=>ok(o)&&o.z>P.z-16&&o.z<P.z+8&&Math.abs(o.x-P.x)>2&&Math.abs(o.x-P.x)<4.6);
   if(!c)return;
+  c.chal=1;c.cs=Math.sign(c.x-P.x)||1;
   inv={c,t:time+9};$('race').hidden=false;pop('Race challenge! Tap Race or G','#ffd23a');
   say('That driver is revving at us! They want to race. Tap Race (G)!',1,true,'rinv',8);
 }
 function acceptRace(){
-  if(!inv||race.on||state!=='play')return;const c=inv.c,st=tuneStats(car);inv=null;$('race').hidden=true;
-  c.race=1;c.want0=c.want;c.sig=0;c.bk=0;const sk=rnd(.86,.97);c.rTop=clamp(st.top/3.6*sk,38,90);c.rP=st.hp*745.7*.8*sk;c.rG=car.grip*9.81*(car.drive==='A'?.62:.5);
+  if(!inv||inv.app||race.on||state!=='play')return;const c=inv.c,st=tuneStats(car);inv=null;$('race').hidden=true;
+  c.chal=0;c.race=1;c.want0=c.want;c.sig=0;c.bk=0;const sk=rnd(.86,.97);c.rTop=clamp(st.top/3.6*sk,38,90);c.rP=st.hp*745.7*.8*sk;c.rG=car.grip*9.81*(car.drive==='A'?.62:.5);
   // every racer is a different driver: bold or careful, quick or slow off the line, steady or sloppy
   const agg=Math.random();c.brain={agg,risk:agg*rnd(.03,.12),react:rnd(.05,.5),jump:Math.random()<.1,shift:rnd(.15,.35),miss:rnd(0,.15),nerve:rnd(0,.35),
     stick:rnd(12,45)*(1.3-agg),chaos:rnd(5,40),blk:Math.random()<.25+.4*agg,draft:Math.random()<.6};
@@ -1006,7 +1030,7 @@ function acceptRace(){
   pop('Lining up...','#ffd23a');say('They\'re pulling up beside us. Wait for GO, then floor it!',1,true);
 }
 function endRace(win,why){
-  const c=race.c;race={on:false};raceCD=time+30;
+  const c=race.c;race={on:false};raceCD=time+rnd(25,90);
   if(c){c.race=0;c.agg=true;c.want=Math.max(c.want0||30,c.v*.9)}
   if(win){stats.raceW++;store('cc-racew',String(stats.raceW));run.raceW++;award('Race win',2500);pop(why||'You won the race!','#7cf0a0');say(pick(['We won! Best driver ever!','Winner winner, kibble dinner!','Eat our dust!']),1,true)}
   else{pop(why||'They won the race','#ff9a7a');say(pick(['Aww, they beat us. Rematch next time!','So close! Tune the car and try again.']),1,true)}
