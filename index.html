@@ -381,7 +381,7 @@ function fiMult(c,r,b){ // torque multiplier from boost b (0..1) at rpm r; bl = 
 }
 let car=null;
 const COLS=['#e9ecf1','#b9c0c9','#2a2e35','#2f5fc4','#1f6b55','#7d1f2b','#e2b93b','#5b6470','#d9d4c7','#3a7fd0'];
-const clamp=(v,a,b)=>v<a?a:v>b?b:v,lc=i=>LW*(i+.5),rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lc=i=>LW*(i+.5),rnd=(a,b)=>a+Math.random()*(b-a),laneOf=x=>clamp(Math.round(x/LW-.5),0,LANES-1);
 const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -746,6 +746,10 @@ function spawn(init){
   if(init)z=P.z+25+Math.random()*(AHEAD+50);
   else if(P.v<12||want<P.v)z=P.z+ahead+25+Math.random()*120;
   else z=P.z-behind-10-Math.random()*25;
+  if(race.on&&race.lanes&&z>P.z){
+    if(raceClr()&&race.lanes.includes(ln))return; // keep the racing lanes clear at first
+    if(race.go){const occ=new Set([ln]);for(const o of traffic)if(!o.race&&!o.wreck&&Math.abs(o.z-z)<22)occ.add(o.lane);if(occ.size>=LANES)return} // never a wall: always a gap to cut through
+  }
   const pu=!truck&&!cop&&Math.random()<.14,l=truck?rnd(10,13):pu?rnd(5.6,5.9):rnd(4.1,4.9),w=truck?2.45:pu?rnd(1.98,2.06):rnd(1.72,1.95);
   for(const o of traffic.concat([P]))
     if((Math.abs(o.x-lc(ln))<2.6||Math.abs(o.tx-lc(ln))<2.6)&&Math.abs(o.z-z)<(o.l+l)/2+D.gap)return;
@@ -753,6 +757,7 @@ function spawn(init){
     col:truck?'#c8ccd2':cop?'#14161b':COLS[Math.floor(Math.random()*COLS.length)],cop,agg,wd:Math.random()*6,bc:rnd(4,20),bk:0,
     cd:rnd(1,4),sig:0,sigT:0,sigTo:0,brake:false,flash:0,side:Math.sign(z-P.z)||1,style:pu?'pickup':undefined});
 }
+const raceClr=()=>race.on&&race.lanes&&(!race.go||time<race.goT+6); // the road opens up for the start of a race
 function laneFree(l,c){
   const x=lc(l);
   for(const o of traffic.concat([P])){
@@ -761,6 +766,18 @@ function laneFree(l,c){
     const dz=o.z-c.z,back=12+Math.max(0,o.v-c.v)*2.2+(o.l+c.l)/2;
     if(dz>-back&&dz<16+(o.l+c.l)/2)return false;
   }
+  return true;
+}
+function roomIn(l,c){ // free road ahead of c in lane l, counting how fast the car in front is going
+  const x=lc(l);let r=400;
+  for(const o of traffic.concat([P])){if(o===c||o.z<=c.z)continue;if(Math.abs(o.x-x)>2.3&&Math.abs(o.tx-x)>2.3)continue;
+    const d=o.z-c.z-(o.l+c.l)/2+(o.v-c.v)*1.5;if(d<r)r=d}
+  return r;
+}
+function raceFree(l,c,agg){ // a racer takes tighter gaps than normal traffic, the bolder the tighter
+  const x=lc(l);
+  for(const o of traffic.concat([P])){if(o===c)continue;if(Math.abs(o.x-x)>2.4&&Math.abs(o.tx-x)>2.4)continue;
+    const dz=o.z-c.z,L=(o.l+c.l)/2;if(dz>-(L+4+Math.max(0,o.v-c.v)*1.3)&&dz<L+7-3*agg+Math.max(0,c.v-o.v)*.5)return false}
   return true;
 }
 function copFree(l,c){ // can a chasing cop move into lane l (ignores the player)
@@ -812,20 +829,51 @@ function upTraffic(dt){
       a=clamp(a,-12,9);c.v=Math.min(Math.max(0,c.v+a*dt),Math.max(chase.pv||P.v,9));c.brake=a<-1;c.z+=c.v*dt;c.flash=.3;c.sig=0;
       {const w0=c.pitGo?4.2:3.4,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-12,12);c.lv=clamp((c.lv||0)+al*dt,-5,5);c.x+=c.lv*dt}continue;
     }
-    if(c.race){ // a street racer: matches you during the countdown, then floors it and weaves through traffic
-      const go=race.on&&race.go;
-      // it drives a car as quick as yours: traction-limited off the line, then power over speed, minus drag
-      const band=1+clamp((P.z-c.z)/450,-.1,.1),wnt=go?c.rTop*band:Math.max(0,P.v+clamp((P.z-c.z)*.6,-3,3));
-      let a=go?Math.min(c.rG,c.rP/(car.mass*Math.max(c.v,4)))*band-(car.cd||.42)*c.v*c.v/car.mass:clamp((wnt-c.v)*1.5,-6,4);
-      if(go&&c.v>wnt)a=Math.min(a,(wnt-c.v)*1.5);
-      const s=3+c.v*.32;if(gap<s)a=Math.min(a,-10*(1-gap/s)-1);
-      c.v=Math.max(0,c.v+a*dt);c.brake=a<-1;c.z+=c.v*dt;c.flash=Math.max(0,c.flash-dt);c.sig=0;c.cd-=dt;
-      if(go&&c.cd<=0&&Math.abs(c.x-c.tx)<.5&&gap<25+c.v*.9){c.cd=.35;const opts=[c.lane-1,c.lane+1].filter(l=>l>=0&&l<LANES&&laneFree(l,c));if(opts.length){c.lane=opts[Math.floor(Math.random()*opts.length)];c.tx=lc(c.lane)}}
-      {const w0=3.2,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-9,9);c.lv=clamp((c.lv||0)+al*dt,-5,5);c.x+=c.lv*dt}
+    if(c.race){ // a street racer: lines up beside you, then drives like a person would
+      const B=c.brain,jump=B.jump&&race.on&&!race.go&&!race.lu&&race.cn===1&&race.t>2.7;
+      const go=race.on&&(race.go||jump)&&time>=(race.goT||0)+B.react*(race.go?1:0);
+      let a;c.cd-=dt;
+      if(!go){ // roll up alongside, front bumpers even, and hold it there through the countdown
+        const tl=race.rl!==undefined?race.rl:c.lane;
+        if(c.cd<=0&&Math.abs(c.x-c.tx)<.3&&tl!==c.lane){c.cd=.3;const l=c.lane+Math.sign(tl-c.lane);if(raceFree(l,c,0)){c.lane=l;c.tx=lc(l)}}
+        const wnt=Math.max(0,P.v+clamp((P.z-c.z)*.9,-12,20));a=clamp((wnt-c.v)*2.5,-9,9); // punches it to catch up to you
+        if(race.on&&!race.go&&!race.lu&&Math.random()<dt*3)c.flash=.15; // revving at you
+      }else{
+        if(jump&&!race.jmp){race.jmp=1;say(pick(['They jumped the start! Cheaters!','Hey! They went early!']),1,true,'rjmp',5)}
+        const lead=c.z>P.z,pl=laneOf(P.x),behindP=!lead&&Math.abs(c.x-P.x)<1.6&&P.z-c.z>4&&P.z-c.z<35;
+        let band=1+clamp((P.z-c.z)/450,-.1,.1)+(behindP?.05:0); // a little rubber band, plus your slipstream
+        const wnt=c.rTop*band;
+        a=Math.min(c.rG,c.rP/(car.mass*Math.max(c.v,4)))*band-(car.cd||.42)*c.v*c.v/car.mass;
+        if(c.v>wnt)a=Math.min(a,(wnt-c.v)*1.5);
+        // a person shifts gears (and now and then fluffs one), and sometimes lifts for no good reason
+        if(c.gr<5&&c.v>c.rTop*[.3,.45,.6,.74,.87][c.gr]){c.gr++;const miss=Math.random()<B.miss;c.shT=B.shift*(miss?3.5:1);if(miss&&Math.abs(c.z-P.z)<80)say(pick(['They missed a shift!','Ha, they fumbled a gear!']),0,true,'rmiss',8)}
+        c.nxL-=dt;if(c.nxL<=0){c.nxL=rnd(5,13);if(Math.random()<B.nerve)c.lf=rnd(.3,.9)}
+        if(c.shT>0){c.shT-=dt;a=Math.min(a,.3)}
+        if(c.lf>0){c.lf-=dt;a=Math.min(a,-.6)}
+        // pick a lane the way a player does: look for the most room, cut through gaps, block you, draft you
+        if(c.cd<=0&&Math.abs(c.x-c.tx)<.5){
+          c.cd=rnd(.2,.55)*(1.3-B.agg);
+          let best=c.lane,bs=-1e9;const here=roomIn(c.lane,c);
+          for(const l of [c.lane,c.lane-1,c.lane+1]){
+            if(l<0||l>=LANES||l!==c.lane&&!raceFree(l,c,B.agg))continue;
+            let sc=Math.min(roomIn(l,c),220)+(l===c.lane?B.stick:0)+rnd(0,B.chaos);
+            if(B.blk&&lead&&l===pl&&c.z-P.z>5&&c.z-P.z<30)sc+=45; // block the lane you're in
+            if(B.draft&&!lead&&l===pl&&P.z-c.z>6&&P.z-c.z<40&&here>40)sc+=30; // tuck in behind you to draft
+            if(sc>bs){bs=sc;best=l}
+          }
+          if(best!==c.lane){
+            if(here<25+c.v*.5&&Math.abs(c.z-P.z)<70&&Math.random()<.35)say(pick(['Whoa, did you see that cut?!','They threaded that gap!','That racer is nuts!']),0,true,'rcut',9);
+            c.lane=best;c.tx=lc(best);
+          }
+        }
+      }
+      const s=3+c.v*(.32-.12*B.agg);if(gap<s)a=Math.min(a,-10*(1-gap/s)-1);
+      c.v=Math.max(0,c.v+a*dt);c.brake=a<-1;c.z+=c.v*dt;c.flash=Math.max(0,c.flash-dt);c.sig=0;
+      {const w0=3.2+.9*B.agg,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-9-4*B.agg,9+4*B.agg);c.lv=clamp((c.lv||0)+al*dt,-5-1.5*B.agg,5+1.5*B.agg);c.x+=c.lv*dt}
       continue;
     }
     // drivers are not robots: their cruising speed drifts, some brake-check, some skip the blinker
-    const wnt=c.want*(1+.07*Math.sin(time*.21+c.wd*4));
+    const wnt=c.want*(1+.07*Math.sin(time*.21+c.wd*4))*(raceClr()&&race.lanes.includes(c.lane)&&c.z>P.z-6?1.3:1); // stuck in a racing lane: they hurry out of the way
     const s=2.5+c.v*1.1+c.v*(c.v-lv)/(2*Math.sqrt(2.2*4));
     let a=2.2*(1-(c.v/wnt)**4-(Math.max(s,0)/Math.max(gap,.1))**2);
     c.bc-=dt;
@@ -843,11 +891,14 @@ function upTraffic(dt){
         c.cd=rnd(1,2.5)*(c.agg?.6:1);
         // pull over for a police car coming up behind
         const yield_=chase.on&&traffic.some(o=>o.chase&&o.z<c.z&&c.z-o.z<45&&Math.abs(o.x-c.x)<1.8);
+        const rc=raceClr()&&c.z>P.z-6,clr=rc&&race.lanes.includes(c.lane); // move out of the racers' way
+        let tgt=-1;if(clr){let bd=9;for(let l=0;l<LANES;l++)if(!race.lanes.includes(l)&&!(c.truck&&l<2)&&Math.abs(l-c.lane)<bd){bd=Math.abs(l-c.lane);tgt=l}}
         const blocked=gap<45&&wnt-c.v>2,whim=Math.random()<(c.agg?.3:.12);
-        if(blocked||whim||yield_){
-          const opts=[c.lane-1,c.lane+1].filter(l=>l>=0&&l<LANES&&!(c.truck&&l<2)&&laneFree(l,c));
+        if(clr)c.cd=.4;
+        if(blocked||whim||yield_||clr&&tgt>=0){
+          const opts=(clr?[c.lane+Math.sign(tgt-c.lane)]:[c.lane-1,c.lane+1]).filter(l=>l>=0&&l<LANES&&!(c.truck&&l<2)&&!(rc&&!clr&&race.lanes.includes(l))&&laneFree(l,c));
           if(opts.length){c.sigTo=opts[Math.floor(Math.random()*opts.length)];c.sig=c.sigTo<c.lane?-1:1;
-            const nb=!yield_&&Math.random()<(c.agg?.45:.15);c.nb=nb?1:0;c.sigT=nb?rnd(0,.2):yield_?.5:1}
+            const nb=!yield_&&!clr&&Math.random()<(c.agg?.45:.15);c.nb=nb?1:0;c.sigT=nb?rnd(0,.2):yield_||clr?.45:1}
         }
       }
     }
@@ -856,14 +907,23 @@ function upTraffic(dt){
   }
   const top=P.z+AHEAD+220,bot=P.z-BEHIND-90;
   traffic=traffic.filter(c=>c.race?Math.abs(c.z-P.z)<1500:c.z<top&&c.z>(c.chase?P.z-320:bot));
-  for(let i=0;i<3&&traffic.length<DENS[densI].c;i++)spawn(false);
+  const cap=DENS[densI].c*(raceClr()?.6:race.on&&race.go?Math.min(1,.6+(time-race.goT-6)*.05):1);for(let i=0;i<3&&traffic.length<cap;i++)spawn(false);
 }
 /* ---------- street races ---------- */
 function raceTick(dt){
   if(OFF()||state!=='play')return;
   if(race.on){
     const c=race.c;race.t+=dt;
-    if(!race.go){const n=3-Math.floor(race.t);if(n!==race.cn){race.cn=n;if(n>0){pop(String(n),'#ffd23a');clunk()}else{race.go=true;race.fin=Math.max(P.z,c.z)+2000;pop('GO!','#7cf0a0');say('GO GO GO!',1,true)}}return}
+    if(!race.go){const pl=laneOf(P.x);let rl=pl+race.side;if(rl<0||rl>=LANES){race.side=-race.side;rl=pl+race.side}race.rl=rl;race.lanes=[...new Set([pl,rl,c.lane])]}
+    if(race.lu){ // lining up: the countdown waits until they're right beside you
+      if(c.wreck||!traffic.includes(c)){endRace(true,'They bailed out!');return}
+      const lined=c.lane===race.rl&&Math.abs(c.x-lc(race.rl))<.45&&Math.abs(c.z-P.z)<1.6&&Math.abs(c.v-P.v)<2;
+      race.luT=lined?race.luT+dt:0;
+      if(c.z<P.z-15&&race.t>1.5)say('Ease off a little so they can pull up beside us!',0,true,'rease',6);
+      if(race.luT>.5||race.t>12){race.lu=false;race.t=0;race.cn=4;say(pick(["We're lined up. Ready...","Side by side. Here we go!"]),1,true,'rline',4)}
+      return;
+    }
+    if(!race.go){const n=3-Math.floor(race.t);if(n!==race.cn){race.cn=n;if(n>0){pop(String(n),'#ffd23a');clunk()}else{race.go=true;race.goT=time;race.fin=Math.max(P.z,c.z)+2000;pop('GO!','#7cf0a0');say('GO GO GO!',1,true)}}return}
     const gone=!traffic.includes(c);
     if(c.wreck){endRace(true,'They crashed! You win!');return}
     if(gone){endRace(c.z<P.z,c.z<P.z?'We left them behind! You win!':'They got away!');return}
@@ -885,7 +945,15 @@ function raceTick(dt){
 function acceptRace(){
   if(!inv||race.on||state!=='play')return;const c=inv.c,st=tuneStats(car);inv=null;$('race').hidden=true;
   c.race=1;c.want0=c.want;c.sig=0;c.bk=0;const sk=rnd(.86,.97);c.rTop=clamp(st.top/3.6*sk,38,90);c.rP=st.hp*745.7*.8*sk;c.rG=car.grip*9.81*(car.drive==='A'?.62:.5);
-  race={on:true,c,t:0,go:false,cn:4,fin:0};say('Race on! Wait for GO, then floor it. First to the checkered flag wins!',1,true);
+  // every racer is a different driver: bold or careful, quick or slow off the line, steady or sloppy
+  const agg=Math.random();c.brain={agg,react:rnd(.05,.5),jump:Math.random()<.1,shift:rnd(.15,.35),miss:rnd(0,.15),nerve:rnd(0,.35),
+    stick:rnd(12,45)*(1.3-agg),chaos:rnd(5,40),blk:Math.random()<.25+.4*agg,draft:Math.random()<.6};
+  c.gr=0;c.shT=0;c.lf=0;c.nxL=rnd(4,9);
+  const pl=laneOf(P.x),side=Math.sign(c.x-P.x)||1;
+  race={on:true,c,t:0,go:false,cn:4,fin:0,lu:true,luT:0,side,lanes:[pl,clamp(pl+side,0,LANES-1),c.lane]};
+  // cars far up the racing lanes (in the haze) go, so the start is clean; closer ones move over
+  traffic=traffic.filter(o=>o===c||o.cop||o.chase||o.wreck||!(race.lanes.includes(o.lane)&&o.z-P.z>230));
+  pop('Lining up...','#ffd23a');say('They\'re pulling up beside us. Wait for GO, then floor it!',1,true);
 }
 function endRace(win,why){
   const c=race.c;race={on:false};raceCD=time+30;
@@ -934,8 +1002,11 @@ function copUpdate(dt){
   const kmh=P.v*3.6;
   for(const c of traffic){
     if(!c.cop||c.chase||c.wreck)continue;const dz=c.z-P.z;
-    if(dz>0&&dz<170&&kmh>95)say('Cop ahead! Slow down, or get ready to run!',0,true,'copS',14);
-    if(dz<0&&dz>-90&&kmh>135||dz>0&&dz<45&&kmh>150)startChase(c); // they clock you speeding
+    if(dz>0){c.ah=1;c.pass=0;if(dz<170&&kmh>95)say('Cop ahead! Slow down, or get ready to run!',0,true,'copS',14);continue}
+    if(!c.ah)continue; // a cop that came up from behind never saw you pass
+    if(!c.pass){c.pass=time;c.pk=kmh} // you just went by them: they clock your speed as you pass
+    const since=time-c.pass;
+    if(since>.6&&since<5&&dz>-110&&(c.pk>120||kmh>135))startChase(c); // a beat later, the lights come on
   }
   if(!chase.on)return;
   chase.t+=dt;
@@ -981,7 +1052,6 @@ function checkPasses(){
     const side=Math.sign(c.z-P.z)||c.side;
     if(c.side>0&&side<0&&P.v>14){
       const dx=Math.abs(c.x-P.x);
-      if(c.cop&&!c.chase&&P.v*3.6>100)startChase(c);
       const onLine=car.split&&P.lane%2===1&&Math.abs(P.x-P.tx)<.3;
       if(dx<LW*1.3)whoosh(dx,P.v-c.v);
       if(onLine&&dx<LW*.75){award('Lane split',220);P.splitT=time}
