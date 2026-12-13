@@ -637,7 +637,7 @@ function setMode(a){
 $('again').addEventListener('click',begin);
 addEventListener('contextmenu',e=>e.preventDefault());
 
-function begin(){car=build(carI);if(R)R.intro=view==='fp'?0:2.2;clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
+function begin(){car=build(carI);if(thumbR){try{thumbR.r.dispose();thumbR.r.forceContextLoss()}catch(e){}thumbR=null}if(R)R.intro=view==='fp'?0:2.2;clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
   mur={t:0,next:0,cd:{},spd100:false,vt:false};if(OFF()){say("Off-road! Hold ← → (or the arrow buttons) to steer anywhere. Dodge the rocks and trees!",1,true);return}say((car.bike?"Helmet on! I'm in your backpack. Tap Split (C) to ride between cars!":"Let's go! Hold ↑ for gas, ← → (or swipe) to change lanes.")+(rain?' Rain makes it slippery, so brake early!':mapK==='coast'?' Ocean views!':''),1,true)}
 /* ---------- Murphy, corgi co-pilot ---------- */
 let mur={t:0,next:0,cd:{}},sayT=null;
@@ -1460,13 +1460,13 @@ function signTex(a,b){
    Resolution scales itself down and back up to hold a smooth frame rate. */
 const GFX=[{n:'Fast',pp:0,sh:0,pr:1,road:0,grass:0},{n:'Balanced',pp:1,sh:1024,pr:1.5,road:1,grass:1},{n:'Ultra',pp:2,sh:2048,pr:2,road:1,grass:2}];
 const isPhone=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);
-const gfx={sel:['auto','0','1','2'].includes(store('cc-gfx'))?store('cc-gfx'):'auto',q:1,rs:1,acc:0,n:0,low:0,hi:0};
+const gfx={sel:['auto','0','1','2'].includes(store('cc-gfx'))?store('cc-gfx'):'auto',q:1,rs:1,acc:0,n:0,low:0,hi:0,lock:0,raised:0};
 gfx.q=gfx.sel==='auto'?(isPhone?1:2):+gfx.sel;
-function pixRatio(){const d=devicePixelRatio||1;return Math.max(Math.min(d,1),Math.min(d,GFX[gfx.q].pr)*gfx.rs)}
+function pixRatio(){const d=devicePixelRatio||1,cap=isPhone?Math.min(GFX[gfx.q].pr,1.35):GFX[gfx.q].pr;return Math.max(Math.min(d,1),Math.min(d,cap)*gfx.rs)}
 function applyGfx(){
   if(!R)return;const G=GFX[gfx.q],T=THREE,s=R.sun.shadow;
   R.pp.on=G.pp>0;R.pp.ultra(G.pp>1);
-  R.rd.shadowMap.type=T.PCFSoftShadowMap;
+  R.rd.shadowMap.type=isPhone?T.PCFShadowMap:T.PCFSoftShadowMap;
   if(s.mapSize.x!==(G.sh||512)){s.mapSize.set(G.sh||512,G.sh||512);if(s.map){s.map.dispose();s.map=null}}
   R.grass.visible=G.grass>0;
   applyMap();size3D();
@@ -1475,11 +1475,11 @@ function applyGfx(){
 // hold the frame rate: lower the resolution when frames are slow, raise it again when there is headroom
 function gfxTick(rdt){
   if(state!=='play'||rdt>.25||!R)return;gfx.acc+=rdt;gfx.n++;if(gfx.acc<1)return;
-  const fps=gfx.n/gfx.acc;gfx.acc=0;gfx.n=0;
-  if(fps<47){gfx.hi=0;
+  const fps=gfx.n/gfx.acc;gfx.acc=0;gfx.n=0;gfx.lock=Math.max(0,(gfx.lock||0)-1);
+  if(fps<47){gfx.hi=0;if(gfx.raised>0&&gfx.raised<12)gfx.lock=120;gfx.raised=0;
     if(gfx.rs>.82){gfx.rs=Math.max(.8,gfx.rs-(fps<35?.1:.06));size3D()}
     else if(gfx.sel==='auto'&&gfx.q>0&&++gfx.low>=4){gfx.q--;gfx.low=0;gfx.rs=.9;applyGfx();pop('Graphics: '+GFX[gfx.q].n+' for a smoother ride','#9fd0ff')}}
-  else if(fps>57){gfx.low=0;if(gfx.rs<1&&++gfx.hi>=3){gfx.hi=0;gfx.rs=Math.min(1,gfx.rs+.08);size3D()}}
+  else if(fps>57){gfx.low=0;if(gfx.raised>0)gfx.raised++;if(gfx.rs<1&&!gfx.lock&&++gfx.hi>=6){gfx.hi=0;gfx.rs=Math.min(1,gfx.rs+.06);gfx.raised=1;size3D()}}
   else{gfx.low=0;gfx.hi=0}
 }
 /* post-processing: the scene renders into a multisampled buffer, then a bright pass feeds two blur levels (bloom),
@@ -1543,7 +1543,7 @@ function init3D(){
   rd.outputEncoding=T.sRGBEncoding;rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.1;
   rd.shadowMap.enabled=true;rd.shadowMap.autoUpdate=false;rd.shadowMap.type=T.PCFSoftShadowMap;
   const sc=new T.Scene();sc.fog=new T.Fog(0,40,240);
-  const cam=new T.PerspectiveCamera(60,1,.12,1600);sc.add(cam);
+  const cam=new T.PerspectiveCamera(60,1,.22,1600);sc.add(cam);
   const hemi=new T.HemisphereLight(0xffffff,0x222222,1);sc.add(hemi);
   const sun=new T.DirectionalLight(0xffffff,1);sc.add(sun,sun.target);
   // sun shadows: a box around the road ahead that follows the player
@@ -1750,7 +1750,7 @@ function init3D(){
   const SM=(m)=>{m.userData.shared=1;return m};
   const M={glass:SM(new T.MeshStandardMaterial({color:0x22303e,roughness:.06,metalness:.92})),blk:SM(new T.MeshStandardMaterial({color:0x121316,roughness:.75})),
     trim:SM(new T.MeshStandardMaterial({color:0x08090b,roughness:.5,metalness:.3})),chrome:SM(new T.MeshStandardMaterial({color:0xdfe4ea,roughness:.12,metalness:1})),
-    tire:SM(new T.MeshStandardMaterial({color:0x141518,roughness:.9,side:T.DoubleSide})),rim:SM(new T.MeshStandardMaterial({color:0xa9b1ba,roughness:.22,metalness:.95})),gold:SM(new T.MeshStandardMaterial({color:0xc9a43a,roughness:.25,metalness:.95})),
+    tire:SM(new T.MeshStandardMaterial({color:0x0e0f11,roughness:.95,envMapIntensity:.35,side:T.DoubleSide})),rim:SM(new T.MeshStandardMaterial({color:0xa9b1ba,roughness:.22,metalness:.95})),gold:SM(new T.MeshStandardMaterial({color:0xc9a43a,roughness:.25,metalness:.95})),
     dark:SM(new T.MeshStandardMaterial({color:0x2b2f35,roughness:.3,metalness:.9})),lens:SM(new T.MeshBasicMaterial({color:0xfff6e2})),amber:SM(new T.MeshBasicMaterial({color:0xffa630})),
     plate:SM(new T.MeshStandardMaterial({color:0xe9e9e2,roughness:.6})),cal:SM(new T.MeshStandardMaterial({color:0xd0201a,roughness:.4})),yel:SM(new T.MeshBasicMaterial({color:0xf2c230})),
     white:SM(new T.MeshStandardMaterial({color:0xeef0f3,roughness:.4,metalness:.3})),skin:SM(new T.MeshStandardMaterial({color:0x1a1c22,roughness:.7})),
@@ -1875,9 +1875,9 @@ function geo(){
   _geo.box=new T.BoxGeometry(1,1,1);
   // tire with a rounded sidewall and shoulder (lathed profile), axis along x
   _geo.tire=new T.LatheGeometry([[.21,-.115],[.29,-.12],[.32,-.108],[.335,-.08],[.34,-.03],[.34,.03],[.335,.08],[.32,.108],[.29,.12],[.21,.115]].map(([r,y])=>new T.Vector2(r,y)),26).rotateZ(Math.PI/2);
-  _geo.torus=new T.TorusGeometry(.27,.07,8,20).rotateY(Math.PI/2);
-  _geo.disc=new T.CylinderGeometry(.25,.25,.02,20).rotateZ(Math.PI/2);
-  _geo.spoke=new T.BoxGeometry(.025,.22,.05).translate(0,.11,0);
+  _geo.torus=new T.TorusGeometry(.212,.024,8,28).rotateY(Math.PI/2);
+  _geo.disc=new T.CylinderGeometry(.205,.205,.02,20).rotateZ(Math.PI/2);
+  _geo.spoke=new T.BoxGeometry(.028,.19,.045).translate(0,.1,0);
   _geo.cap=new T.CylinderGeometry(.045,.045,.03,10).rotateZ(Math.PI/2);
   _geo.cyl=new T.CylinderGeometry(.5,.5,1,12);
   _geo.sph=new T.SphereGeometry(.5,16,12);_geo.sphL=new T.SphereGeometry(.5,9,6);
@@ -1885,7 +1885,7 @@ function geo(){
   _geo.discLo=new T.CylinderGeometry(.25,.25,.02,12).rotateZ(Math.PI/2);
   _geo.pool=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
   { // one merged spoked rim (5 spokes, lip ring, cap), unit size r=.34
-    const parts=[[_geo.discLo,new T.Matrix4().makeScale(1,.62,.62)],[new T.TorusGeometry(.27,.07,5,14).rotateY(Math.PI/2),new T.Matrix4().makeScale(1,.94,.94)],[_geo.cap,new T.Matrix4()]];
+    const parts=[[_geo.discLo,new T.Matrix4().makeScale(1,.62,.62)],[new T.TorusGeometry(.212,.026,5,16).rotateY(Math.PI/2),new T.Matrix4()],[_geo.cap,new T.Matrix4()]];
     for(let i=0;i<5;i++)parts.push([_geo.spoke,new T.Matrix4().makeRotationX(i*Math.PI*2/5)]);
     let n=0;const ps=[],ns=[];
     for(const [g0,mx] of parts){const g=(g0.index?g0.toNonIndexed():g0.clone()).applyMatrix4(mx);ps.push(g.attributes.position.array);ns.push(g.attributes.normal.array);n+=ps[ps.length-1].length;g.dispose()}
@@ -2289,12 +2289,12 @@ function carMesh(st,col,w,l,o){
     const t=new T.Mesh(hi?G.tire:G.tireLo,M.tire);t.scale.set(wd/.24,r/.34,r/.34);sp.add(t);
     const out=side*(wd/2+.004);
     if(hi){
-      const d=new T.Mesh(G.disc,M.dark);d.position.x=out*.6;d.scale.set(1,r/.36,r/.36);sp.add(d);
+      const d=new T.Mesh(G.disc,M.dark);d.position.x=out*.6;d.scale.set(1,r/.34,r/.34);sp.add(d);
       const ns=o.spk||5;for(let i=0;i<ns;i++){const s=new T.Mesh(G.spoke,rimM);s.position.x=out;s.rotation.x=ns>5?Math.floor(i/2)*Math.PI*2/5+(i%2?.26:0):i*Math.PI*2/ns;s.scale.set(1,r/.34,r/.34*(ns>5?.6:1));sp.add(s)}
-      const rr2=new T.Mesh(G.torus,rimM);rr2.position.x=out*.9;rr2.scale.set(1,r/.36,r/.36);sp.add(rr2);
+      const rr2=new T.Mesh(G.torus,rimM);rr2.position.x=out*.8;rr2.scale.set(1,r/.34,r/.34);sp.add(rr2);
       const cp=new T.Mesh(G.cap,rimM);cp.position.x=out;sp.add(cp);
       if(o.cal){const c=new T.Mesh(G.box,M.cal);c.scale.set(.06,.13,.1);c.position.set(out*.7,r*.25,r*.42*(front?1:-1));g0.add(c)}
-    }else{const d=new T.Mesh(G.discLo,M.dark);d.position.x=out*.55;d.scale.set(1,r/.36,r/.36);sp.add(d);const rim=new T.Mesh(G.rimLo,rimM);rim.position.x=out*.92;rim.scale.set(1,r/.34,r/.34);sp.add(rim)}
+    }else{const d=new T.Mesh(G.discLo,M.dark);d.position.x=out*.55;d.scale.set(1,r/.42,r/.42);sp.add(d);const rim=new T.Mesh(G.rimLo,rimM);rim.position.x=out*.92;rim.scale.set(1,r/.34,r/.34);sp.add(rim)}
     u.spin.push(sp);(u.wh=u.wh||[]).push(g0);if(front)u.steer.push(g0);return g0;
   };
   const spr=(c,sx,x,y,z)=>{const s=new T.Sprite(new T.SpriteMaterial({map:R.glowT,color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,fog:true}));s.scale.set(sx,sx,1);s.position.set(x,y,z);gp.add(s);return s};
@@ -2364,7 +2364,7 @@ function carMesh(st,col,w,l,o){
     }
     let rimM=st==='rally'?M.gold:st==='muscle'?M.dark:M.rim;if(st==='tl'&&!o.spk)o.spk=10;
     if(o.rimC)rimM=mat(o.rimC,{metalness:.95,roughness:.22});
-    const ww=a.w,tw=st==='pickup'?1.25:1;for(const sd of[-1,1]){wheel(sd*(ww/2-.122*tw),a.zf,a.r,.24*tw,true,rimM,sd);wheel(sd*(ww/2-.122*tw),a.zr,a.r,.26*tw,false,rimM,sd)}
+    const ww=a.w,tw=st==='pickup'?1.25:1,wx=ww/2-.122*tw-(st==='pickup'||st==='suv'?.05:.075),wr=a.r*1.04;for(const sd of[-1,1]){wheel(sd*wx,a.zf,wr,.24*tw,true,rimM,sd);wheel(sd*wx,a.zr,wr,.26*tw,false,rimM,sd)}
   }
   for(const s2 of u.sg)s2.visible=false;
   // headlight light on the road ahead (night)
@@ -2384,9 +2384,9 @@ function carMesh(st,col,w,l,o){
   // reverse lights (player): two white lamps at the back
   if(hi&&!u.bike&&u.tg.length>1){u.rvL=u.tg.map(t0=>{const s2=spr(0xe8f0ff,.7,t0.position.x*.72,t0.position.y-.04,t0.position.z+.02);s2.visible=false;return s2})}
   if(!u.bike){ // the body sits on its springs: it pitches and rolls, the wheels stay on the road
-    const body=new T.Group(),PY=.42,stay=new Set([...(u.wh||[]),u.pool,u.wr,sh,u.glow]);body.position.y=PY;
+    const drop=st==='pickup'||st==='suv'?.025:st==='truck'?0:.05,body=new T.Group(),PY=.42,stay=new Set([...(u.wh||[]),u.pool,u.wr,sh,u.glow]);body.position.y=PY-drop;
     for(const o2 of [...gp.children])if(!stay.has(o2)){gp.remove(o2);o2.position.y-=PY;body.add(o2)}
-    gp.add(body);u.body=body;u.py=PY;
+    gp.add(body);u.body=body;u.py=PY-drop;
   }
   if(!hi){ // far away (LOD): only the body, glass and tires are drawn
     u.det=[];const keepM=new Set([paint,M.glass,tailM,M.tire,M.shadow]);
@@ -2610,7 +2610,7 @@ function render3D(dt){
   R.debM.count=n;R.debM.instanceMatrix.needsUpdate=true;if(R.debM.instanceColor)R.debM.instanceColor.needsUpdate=true;
   // particles
   const ey=R.pmesh.userData.exY||.38;
-  if(!R.fxN){R.fxN=fxBatch(false,420,R.puffT);R.fxA=fxBatch(true,260,R.glowT)}
+  if(!R.fxN){R.fxN=fxBatch(false,isPhone?220:420,R.puffT);R.fxA=fxBatch(true,isPhone?140:260,R.glowT)}
   { const N=R.fxN,A=R.fxA; // oldest smoke last: it is nearest the camera, so it blends over the newer puffs
     for(let i=smoke.length-1;i>=0;i--){const f=smoke[i],t=f.life/f.max,r=f.r*(1+t*(f.h?2.2:3))*2,cc=FXC(f.du?(R.night?0x5a5040:0xa08a68):f.sp?0xb4c0cc:f.dk?0x2a2c30:0xc8ccd2);
       if(f.ro===undefined)f.ro=Math.random()*6.28;
@@ -2670,10 +2670,10 @@ function render3D(dt){
   if(state!=='title'){ // small rear-view camera, always on
     /* the mirror image is rendered into a small texture every other frame (it is a whole second view of the
        scene, the costliest thing after the main view) and shown every frame */
-    const m=mirRect(),rd=R.rd,rc=R.rcam,bx=rx(P.x),pr=rd.getPixelRatio(),w2=Math.max(2,Math.round(m.w*pr)),h2=Math.max(2,Math.round(m.h*pr));
+    const m=mirRect(),rd=R.rd,rc=R.rcam,bx=rx(P.x),pr=isPhone?Math.min(1.25,rd.getPixelRatio()):rd.getPixelRatio(),w2=Math.max(2,Math.round(m.w*pr)),h2=Math.max(2,Math.round(m.h*pr));
     if(!R.mir){const rt=new T.WebGLRenderTarget(w2,h2),ms=new T.Scene();ms.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:rt.texture,toneMapped:false,depthTest:false,depthWrite:false})));R.mir={rt,ms,mc:new T.OrthographicCamera(-1,1,1,-1,0,1),n:0}}
     const mr=R.mir;if(mr.rt.width!==w2||mr.rt.height!==h2){mr.rt.setSize(w2,h2);mr.n=0}
-    if(mr.n++%2===0){
+    if(mr.n++%(isPhone?3:2)===0){
       if(Math.abs(rc.aspect-m.w/m.h)>.01){rc.aspect=m.w/m.h;rc.updateProjectionMatrix()}
       rc.position.set(bx-Math.sin(P.yaw)*P.l*.5,(car.bike?1.45:car.draw==='pickup'?1.9:1.3)+P.y,Math.cos(P.yaw)*(P.l*.5+.25));rc.lookAt(bx,1.05+(OFF()?hgt(P.x,P.z-60):0),60);
       const dv=R.dash.visible,bv=R.bars.visible,wv=R.wipers.visible;R.dash.visible=R.bars.visible=R.wipers.visible=false;
