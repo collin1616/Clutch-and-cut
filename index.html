@@ -997,7 +997,7 @@ function raceTick(dt){
     if(inv.app){ // still pulling up beside us
       if(Math.abs(c.z-P.z)<3.5&&Math.abs(Math.abs(c.x-P.x)-LW)<.8){inv.app=false;inv.t=time+9;$('race').hidden=false;pop('Race challenge! Tap Race or G','#ffd23a');
         say(pick(["They pulled up right next to us and they're revving! Tap Race (G)!","This one wants to race! Tap Race (G)!"]),1,true,'rinv',8)}
-      else if(c.z<P.z-8&&Math.random()<dt*2)c.flash=.2; // flashing their lights as they come up
+      else if(Math.abs(c.z-P.z)>8&&Math.random()<dt*2)c.flash=.2; // flashing their lights as they line up
       return;
     }
     if(Math.floor(time*2.5)%2)c.flash=.25;
@@ -1005,8 +1005,11 @@ function raceTick(dt){
   }
   if(time<raceCD||chase.on||P.v<10||Math.random()>dt*.4)return;
   const ok=o=>!o.truck&&!o.cop&&!o.wreck&&!o.chase&&!o.race&&!(o.bk>0);
-  if(Math.random()<.6){ // someone comes up from behind to line up with you
-    const cs=traffic.filter(o=>ok(o)&&o.z<P.z-20&&o.z>P.z-110);
+  const pickR=Math.random();
+  if(pickR<.75){ // someone comes up from behind, or a car up ahead eases off to wait for you, and lines up beside you
+    const ahead=pickR>=.42,cs=traffic.filter(o=>ok(o)&&(ahead?o.z>P.z+30&&o.z<P.z+160:o.z<P.z-20&&o.z>P.z-110));
+    if(cs.length&&ahead){const c=cs[Math.floor(Math.random()*cs.length)];c.chal=1;c.cs=Math.sign(c.x-P.x)||(Math.random()<.5?-1:1);c.sig=0;c.bk=0;
+      inv={c,t:time+20,app:true};say(pick(['That car up ahead is slowing down for us... I think they want to race!','Look, they are waiting for us up there!']),0,true,'rapp',8);return}
     if(cs.length){const c=cs[Math.floor(Math.random()*cs.length)];c.chal=1;c.cs=Math.sign(c.x-P.x)||(Math.random()<.5?-1:1);c.sig=0;c.bk=0;
       inv={c,t:time+20,app:true};say(pick(['Someone is coming up fast behind us...','Headlights in the mirror! I think they want to race.']),0,true,'rapp',8);return}
   }
