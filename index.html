@@ -2734,15 +2734,15 @@ function makeEngine(sr,cfg){
   const dt=1/sr,DE=Math.round(sr*.0105*(cfg.pipe||1)),DH=Math.round(sr*.0024),DI=Math.round(sr*.0022),bi=new Float32Array(DI);
   /* exhaust: header + pipe (open end reflects inverted) + muffler lowpass. A cross-plane V8 fires each bank
      unevenly (L R R L R L L R), and two banks with different pipe lengths give the classic loping rumble. */
-  const RF=cfg.v6?.34:.6,mkCh=(dh,de)=>({bh:new Float32Array(dh),be:new Float32Array(de),ih:0,ie:0,lh:0,le:0,e1:0,e2:0}); // RF: pipe-end reflection (the V6's was too resonant: a boom at 5-6k rpm)
+  const RF=cfg.v6?.34:.6,mkCh=(dh,de)=>({bh:new Float32Array(dh),be:new Float32Array(de),ih:0,ie:0,lh:0,le:0,e1:0,e2:0}); // RF: pipe-end reflection
   const chA=mkCh(DH,DE),chB=cfg.v8||cfg.v6?mkCh(Math.round(sr*(cfg.v6?.0028:.0031)),Math.round(sr*(cfg.v6?.0092:.0081)*(cfg.pipe||1))):null,BANK=cfg.v6?[0,1,0,1,0,1]:[0,1,1,0,1,0,0,1];
   const run=(c,x)=>{const h=c.bh[c.ih];c.lh+=(h-c.lh)*.5;const yh=x+.3*c.lh;c.bh[c.ih]=yh;c.ih=(c.ih+1)%c.bh.length;
     const d=c.be[c.ie];c.le+=(d-c.le)*.35;const ye=yh-RF*c.le;c.be[c.ie]=ye;c.ie=(c.ie+1)%c.be.length;
     c.e1+=(ye-c.e1)*LP;c.e2+=(c.e1-c.e2)*LP;return c.e2};
   const cv=C===8?[.13,-.1,-.09,.12,-.11,.1,.14,-.1]:C===6?[.03,-.05,.06,-.02,.05,-.04]:[0,.07,-.05,.04]; // V6: even fire, two banks -> smooth growl // V8: cross-plane bank pattern -> burble
   let ii=0,li=0,fp=0,cyl=0,pt=1,pa=0,ptau=.001,it=1,ia=0,itau=.002,rp=0,vt=0;
-  let tl=0,ilp=0,ilp2=0,hp=0,hpx=0,ck=0,ckx=0,ckh=0,vph=0,yl=0;
-  const S=()=>({lo:0,bp:0}),howl=S(),howl2=S(),ind=S(),rum=S(),dk=S(),fo1=S(),fo2=S(),fo3=S(),KD=Math.exp(-1/(sr*.0011));let kn=0;
+  let tl=0,ilp=0,ilp2=0,hp=0,hpx=0,ck=0,ckx=0,ckh=0,von=0,kE=0;const KE=Math.exp(-1/(sr*.09));
+  const S=()=>({lo:0,bp:0}),howl=S(),howl2=S(),ind=S(),rum=S(),dk=S(),bod=S(),KD=Math.exp(-1/(sr*.0011));let kn=0;
   const svf=(s,x,fc,q)=>{const f=2*Math.sin(Math.PI*Math.min(fc,sr/7)/sr),h=x-s.lo-q*s.bp;s.bp+=f*h;s.lo+=f*s.bp;return s.bp};
   const pops=[];
   return{
@@ -2751,18 +2751,18 @@ function makeEngine(sr,cfg){
       const n=o.length,r0=rp;rp=rpmTo;
       for(let i=0;i<n;i++){
         const rpm=r0+(rpmTo-r0)*i/n,k=Math.min(rpm,10000)/10000;
-        vt+=((vtecOn&&cfg.vtec?1:0)-vt)*.0025;
+        const von2=vtecOn&&cfg.vtec?1:0;if(von2&&!von)kE=1;von=von2;kE*=KE;vt+=(von2-vt)*.007;
         fp+=rpm/60*(C/2)/sr;const th=TI?TI[cyl]:1;
         if(fp>=th){
           fp-=th;cyl=(cyl+1)%C;pt=0;it=0;
           ptau=cfg.v8?.0029-.0014*k:cfg.v6?.0023-.0012*k:.0019-.0011*k;
           const idl=clamp((1700-rpm)/800,0,1)*(1-thr);
-          pa=rpm<120?0:fuel?(.25+.75*thr)*(1+cv[cyl]*(1+(cfg.v8?2.6:0)*idl))*(.92+Math.random()*.16):.02*Math.random();
+          pa=rpm<120?0:fuel?(.25+.75*thr)*(1+.12*vt*thr)*(1+cv[cyl]*(1+(cfg.v8?2.6:0)*idl))*(.92+Math.random()*.16):.02*Math.random();
           if(cfg.v8&&!cfg.dsl&&idl>.3&&Math.random()<.14)pa*=.45; // cam overlap: an occasional soft cylinder at idle
           if(cfg.dsl&&rpm>120)kn=Math.max(kn,(.4+.6*thr)*(1.15-.5*k)*(.8+Math.random()*.4)); // diesel: each injection event knocks
           const per=60/(C/2)/Math.max(rpm,300);
-          itau=per*(.2-.07*vt);
-          ia=rpm<120?0:(.12+.88*thr)*(1+.4*vt)*(1+cv[cyl]*.5)*(.96+Math.random()*.08);
+          itau=per*.2;
+          ia=rpm<120?0:(.12+.88*thr)*(1+.2*vt*thr)*(1+cv[cyl]*.5)*(.96+Math.random()*.08);
         }
         const nz=Math.random()*2-1,nz2=Math.random()*2-1;
         // ---- exhaust
@@ -2776,27 +2776,23 @@ function makeEngine(sr,cfg){
           const u=ts/.0016;x+=p.a*1.3*u*Math.exp(1-u)+p.a*.35*nz*Math.exp(-ts/.018);
         }
         let ex2;
-        if(chB){const b=BANK[cyl];const eA=run(chA,b?x*.08:x),eB=run(chB,b?x:x*.08);const s2=eA+eB*.86;ex2=s2+svf(rum,s2,(cfg.v6?85:62)+rpm*.011,.55)*(cfg.v6?.3*clamp(1-(rpm-3200)/1800,0,1):.75)} // V6: the low growl fades out up high (it used to boom right at the VTEC crossover)
+        if(chB){const b=BANK[cyl];const eA=run(chA,b?x*.08:x),eB=run(chB,b?x:x*.08);const s2=eA+eB*.86;ex2=s2+svf(rum,s2,(cfg.v6?85:62)+rpm*.011,.55)*(cfg.v6?.3:.75)}
         else ex2=run(chA,x);
+        if(vt>.001)ex2+=svf(bod,ex2,150+rpm*.02,.7)*.25*vt*thr; // VTEC: a bit more low-mid body (deeper, not higher)
         // ---- intake
         let xi=0;if(it<itau*9){const u=it/itau;xi=-ia*u*Math.exp(1-u);it+=dt}
-        const turb=nz2*(Math.abs(xi)*(.55-.3*vt)+.015*thr);
-        tl+=(turb-tl)*(.12+.1*vt);const di=bi[ii];li+=(di-li)*.55;const yi=xi+tl+.5*li;bi[ii]=yi;ii=(ii+1)%DI;
-        const q1=.42-.3*vt,hw=svf(howl,yi,320+rpm*.075+vt*(330+rpm*.095),q1)*q1*(.6+1.5*vt);
-        const q2=.5-.3*vt,hw2=svf(howl2,yi,1300+rpm*.3,q2)*q2*(.04+1.0*vt);
-        const indn=svf(ind,nz*(.25+.75*Math.min(1,Math.abs(xi)*3))*thr,1000+rpm*.06+vt*(1500+rpm*.06),.8)*(.08+.02*vt);
-        /* VTEC: the high-lift cam turns the intake into a hard, metallic howl. It is a tone, locked to the firing
-           pulses (a buzzy wave shaped by the intake's resonances), not a rush of noise, and the low thump is
-           thinned out so the scream sits on top instead of booming */
-        vph+=rpm/60*(C/2)/sr;if(vph>=1)vph-=1;const saw=2*vph-1;yl+=(yi-yl)*.06;
-        const tone=(svf(fo1,saw,560+rpm*.1,.32)*.55+svf(fo2,saw,1350+rpm*.16,.3)*.42+svf(fo3,saw,2600+rpm*.22,.42)*.18)*vt*(.3+.7*thr)*1.3;
-        const raw=(yi-yl*vt*.8)*.35+hw*(1-.45*vt)+hw2*(1-.5*vt)+indn+tone;ilp+=(raw-ilp)*.09;ilp2+=(ilp-ilp2)*.09;
-        const intake=ilp2*3.2*(1-vt)+raw*vt; // deep and breathy below the crossover, full scream above it
+        const turb=nz2*(Math.abs(xi)*.55+.015*thr);
+        tl+=(turb-tl)*.12;const di=bi[ii];li+=(di-li)*.55;const yi=xi+tl+.5*li;bi[ii]=yi;ii=(ii+1)%DI;
+        const q1=.42,hw=svf(howl,yi,320+rpm*.075-vt*(30+rpm*.012),q1)*q1*.6*(1+.25*vt);
+        const q2=.5,hw2=svf(howl2,yi,1300+rpm*.3,q2)*q2*.04;
+        const indn=svf(ind,nz*(.25+.75*Math.min(1,Math.abs(xi)*3))*thr,1000+rpm*.06,.8)*.08;
+        const raw=yi*.35+hw+hw2+indn;const ic=.09-.015*vt;ilp+=(raw-ilp)*ic;ilp2+=(ilp-ilp2)*ic;
+        const intake=ilp2*3.2*(1+.14*vt*thr); // same deep intake tone; VTEC adds weight, not pitch
         // ---- pop crack (direct, bright)
         ckh=.9*(ckh+crack-ckx);ckx=crack;
         let clat=0;if(cfg.dsl){kn*=KD;clat=svf(dk,kn*nz2,2300+rpm*.3,.55)}
         const sig=ex2*.85*cfg.exh+intake*.9*cfg.intk+ckh*.5+clat*1.4;
-        hp=.996*(hp+sig-hpx);hpx=sig;
+        const sg=sig*(1+.3*kE*thr);hp=.996*(hp+sg-hpx);hpx=sg;
         o[i]=hp*.4;
       }
     }
@@ -2806,7 +2802,7 @@ function makeEngine(sr,cfg){
    Every engine (and every tune) then plays at the same healthy level with headroom to spare: no clipping. */
 function engineNorm(sr,cfg){
   const e=makeEngine(sr,cfg),o=new Float32Array(512),lim=cfg.lim||8000,N=Math.ceil(sr*1.4/512);let pk=1e-3;
-  for(let b=0;b<N;b++){const f=b/N,rpm=900+(lim-900)*Math.min(1,f*1.3);e.render(o,rpm,1,true,!!cfg.vtec&&rpm>5000);if(b>6)for(let i=0;i<512;i++){const v=Math.abs(o[i]);if(v>pk)pk=v}}
+  for(let b=0;b<N;b++){const f=b/N,rpm=900+(lim-900)*Math.min(1,f*1.3);e.render(o,rpm,1,true,false);if(b>6)for(let i=0;i<512;i++){const v=Math.abs(o[i]);if(v>pk)pk=v}}
   return .42*(cfg.loud||1)/pk;
 }
 // the engine runs on the audio thread, so heavy 3D frames can never make it stutter or crackle
