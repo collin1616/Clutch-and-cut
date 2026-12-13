@@ -56,6 +56,13 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 10px;color:var(--a
 .hi p{margin:0;font-size:17px;color:#fff;background:#1d2723;border-radius:14px;padding:10px 12px}
 #buddy[hidden]{display:none}
 .pick img{width:64px;height:38px;flex:none;object-fit:contain}
+.pick>span{min-width:0;flex:1}
+@media (max-width:440px){.pick .st{gap:4px}.pick .st em{font-size:8px;letter-spacing:0}}
+.pick .st{display:flex;align-items:flex-end;gap:6px;margin-top:4px;max-width:150px}
+.pick .st em{font-style:normal;font-size:9px;line-height:1;color:#7d8794;overflow:hidden;white-space:nowrap;letter-spacing:.04em}
+.pick .st .sb{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-width:0}
+.pick .st i{display:block;width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.pick .st i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--v);background:linear-gradient(90deg,#ff4d2e,#ffb03a);border-radius:2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .chip{flex-direction:row;padding:7px 11px;font-size:14px;border-radius:10px;background:#18211d;min-height:38px}
 .chip small{margin-left:6px}
@@ -515,9 +522,13 @@ $('padB').addEventListener('pointerdown',e=>{e.preventDefault();setPad(!padOn)})
 $('start').addEventListener('click',begin);
 $('garage').addEventListener('click',()=>{$('over').hidden=true;$('title').hidden=false;$('buddy').hidden=true;state='title';buildOpts()});
 function buildPicks(){
-  $('picks').innerHTML=CARS.map((c,i)=>`<button class="pick${i===carI?' sel':''}" data-i="${i}" tabindex="-1"><img alt="" src="${thumb(build(i))}"><span><b>${c.name}</b><small>${c.info}${isTuned(i)?' · <span class="tuned">tuned</span>':''}</small></span></button>`).join('');
+  $('picks').innerHTML=CARS.map((c,i)=>`<button class="pick${i===carI?' sel':''}" data-i="${i}" tabindex="-1"><img alt="" src="${thumb(build(i))}"><span><b>${c.name}</b><small>${c.info}${isTuned(i)?' · <span class="tuned">tuned</span>':''}</small>${statBars(build(i))}</span></button>`).join('');
   for(const b of $('picks').children)b.addEventListener('click',()=>{carI=+b.dataset.i;store('cc-car',String(carI));car=build(carI);buildPicks()});
   $('tuneB').textContent='Tune the '+CARS[carI].name.toLowerCase();
+}
+function statBars(c){ // power-to-weight, top speed, grip, as three small bars
+  const s=tuneStats(c),bars=[['PWR',clamp(s.pw/330,.06,1)],['SPD',clamp((s.top-120)/220,.06,1)],['GRIP',clamp((c.grip-.9)/.4+(c.drive==='A'?.12:0),.06,1)]];
+  return `<span class="st">${bars.map(([n,v])=>`<span class="sb"><em>${n}</em><i style="--v:${Math.round(v*100)}%"></i></span>`).join('')}</span>`;
 }
 function isTuned(i){const t=getTune(i);return TUNE.some(r=>okRow(r,CARS[i])&&t[r.k]!==r.d)||t.paint!==CARS[i].col}
 function buildOpts(){
@@ -617,7 +628,7 @@ function setMode(a){
 $('again').addEventListener('click',begin);
 addEventListener('contextmenu',e=>e.preventDefault());
 
-function begin(){car=build(carI);clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
+function begin(){car=build(carI);if(R)R.intro=view==='fp'?0:2.2;clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
   mur={t:0,next:0,cd:{},spd100:false,vt:false};if(OFF()){say("Off-road! Hold ← → (or the arrow buttons) to steer anywhere. Dodge the rocks and trees!",1,true);return}say((car.bike?"Helmet on! I'm in your backpack. Tap Split (C) to ride between cars!":"Let's go! Hold ↑ for gas, ← → (or swipe) to change lanes.")+(rain?' Rain makes it slippery, so brake early!':mapK==='coast'?' Ocean views!':''),1,true)}
 /* ---------- Murphy, corgi co-pilot ---------- */
 let mur={t:0,next:0,cd:{}},sayT=null;
@@ -987,7 +998,7 @@ function torque(r){return Math.max(car.min,car.pk-((r-car.rpk)/1000)**2*car.k)*(
 function sim(dt){
   if(!auto)P.clutch=clu()?Math.min(1,P.clutch+dt*7):Math.max(0,P.clutch-dt*1.25);
   P.thr+=((gas()?1:0)-P.thr)*Math.min(1,dt*(car.thrR||10));
-  P.brk+=((brk()?1:0)-P.brk)*Math.min(1,dt*12);
+  P.brk+=((brk()?1:0)-P.brk)*Math.min(1,dt*(brk()?8:14));
   const FD=car.fd,M=car.mass,r=car.rat[P.gi],wc=P.vw/(2*Math.PI*RW)*60*r*FD;P.wc=wc;
   if(auto){ // torque-converter style auto clutch with quick shifts
     let tgt;
@@ -1037,7 +1048,7 @@ function sim(dt){
   P.vw+=(F-fx)/(car.wm||(car.drive==='A'?90:60))*dt;   // driven wheels + driveline as an equivalent mass
   const drag=(car.cd||.42)*P.v*Math.abs(P.v);
   const a=(fx-drag)/M-(OFF()?9.81*P.slope/Math.sqrt(1+P.slope*P.slope)+Math.sign(P.v)*(.2+Math.abs(P.v)*.012):0);P.v+=a*dt;P.ax+=(a-P.ax)*Math.min(1,dt*20);
-  const BD=(car.brkD||10)*(rain?.85:1),dec=(P.brk*BD+.15)*dt;
+  const BD=Math.min((car.brkD||10)*(rain?.85:1),9.81*car.grip*WET*1.06*(1-clamp((M-1600)/9000,0,.18))),dec=(P.brk*BD+.15)*dt; // brakes can't stop harder than the tires grip
   P.v=Math.abs(P.v)<=dec?0:P.v-Math.sign(P.v)*dec;
   const decw=P.brk*BD*dt;P.vw=Math.abs(P.vw)<=decw?0:P.vw-Math.sign(P.vw)*decw;
   if(Math.abs(P.v)<.05&&Math.abs(F)<1&&Math.abs(P.vw)<.3)P.vw=P.v;
@@ -1051,7 +1062,6 @@ function sim(dt){
        Tap the other way to flick it across; lift off and the car catches and straightens smoothly. */
     const sliding=sa>(car.diff===2?.07:SP)&&Math.abs(P.v)>4&&car.drive!=='F';
     P.drift+=((sliding?1:0)-P.drift)*Math.min(1,dt*(sliding?4:1.3));
-    P.under=car.drive==='F'&&sa>SP&&Math.abs(P.tx-P.x)>.05?.35:1;
     if(sliding&&!P.dDir&&Math.abs(P.tx-P.x)>.3)P.dDir=Math.sign(P.tx-P.x);
     if(P.drift<.05)P.dDir=0;
     const mag=(car.bike?.2:car.drive==='A'?.3:.42)*[.65,1,1.35][car.diff??1]*clamp((sa-.06)/.22,.4,1);
@@ -1063,15 +1073,34 @@ function sim(dt){
     P.sq=Math.max(P.sq,clamp(Math.abs(P.yaw)*2.4,0,1)*(Math.abs(P.v)>3?1:0));
   }
   P.z+=P.v*dt;
-  /* lane changes: a critically damped spring pulls the car to the target lane, limited by tire grip
-     (smooth S-curve, no snap), and a car can only move sideways as fast as its speed allows */
-  const latA=Math.min(18,6+Math.abs(P.v)*.4)*(P.under||1)*(car.bike?1.1:1)*(car.lat||1)*(P.drift>.3?.85:1)*(rain?.88:1);
-  if(!P.spin){const w0=(4.6+Math.min(Math.abs(P.v),35)*.02)*(car.lat||1),lv0=P.lv,vm=Math.min(Math.max(2.6,Math.abs(P.v)*.32),Math.abs(P.v)*.62);
-    P.lv=clamp(P.lv+clamp(w0*w0*(P.tx-P.x)-2*w0*P.lv,-latA,latA)*dt,-vm,vm);P.x+=P.lv*dt;
+  /* Steering (bicycle model). The driver turns the front wheels toward the lane they picked, at a limited
+     rate (no instant steering). The car then yaws around its wheelbase: yaw rate = v*tan(steer)/wheelbase.
+     The tires can only give so much side force (friction circle): grip x weight, less in the rain or on dirt,
+     and less on the driven axle while it is busy putting power down or braking. So a FWD car pushes wide
+     under power, AWD a little, RWD barely (its rear steps out instead: see drift above). Fast lane changes
+     at high speed take longer because the same grip has to bend a faster car. */
+  if(!P.spin){
+    const av=Math.abs(P.v),WB=car.wb||car.l*.58,lv0=P.lv,lat=car.lat||1;
+    const kp=(1.9+Math.min(av,35)*.03)*lat,vmL=Math.min(av*.62,2.8+av*.17)*(OFF()?1.25:1);
+    const lvD=clamp((P.tx-P.x)*kp,-vmL,vmL),va=Math.max(av,.5);
+    const hd=Math.asin(clamp(P.lv/va,-.9,.9)),hdD=Math.asin(clamp(lvD/va,-.9,.9));
+    const sMax=(car.bike?.45:.6)/(1+(av/24)**2);
+    const ine=clamp(Math.sqrt(1500/M),.68,1.15); // heavier cars turn in more lazily
+    const sT=clamp(Math.atan((hdD-hd)*(5.4+lat)*ine*WB/Math.max(av,1.5)),-sMax,sMax),sr=(car.bike?3.2:2.4)*ine*dt;
+    P.sa=(P.sa||0)+clamp(sT-(P.sa||0),-sr,sr);
+    let yr=av*Math.tan(P.sa)/WB;
+    const u=clamp(Math.abs(fx)/Math.max(mu,1),0,1),bu=clamp(P.brk*BD/(9.81*car.grip),0,1);
+    const circ=Math.sqrt(Math.max(.12,1-(car.drive==='F'?.7:car.drive==='A'?.35:.2)*u*u-.5*bu*bu));
+    const ayM=(9.81*car.grip*1.15*lat*(car.bike?1.05:1)+(car.df||0)*av*av*car.grip/M)*(rain?.82:1)*(OFF()?.78:1)*(P.drift>.3?.85:1)*circ;
+    const rMax=ayM/Math.max(av,.1);P.under=Math.abs(yr)>rMax?1:0;if(P.under)yr=Math.sign(yr)*rMax;
+    if(av>.3){const h2=clamp(hd+yr*dt,-1.1,1.1);P.lv=av*Math.sin(h2)}else P.lv*=1-Math.min(1,dt*8);
+    P.x+=P.lv*dt;
+    // right at the grip limit the tires squeal (and smoke a little if it is a big slide)
+    const gl=av*Math.abs(yr)/Math.max(ayM,1);if(av>9&&gl>.92)P.sq=Math.max(P.sq,clamp((gl-.92)*3,0,.24)); // squeal only: smoke and skid marks need a real slide
     P.la+=((P.lv-lv0)/Math.max(dt,1e-4)-P.la)*Math.min(1,dt*14)}else P.la*=1-Math.min(1,dt*4);
-  P.x=OFF()?clamp(P.x,-230,230):clamp(P.x,car.bike?.6:.9,ROADW-(car.bike?.6:.9));
-  // steering angle the driver would use: into the lane change, against the slide (counter-steer)
-  P.steer=clamp(Math.atan2(P.lv,Math.max(Math.abs(P.v),2))*2.2*(1-P.drift*.85)-P.yaw*1.3,-.6,.6);
+  {const lo=OFF()?-230:car.bike?.6:.9,hi=OFF()?230:ROADW-(car.bike?.6:.9);if(P.x<lo||P.x>hi){P.x=clamp(P.x,lo,hi);P.lv=0}}
+  // front wheels: the real steering angle (shown a little larger so you can see it), counter-steer in a slide
+  P.steer=clamp((P.sa||0)*1.5*(1-P.drift*.85)-P.yaw*1.3,-.6,.6);
 }
 function hit(a,b){return Math.abs(a.x-b.x)<(a.w+b.w)/2*.92&&Math.abs(a.z-b.z)<(a.l+b.l)/2*.95}
 /* ---------- damage: hits cost car health instead of ending the run ----------
@@ -1303,11 +1332,16 @@ function hud(){
     if(tr>44&&(tr>60||i%2===0))g.fillText(i,cx+c*tr*.62,cy+s*tr*.62);
   }
   const na=a0+span*clamp(P.rpm/(TS*1000),0,1.02);
+  g.lineWidth=tr*.07;g.strokeStyle=P.rpm>car.lim-600?'rgba(255,77,46,.55)':'rgba(124,196,255,.32)';g.beginPath();g.arc(cx,cy,tr*.7,a0,na);g.stroke(); // rev sweep
+  { // shift lights: green, yellow, red, then all flash at the limiter
+    const n=7,lo=car.lim*.7,on=clamp((P.rpm-lo)/(car.lim-250-lo),0,1)*n,fl=P.rpm>car.lim-250&&Math.floor(time*12)%2,sp=tr*.15,y0=cy-tr*.56;
+    for(let i=0;i<n;i++){const lit=fl?1:i<on;g.fillStyle=lit?(i<3?'#3ee07a':i<5?'#ffd23a':'#ff3a2a'):'rgba(255,255,255,.1)';g.beginPath();g.arc(cx+(i-(n-1)/2)*sp,y0,tr*.045,0,7);g.fill()}
+  }
   g.strokeStyle='#ff4d2e';g.lineWidth=3;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(na)*tr*.88,cy+Math.sin(na)*tr*.88);g.stroke();
   g.fillStyle='#ff4d2e';g.beginPath();g.arc(cx,cy,tr*.08,0,7);g.fill();
-  const gl=auto&&P.gi>=2?(P.man>time?'M':'D')+(P.gi-1):GEARS[P.gi];g.fillStyle=P.on?'#fff':'#ff4d2e';g.font=`700 ${Math.round(tr*(gl.length>1?.4:.5))}px ${FONT}`;g.fillText(gl,cx,cy+tr*.38);
+  const gl=auto&&P.gi>=2?(P.man>time?'M':'D')+(P.gi-1):GEARS[P.gi];g.fillStyle=P.on?'#fff':'#ff4d2e';g.font=`700 ${Math.round(tr*(gl.length>1?.4:.5))}px ${FONT}`;g.fillText(gl,cx,cy+tr*.38);g.lineWidth=1.5;g.strokeStyle='rgba(255,255,255,.14)';g.beginPath();g.arc(cx,cy,tr-1,0,7);g.stroke();
   g.fillStyle='#c8cfd8';g.font=`600 ${Math.round(tr*.19)}px ${FONT}`;g.fillText(Math.round(Math.abs(P.v)*3.6)+' km/h',cx,cy+tr*.72);
-  if(!P.on){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('STALLED',cx,cy-tr*.32)}
+  if(!P.on){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('STALLED',cx,cy-tr*.3)}
   else if(P.launch){g.fillStyle='#ffd23a';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('LAUNCH',cx,cy-tr*.32)}
   else if(P.cut||P.rpm>car.lim-300){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('LIMITER',cx,cy-tr*.32)}
   else if(Math.abs(P.yaw)>.12&&P.drift>.3){g.fillStyle='#7cf0a0';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('DRIFT',cx,cy-tr*.32)}
@@ -1509,6 +1543,9 @@ function init3D(){
   const aniso=rd.capabilities.getMaxAnisotropy();
   const glowT=canvasTex(64,64,(x)=>{const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64)});
   // headlight pool on the road: bright near the car, fading forward
+  const puffT=canvasTex(64,64,(x)=>{ // a soft, lumpy puff: a few overlapping blobs
+    const b=(cx,cy,r,a)=>{const gr=x.createRadialGradient(cx,cy,0,cx,cy,r);gr.addColorStop(0,`rgba(255,255,255,${a})`);gr.addColorStop(.55,`rgba(255,255,255,${a*.45})`);gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64)};
+    b(32,32,30,.55);b(24,27,15,.4);b(41,29,14,.38);b(30,41,14,.35);b(39,40,11,.3)});
   const beamT=canvasTex(64,128,(x)=>{x.scale(1,2);const gr=x.createRadialGradient(32,50,1,32,46,32);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.5,'rgba(255,255,255,.4)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64)});
   // sky: a cylinder around the player with hills, a skyline and stars or clouds
   const skyN=skyTex('night'),skyD=skyTex('day'),skyC=skyTex('coast');for(const t of[skyN,skyD,skyC]){t.wrapS=T.RepeatWrapping;t.repeat.set(2,1)}
@@ -1601,22 +1638,22 @@ function init3D(){
   const posts=new T.InstancedMesh(new T.CylinderGeometry(.075,.075,.7,6),postM,340);sc.add(posts);
   const refl=new T.InstancedMesh(new T.BoxGeometry(.05,.08,.03),new T.MeshBasicMaterial({color:0xffb14a}),60);sc.add(refl);
   // trees (pines and leafy ones) and bushes
-  const trunkM=new T.MeshLambertMaterial({color:0x3a2a1c}),pineM=new T.MeshLambertMaterial({color:0x1a3a28}),leafM=new T.MeshLambertMaterial({color:0x22421f}),bushM=new T.MeshLambertMaterial({color:0x1d3520});
+  const trunkM=new T.MeshLambertMaterial({color:0x3a2a1c}),pineM=new T.MeshLambertMaterial({color:0x1a3a28,vertexColors:true}),leafM=new T.MeshLambertMaterial({color:0x22421f,vertexColors:true}),bushM=new T.MeshLambertMaterial({color:0x1d3520,vertexColors:true});
   const trunks=new T.InstancedMesh(new T.CylinderGeometry(.14,.24,2,8),trunkM,240);
   const M4=(x,y,z,s)=>new T.Matrix4().makeTranslation(x,y,z).multiply(new T.Matrix4().makeScale(s,s,s));
   // pine: tiers of branches whose ragged lower edges droop
   const tier=(r,h,y,ph)=>{const g=new T.ConeGeometry(r,h,12,1,true),p=g.attributes.position;
     for(let i=0;i<p.count;i++){const py=p.getY(i);if(py<-h/2+1e-4){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),k=1+.2*Math.sin(a*7+ph)+.07*Math.sin(a*3+ph*2);p.setXYZ(i,x*k,py-.22*h*Math.max(0,k-.95),z*k)}}
     g.computeVertexNormals();return[g,M4(0,y,0,1)]};
-  const pines=new T.InstancedMesh(mergeParts([tier(1.08,1.45,-.9,0),tier(.92,1.35,-.32,1.1),tier(.76,1.22,.22,2.3),tier(.58,1.08,.72,.6),tier(.38,.95,1.18,1.7)]),pineM,240);
+  const pines=new T.InstancedMesh(bakeAO(mergeParts([tier(1.08,1.45,-.9,0),tier(.92,1.35,-.32,1.1),tier(.76,1.22,.22,2.3),tier(.58,1.08,.72,.6),tier(.38,.95,1.18,1.7)]),.5,1.25),pineM,240);
   // leafy crowns: lumpy clusters (noise pushes the surface in and out like bunches of leaves)
   const lumpy=(det,amp,seed)=>{const g0=new T.IcosahedronGeometry(1,det),p=g0.attributes.position,map=new Map(),pos=[],idx=[];
     for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),key=Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4);let k=map.get(key);
       if(k===undefined){const nz=Math.sin(x*4.1+seed)*Math.sin(y*3.7+seed*1.3)*Math.sin(z*4.4+seed*.7)+.45*Math.sin(x*8.3+y*6.1+z*5.2+seed),s=1+amp*nz;k=pos.length/3;pos.push(x*s,y*s*.9,z*s);map.set(key,k)}idx.push(k)}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g0.dispose();return g};
-  const leafs=new T.InstancedMesh(mergeParts([[lumpy(1,.2,1),M4(0,0,0,.8)],[lumpy(1,.22,2),M4(.46,.16,.22,.6)],[lumpy(1,.22,3),M4(-.44,.1,-.24,.62)],[lumpy(1,.2,4),M4(.06,.5,-.12,.56)],[lumpy(1,.24,5),M4(-.2,-.18,.42,.5)]]),leafM,240);
+  const leafs=new T.InstancedMesh(bakeAO(mergeParts([[lumpy(1,.2,1),M4(0,0,0,.8)],[lumpy(1,.22,2),M4(.46,.16,.22,.6)],[lumpy(1,.22,3),M4(-.44,.1,-.24,.62)],[lumpy(1,.2,4),M4(.06,.5,-.12,.56)],[lumpy(1,.24,5),M4(-.2,-.18,.42,.5)]]),.48,1.25),leafM,240);
   for(const im of[pines,leafs]){im.setColorAt(0,new T.Color(1,1,1));im.castShadow=true}trunks.castShadow=true;
-  const bushes=new T.InstancedMesh(lumpy(1,.24,7),bushM,260);sc.add(trunks,pines,leafs,bushes);
+  const bushes=new T.InstancedMesh(bakeAO(lumpy(1,.24,7),.55,1.2),bushM,260);sc.add(trunks,pines,leafs,bushes);
   // off-road: boulders and a terrain mesh that follows the player
   const rocks=new T.InstancedMesh(lumpy(1,.32,11),new T.MeshLambertMaterial({color:0x8a8478}),140);rocks.castShadow=true;rocks.receiveShadow=true;sc.add(rocks);
   const dirtT=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#6b5a3e';x.fillRect(0,0,w,h);
@@ -1764,7 +1801,7 @@ function init3D(){
   for(const wx of[-.35,.45]){const pv=new T.Group();pv.position.set(wx,-.46,-1.05);const bl=new T.Mesh(new T.BoxGeometry(.7,.008,.008).translate(.35,0,0),pillarM);pv.add(bl);wipers.add(pv)}
   for(const o of sc.children)if(o.isInstancedMesh)o.frustumCulled=false; // instances spread far from their origin
   R={pp:makePP(rd),rails,rocks,terr,terrG,dirtT,finish,rmark,clT,hood,bshd,roadS,grass,grassM,beamM,beamCone,T,rd,sc,cam,hemi,sun,sky,bridge,blds,bldM,limS,palmT,palmC,turbines,skyN,skyD,skies:{night:skyN,day:skyD,coast:skyC},roadW,sand,sandT,water,waveN,boats,rainL,drops,copL,wipers,road,road2,roadT,roadM,ground,groundM,grassT,posts,refl,trunks,pines,leafs,bushes,pineM,leafM,bushM,poles,arms,heads,headLM,pools,lampL,gantry,signMs,SIGNS,spot,skidM,debM,
-    dash,bars,sw,hoodM,glowT,beamT,M,rcam:new T.PerspectiveCamera(50,3,.3,450),cars:new Map(),onc:[],sprites:[],dummy:new T.Object3D(),camPos:new T.Vector3(0,3,8),camLook:new T.Vector3(0,1,-10),pmesh:null,pkey:'',night:1};
+    dash,bars,sw,hoodM,glowT,beamT,puffT,M,rcam:new T.PerspectiveCamera(50,3,.3,450),cars:new Map(),onc:[],dummy:new T.Object3D(),camPos:new T.Vector3(0,3,8),camLook:new T.Vector3(0,1,-10),pmesh:null,pkey:'',night:1};
   applyGfx();
 }
 function applyMap(){
@@ -1804,9 +1841,20 @@ function makeEnv(m,wet){
     const sk=new T.Mesh(R.sky.geometry,R.sky.material);sk.position.y=250;sk.rotation.y=R.sky.rotation.y;es.add(sk);
     const gc=new T.Color(ENVG[mapK]);if(wet)gc.multiplyScalar(.6);
     const gm=new T.MeshBasicMaterial({color:gc}),gg=new T.PlaneGeometry(4000,4000),gr=new T.Mesh(gg,gm);gr.rotation.x=-Math.PI/2;gr.position.y=-2;es.add(gr);
+    /* what the paint and glass mirror: a dark ragged horizon (tree line and buildings) gives cars the crisp
+       horizon line real paint shows; a bright sun spot by day and warm street lamps at night give highlights */
+    const tmp=[],add=(g,c)=>{const m2=new T.MeshBasicMaterial({color:c,side:T.DoubleSide});tmp.push(g,m2);const o=new T.Mesh(g,m2);es.add(o);return o};
+    const mk=MAPS[mapK],hz=new T.Color(mk.night?0x05070a:ENVG[mapK]).multiplyScalar(mk.night?1:.42);
+    { const N=96,pos=[],R0=900;for(let i=0;i<N;i++){const a0=i/N*Math.PI*2,a1=(i+1)/N*Math.PI*2,h0=30+((i*37)%11)*9+(i%5===0?60:0),h1=30+(((i+1)*37)%11)*9+((i+1)%5===0?60:0);
+        pos.push(Math.cos(a0)*R0,-2,Math.sin(a0)*R0, Math.cos(a1)*R0,-2,Math.sin(a1)*R0, Math.cos(a1)*R0,h1,Math.sin(a1)*R0, Math.cos(a0)*R0,-2,Math.sin(a0)*R0, Math.cos(a1)*R0,h1,Math.sin(a1)*R0, Math.cos(a0)*R0,h0,Math.sin(a0)*R0)}
+      const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(pos,3));add(hg,hz)}
+    const sg=new T.SphereGeometry(1,12,8);
+    if(mk.night){for(let i=0;i<18;i++){const a=i/18*Math.PI*2,o=add(sg,new T.Color(0xffc27a).multiplyScalar(4));o.position.set(Math.cos(a)*240,150+(i%3)*30,Math.sin(a)*240);o.scale.setScalar(9)}}
+    else{const sd=new T.Vector3(...mk.sunPos).normalize(),o=add(sg,new T.Color(mk.sun[0]).multiplyScalar(wet?3:14));o.position.copy(sd.multiplyScalar(800));o.scale.setScalar(38);
+      const pg=new T.PlaneGeometry(1,1),p2=add(pg,new T.Color(0xffffff).multiplyScalar(wet?.6:1.3));p2.rotation.x=Math.PI/2;p2.position.y=600;p2.scale.set(900,260,1)} // a bright band of sky overhead
     const rt=R.pmrem.fromScene(es,0,.1,3000);
     if(R.envRT)R.envRT.dispose();R.envRT=rt;R.sc.environment=rt.texture;
-    gg.dispose();gm.dispose();
+    gg.dispose();gm.dispose();for(const o of tmp)o.dispose();
   }catch(e){}
 }
 function size3D(){if(!R)return;R.rd.setPixelRatio(pixRatio());R.rd.setSize(W,H,false);const v=R.rd.getDrawingBufferSize(new THREE.Vector2());R.pp.setSize(v.x,v.y);R.cam.aspect=W/H;R.cam.updateProjectionMatrix()}
@@ -2188,6 +2236,11 @@ function bodyKit(st,w,l,o){
   if(!hi){for(const op of ops)if(op[0]!==1)op[op.length-1].userData.shared=1;KITS.set(key,{ops,a})}
   return{ops,a};
 }
+function bakeAO(g,lo,hi){ // vertex colours: dark near the bottom and the middle, bright at the tips (cheap fake AO)
+  const p=g.attributes.position,n=p.count,c=new Float32Array(n*3);g.computeBoundingBox();const b=g.boundingBox,h=b.max.y-b.min.y||1,rr=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2||1;
+  for(let i=0;i<n;i++){const y=(p.getY(i)-b.min.y)/h,r=Math.hypot(p.getX(i),p.getZ(i))/rr,v=lo+(hi-lo)*Math.min(1,y*.7+r*.45);c[i*3]=v;c[i*3+1]=v;c[i*3+2]=v*.96}
+  g.setAttribute('color',new THREE.BufferAttribute(c,3));return g;
+}
 function mergeParts(parts){ // [[geometry, matrix]...] -> one BufferGeometry (positions and normals)
   const T=THREE;let n=0;const ps=[],ns=[];
   for(const [g0,mx] of parts){const g=(g0.index?g0.toNonIndexed():g0.clone()).applyMatrix4(mx);ps.push(g.attributes.position.array);ns.push(g.attributes.normal.array);n+=ps[ps.length-1].length;g.dispose()}
@@ -2233,7 +2286,7 @@ function carMesh(st,col,w,l,o){
       const cp=new T.Mesh(G.cap,rimM);cp.position.x=out;sp.add(cp);
       if(o.cal){const c=new T.Mesh(G.box,M.cal);c.scale.set(.06,.13,.1);c.position.set(out*.7,r*.25,r*.42*(front?1:-1));g0.add(c)}
     }else{const d=new T.Mesh(G.discLo,M.dark);d.position.x=out*.55;d.scale.set(1,r/.36,r/.36);sp.add(d);const rim=new T.Mesh(G.rimLo,rimM);rim.position.x=out*.92;rim.scale.set(1,r/.34,r/.34);sp.add(rim)}
-    u.spin.push(sp);if(front)u.steer.push(g0);return g0;
+    u.spin.push(sp);(u.wh=u.wh||[]).push(g0);if(front)u.steer.push(g0);return g0;
   };
   const spr=(c,sx,x,y,z)=>{const s=new T.Sprite(new T.SpriteMaterial({map:R.glowT,color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,fog:true}));s.scale.set(sx,sx,1);s.position.set(x,y,z);gp.add(s);return s};
   let ly=.66,hx=w*.3,front=-l/2,rear=l/2,exY=.38;
@@ -2319,6 +2372,17 @@ function carMesh(st,col,w,l,o){
   // real shadows: the body, glass and trim cast (small parts and lights do not), the paint receives
   gp.traverse(o=>{if(!o.isMesh)return;const m0=o.material;o.castShadow=m0===M.tire||(o.parent===gp&&(Array.isArray(m0)||(!m0.transparent&&!m0.isMeshBasicMaterial)));if(m0===paint||o.userData.body)o.receiveShadow=true});
   if(hi&&!u.bike&&u.hg){u.beams=u.hg.map(s=>{const b=new T.Mesh(R.beamCone,R.beamM);b.position.set(s.position.x,s.position.y,s.position.z+.12);b.userData.keep=1;b.renderOrder=2;b.visible=false;gp.add(b);return b})}
+  // reverse lights (player): two white lamps at the back
+  if(hi&&!u.bike&&u.tg.length>1){u.rvL=u.tg.map(t0=>{const s2=spr(0xe8f0ff,.7,t0.position.x*.72,t0.position.y-.04,t0.position.z+.02);s2.visible=false;return s2})}
+  if(!u.bike){ // the body sits on its springs: it pitches and rolls, the wheels stay on the road
+    const body=new T.Group(),PY=.42,stay=new Set([...(u.wh||[]),u.pool,u.wr,sh,u.glow]);body.position.y=PY;
+    for(const o2 of [...gp.children])if(!stay.has(o2)){gp.remove(o2);o2.position.y-=PY;body.add(o2)}
+    gp.add(body);u.body=body;u.py=PY;
+  }
+  if(!hi){ // far away (LOD): only the body, glass and tires are drawn
+    u.det=[];const keepM=new Set([paint,M.glass,tailM,M.tire,M.shadow]);
+    gp.traverse(o2=>{if(o2.isMesh&&!o2.userData.keep&&!Array.isArray(o2.material)&&!keepM.has(o2.material)&&!o2.material.isMeshBasicMaterial)u.det.push(o2)});u.lod=0;
+  }
   u.l=l;u.w=w;u.exY=exY;u.ly=ly;u.roll=0;u.pitch=0;u.zr=l*.34;
   return gp;
 }
@@ -2330,8 +2394,9 @@ function poseCar(m,c,isP,dt){
   const yaw=(c.yaw||0)+Math.atan2(lv,Math.max(Math.abs(spd),isP?1.5:4))*(u.bike?.55:.85)*Math.sign(spd||1);
   // suspension: body roll and pitch ride on damped springs (a little overshoot, then settle)
   if(isP){
-    const la=P.la||0,tr2=u.bike?clamp(-Math.atan(la/9.81)*.85,-.6,.6):clamp(la*.0042*(car.roll||1),-.1,.1)+(P.hp<50?(50-P.hp)*.0006:0)+(OFF()&&!u.bike?Math.atan(P.sx||0):0);
-    const tp=u.bike?null:clamp(P.ax*.0035,-.04,.03)+(P.brk>.5&&P.v>2?-.012:0)+(OFF()?Math.atan(P.slope||0):0);
+    // body roll from cornering force, squat under power, nose-dive under braking (heavier, taller cars move more)
+    const la=P.la||0,soft=(car.roll||1)*(car.draw==='pickup'||car.draw==='suv'?1.35:1),tr2=u.bike?clamp(-Math.atan(la/9.81)*.85,-.6,.6):clamp(la*.0062*soft,-.11,.11)+(P.hp<50?(50-P.hp)*.0006:0);
+    const tp=u.bike?null:clamp(P.ax*.005*soft,-.05,.035)-(Math.abs(P.v)>1?P.brk*.022*soft:0);
     u.rv=u.rv||0;u.pv=u.pv||0;if(!isFinite(u.roll))u.roll=0;if(!isFinite(u.pitch))u.pitch=0;
     for(let s=0,h2=Math.min(dt,.05)/2;s<2;s++){
       u.rv=(u.rv||0)+((tr2-u.roll)*(u.bike?70:95)-u.rv*(u.bike?15:11))*h2;u.roll+=u.rv*h2;
@@ -2339,18 +2404,26 @@ function poseCar(m,c,isP,dt){
     }
     if(u.bike)u.pitch+=((P.whA||0)+(OFF()?Math.atan(P.slope||0):0)-u.pitch)*k;
   }else{
-    u.roll+=((u.bike?-lean*.4:lean*.025)-u.roll)*k;
-    u.pitch+=((c.brake?-.014:0)-u.pitch)*k;
+    u.roll+=((u.bike?-lean*.4:lean*.03)-u.roll)*k;
+    u.pitch+=((c.brake?-.02:0)-u.pitch)*k;
   }
-  m.rotation.set(u.pitch,-yaw,u.roll,'YXZ');
-  if(u.bike&&u.pitch>0)m.position.y+=Math.sin(u.pitch)*u.zr;
+  if(u.body){ // car: the chassis follows the ground (off-road slopes), the body rides on top
+    if(isP&&OFF()){u.gp=(u.gp||0)+(Math.atan(P.slope||0)-(u.gp||0))*k;u.gr=(u.gr||0)+(Math.atan(P.sx||0)-(u.gr||0))*k}else u.gp=u.gr=0;
+    m.rotation.set(u.gp,-yaw,u.gr,'YXZ');u.body.rotation.set(u.pitch,0,u.roll);
+    const bump=isP&&OFF()?Math.sin(P.z*1.9)*Math.sin(P.z*.73+1)*.035*Math.min(1,Math.abs(P.v)/8):0;
+    u.body.position.y=u.py-Math.abs(u.roll)*.12+bump;
+  }else{
+    m.rotation.set(u.pitch,-yaw,u.roll,'YXZ');
+    if(u.bike&&u.pitch>0)m.position.y+=Math.sin(u.pitch)*u.zr;
+  }
+  if(u.det){const far=Math.abs(c.z-P.z)>70?1:0;if(far!==u.lod){u.lod=far;for(const o2 of u.det)o2.visible=!far}}
   const spin=(isP?P.vw:c.v)*dt/.34;for(const w of u.spin)w.rotation.x-=spin;
   for(const w of u.steer)w.rotation.y=isP?-P.steer:-lean*.22;
-  const br=isP?P.brk>.1:c.brake;
+  const br=isP?P.brk>.1:c.brake;if(u.rvL){const rv=isP&&P.gi===0;for(const s2 of u.rvL){s2.visible=rv;s2.material.opacity=R.night?.95:.6}}
   if(u.wr){u.wr.visible=rain;if(rain)u.wr.material.opacity=(br?.75:.3)*(R.night?1:.5)}
   if(u.cl){const on=!!c.chase,ph=Math.floor(time*7)%2,ph2=Math.floor(time*3.5)%2;u.cl[0].visible=on&&!!ph;u.cl[1].visible=on&&!ph;
-    u.cr.material.color.setHex(on&&ph?0xff3030:0x440808);u.cb.material.color.setHex(on&&!ph?0x3a6cff:0x08103a);if(on)c.flash=ph2?.3:0}u.tailM.emissiveIntensity=br?2.2:.8;if(u.cblM)u.cblM.emissiveIntensity=br?2.4:0;for(const s of u.tg){const kk=(br?.95:.55)*(R.night?1:.75);s.scale.set(kk,kk,1);s.material.opacity=br?(R.night?.8:.55):(R.night?.42:.18)}
-  const sides=(c.wreck||c.dF||c.dR)?[-1,1]:c.sig&&!c.nb?[c.sig]:[],on=sides.length&&Math.floor(time*4)%2;
+    u.cr.material.color.setHex(on&&ph?0xff3030:0x440808);u.cb.material.color.setHex(on&&!ph?0x3a6cff:0x08103a);if(on)c.flash=ph2?.3:0}u.tailM.emissiveIntensity=isP?.8+1.6*clamp(P.brk*1.3,0,1):br?2.2:.8;if(u.cblM)u.cblM.emissiveIntensity=br?2.4:0;for(const s of u.tg){const kk=(br?.95:.55)*(R.night?1:.75);s.scale.set(kk,kk,1);s.material.opacity=br?(R.night?.8:.55):(R.night?.42:.18)}
+  const sides=isP?(P.hp<30?[-1,1]:!OFF()&&Math.abs(P.tx-P.x)>.45?[Math.sign(P.tx-P.x)]:[]):(c.wreck||c.dF||c.dR)?[-1,1]:c.sig&&!c.nb?[c.sig]:[],on=sides.length&&Math.floor(time*3.2)%2;
   u.sg.forEach((s,i)=>s.visible=!!on&&sides.includes(i%2?1:-1));
   const fl2=c.flash>0&&Math.floor(time*8)%2;
   u.pool.visible=!!R.night;u.pool.material.opacity=fl2?.75:(isP?.5:.36);
@@ -2380,11 +2453,34 @@ function thumb(def){
   return thumbs[key];
 }
 // sprite pool for smoke, flames and sparks
-function sprite(i,add){
-  let s=R.sprites[i];
-  if(!s){s=new THREE.Sprite(new THREE.SpriteMaterial({map:R.glowT,transparent:true,depthWrite:false}));R.sc.add(s);R.sprites[i]=s}
-  s.material.blending=add?THREE.AdditiveBlending:THREE.NormalBlending;s.visible=true;return s;
+/* Particles (smoke, dust, spray, flames, sparks): every puff is one instance of a camera-facing quad,
+   so all of them draw in two calls (one blended, one additive) instead of one call per puff. */
+function fxBatch(add,cap,map){
+  const T=THREE,q=new T.PlaneGeometry(1,1),g=new T.InstancedBufferGeometry();
+  g.setIndex(q.index);g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
+  const A=(n)=>{const a=new T.InstancedBufferAttribute(new Float32Array(cap*n),n);a.setUsage(T.DynamicDrawUsage);return a};
+  const off=A(3),col=A(4),sz=A(2);g.setAttribute('iOff',off);g.setAttribute('iCol',col);g.setAttribute('iSz',sz);g.instanceCount=0;
+  const m=new T.ShaderMaterial({uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{map:{value:map}}]),fog:true,transparent:true,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending,
+    vertexShader:`attribute vec3 iOff;attribute vec4 iCol;attribute vec2 iSz;varying vec2 vUv;varying vec4 vC;
+#include <fog_pars_vertex>
+void main(){vUv=uv;vC=iCol;vec4 mvPosition=modelViewMatrix*vec4(iOff,1.);float c=cos(iSz.y),s=sin(iSz.y);vec2 p=position.xy*iSz.x;mvPosition.xy+=vec2(c*p.x-s*p.y,s*p.x+c*p.y);gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+    fragmentShader:`uniform sampler2D map;varying vec2 vUv;varying vec4 vC;
+#include <fog_pars_fragment>
+void main(){vec4 t=texture2D(map,vUv);gl_FragColor=vec4(vC.rgb*t.rgb,vC.a*t.a);if(gl_FragColor.a<.004)discard;
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+#include <fog_fragment>
+}`});
+  m.uniforms.map.value=map;
+  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=3;R.sc.add(mesh);
+  const o=off.array,c=col.array,z=sz.array;
+  return{n:0,cap,
+    put(x,y,zz,r,cr,cg,cb,a,rot){if(this.n>=cap)return;const i=this.n++;o[i*3]=x;o[i*3+1]=y;o[i*3+2]=zz;c[i*4]=cr;c[i*4+1]=cg;c[i*4+2]=cb;c[i*4+3]=a;z[i*2]=r;z[i*2+1]=rot||0},
+    end(){g.instanceCount=this.n;if(this.n){off.needsUpdate=col.needsUpdate=sz.needsUpdate=true}this.n=0}};
 }
+const FXC=(()=>{const c=new THREE.Color(),o={};return h=>o[h]||(o[h]=(c.setHex(h),[c.r,c.g,c.b]))})(); // hex -> linear rgb, cached
 function render3D(dt){
   if(!R)return;
   const T=R.T,d=R.dummy,zMin=P.z-BEHIND-20,zMax=P.z+AHEAD+60,D=DENS[densI];
@@ -2504,12 +2600,19 @@ function render3D(dt){
     R.debM.setMatrixAt(n,d.matrix);R.debM.setColorAt(n,col.set(b.col));n++}
   R.debM.count=n;R.debM.instanceMatrix.needsUpdate=true;if(R.debM.instanceColor)R.debM.instanceColor.needsUpdate=true;
   // particles
-  let si=0;const ey=R.pmesh.userData.exY||.38;
-  for(const f of smoke){const t=f.life/f.max,s=sprite(si++,false),r=f.r*(1+t*(f.h?2.2:3))*2;s.material.color.setHex(f.du?(R.night?0x5a5040:0xa08a68):f.sp?0xb4c0cc:f.dk?0x2a2c30:0xc8ccd2);s.material.opacity=(f.du?.28:f.sp?.16:f.dk?.6:f.h?.4:.3)*(1-t)*(f.h&&view==='fp'?.45:1);s.scale.set(r,r,1);s.position.set(rx(f.x),gy(f.x,f.z)+(f.sp||f.du?.25+t*.5:(f.h||.4)+t*(f.h?1.9:1.4)),rz(f.z))}
-  for(const f of fl){const t=f.life/f.max,s=sprite(si++,true),r=f.r*(1+t*1.6)*2.2;if(f.nos)s.material.color.setRGB(.55-t*.2,.6-t*.4,1);else if(f.fire)s.material.color.setRGB(.95,.3-t*.2,.04);else s.material.color.setRGB(1,.85-t*.5,.5-t*.45);s.material.opacity=(f.fire?(R.night?.4:.7):1)*(1-t);s.scale.set(r,r,1);s.position.set(rx(f.x),gy(f.x,f.z)+(f.y!=null?f.y+t*.9:ey),rz(f.z))}
-  if(P.flash>0)for(const sd of(car.bike?[1]:[-1,1])){const s=sprite(si++,true);s.material.color.setRGB(.7,.8,1);s.material.opacity=1;s.scale.set(1.8,1.8,1);s.position.set(rx(P.x)+sd*P.w*(car.bike?.2:.3),P.y+ey,rz(P.z-P.l/2))}
-  for(const k of spk){const t=k.life/k.max,s=sprite(si++,true);s.material.color.setRGB(1,.85-t*.4,.4);s.material.opacity=1-t;s.scale.set(.35,.35,1);s.position.set(rx(k.x),gy(k.x,k.z)+.3+Math.max(0,.6-t)*1.2,rz(k.z))}
-  for(let i=si;i<R.sprites.length;i++)R.sprites[i].visible=false;
+  const ey=R.pmesh.userData.exY||.38;
+  if(!R.fxN){R.fxN=fxBatch(false,420,R.puffT);R.fxA=fxBatch(true,260,R.glowT)}
+  { const N=R.fxN,A=R.fxA; // oldest smoke last: it is nearest the camera, so it blends over the newer puffs
+    for(let i=smoke.length-1;i>=0;i--){const f=smoke[i],t=f.life/f.max,r=f.r*(1+t*(f.h?2.2:3))*2,cc=FXC(f.du?(R.night?0x5a5040:0xa08a68):f.sp?0xb4c0cc:f.dk?0x2a2c30:0xc8ccd2);
+      if(f.ro===undefined)f.ro=Math.random()*6.28;
+      N.put(rx(f.x),gy(f.x,f.z)+(f.sp||f.du?.25+t*.5:(f.h||.4)+t*(f.h?1.9:1.4)),rz(f.z),r,cc[0],cc[1],cc[2],(f.du?.3:f.sp?.16:f.dk?.62:f.h?.42:.34)*(1-t)*(1-t*.3)*(f.h&&view==='fp'?.45:1),f.ro+t*1.2)}
+    for(const f of fl){const t=f.life/f.max,r=f.r*(1+t*1.6)*2.2,a=(f.fire?(R.night?.4:.7):1)*(1-t);
+      if(f.nos)A.put(rx(f.x),gy(f.x,f.z)+(f.y!=null?f.y+t*.9:ey),rz(f.z),r,(.55-t*.2)*a,(.6-t*.4)*a,a,a);
+      else if(f.fire)A.put(rx(f.x),gy(f.x,f.z)+(f.y!=null?f.y+t*.9:ey),rz(f.z),r,.95*a,(.3-t*.2)*a,.04*a,a);
+      else A.put(rx(f.x),gy(f.x,f.z)+(f.y!=null?f.y+t*.9:ey),rz(f.z),r,a,(.85-t*.5)*a,(.5-t*.45)*a,a)}
+    if(P.flash>0)for(const sd of(car.bike?[1]:[-1,1]))A.put(rx(P.x)+sd*P.w*(car.bike?.2:.3),P.y+ey,rz(P.z-P.l/2),1.8,.7,.8,1,1);
+    for(const k of spk){const t=k.life/k.max,a=1-t;A.put(rx(k.x),gy(k.x,k.z)+.3+Math.max(0,.6-t)*1.2,rz(k.z),.35,a,(.85-t*.4)*a,.4*a,a)}
+    N.end();A.end()}
   // camera
   const cam=R.cam,v=Math.abs(P.v),px=rx(P.x),bike=!!car.bike;
   let pos,look,fov;
@@ -2519,14 +2622,17 @@ function render3D(dt){
     pos=new T.Vector3(px+sx*c-sz*s,hy,sx*s+sz*c);
     look=new T.Vector3(pos.x+s*40,hy-.25+Math.tan(OFF()?R.pmesh.userData.pitch||0:0)*40,pos.z-c*40);fov=(R.cam.aspect<1?84:72)+v*.07;
     R.camPos.copy(pos);R.camLook.copy(look);
-    R.dash.visible=!bike;R.bars.visible=bike;R.sw.rotation.z=-P.steer*2.6;
+    R.dash.visible=!bike;R.bars.visible=bike;R.sw.rotation.z=-clamp(P.steer*7,-2.6,2.6);R.intro=0;
     if(!bike){R.hood.position.x=.36*P.w;R.hood.scale.x=P.w/1.9;R.clN=(R.clN||0)+1;if(R.clN%2===0)drawCluster()}
   }else{
     // a wider view: the camera sits a little further back and higher, with a wider lens, so cars just off to the side show up
     const tall=clamp(1.3-R.cam.aspect,0,.9),big=Math.max(0,P.l-4.9),back=(bike?5.6:7.6)+tall*4.5+big*.8+v*.03,up=(bike?2.3:2.8)+tall*1.1+big*.35+v*.006;
     const cx0=OFF()?px:px*.85;
     pos=new T.Vector3(cx0-Math.sin(P.yaw)*1.6-P.lv*.12,up+P.y,back);look=new T.Vector3((OFF()?px:px*.95)+P.lv*.35,1+P.y,-18);fov=(63+tall*14)+v*.12;
-    const k=Math.min(1,dt*6);R.camPos.lerp(pos,k);R.camLook.lerp(look,Math.min(1,dt*8));
+    const k=1-Math.exp(-dt*5.2);R.camPos.lerp(pos,k);R.camLook.lerp(look,1-Math.exp(-dt*7.5)); // smooth, frame-rate independent follow
+    if(R.intro>0){ // start of a run: the camera swings round from the front of the car to behind it
+      R.intro-=dt;const t=clamp(R.intro/2.2,0,1),e=t*t*(3-2*t),ang=e*2.5,rad=back+(9.5-back)*e;
+      R.camPos.set(px-Math.sin(ang)*rad,up+(1.25-up)*e+P.y,Math.cos(ang)*rad);R.camLook.set(px+(look.x-px)*(1-e),(1+P.y)*(1-e)+(.7+P.y)*e,look.z*(1-e)*(1-e))}
     if(OFF()){const gy2=hgt(R.camPos.x+ROADW/2,P.z-R.camPos.z)+1.2;if(R.camPos.y<gy2)R.camPos.y=gy2}
     R.dash.visible=R.bars.visible=false;
   }
@@ -2553,12 +2659,19 @@ function render3D(dt){
     R.rd.setRenderTarget(R.pp.scene);R.rd.render(R.sc,cam);R.pp.render();
   }else{R.rd.setRenderTarget(null);R.rd.render(R.sc,cam)}
   if(state!=='title'){ // small rear-view camera, always on
-    const m=mirRect(),rd=R.rd,rc=R.rcam,bx=rx(P.x);
-    if(Math.abs(rc.aspect-m.w/m.h)>.01){rc.aspect=m.w/m.h;rc.updateProjectionMatrix()}
-    rc.position.set(bx-Math.sin(P.yaw)*P.l*.5,(car.bike?1.45:car.draw==='pickup'?1.9:1.3)+P.y,Math.cos(P.yaw)*(P.l*.5+.25));rc.lookAt(bx,1.05+(OFF()?hgt(P.x,P.z-60):0),60);
-    const dv=R.dash.visible,bv=R.bars.visible,wv=R.wipers.visible;R.dash.visible=R.bars.visible=R.wipers.visible=false;
-    rd.setScissorTest(true);rd.setScissor(m.x,H-m.y-m.h,m.w,m.h);rd.setViewport(m.x,H-m.y-m.h,m.w,m.h);rd.render(R.sc,rc);
-    rd.setScissorTest(false);rd.setViewport(0,0,W,H);R.dash.visible=dv;R.bars.visible=bv;R.wipers.visible=wv;
+    /* the mirror image is rendered into a small texture every other frame (it is a whole second view of the
+       scene, the costliest thing after the main view) and shown every frame */
+    const m=mirRect(),rd=R.rd,rc=R.rcam,bx=rx(P.x),pr=rd.getPixelRatio(),w2=Math.max(2,Math.round(m.w*pr)),h2=Math.max(2,Math.round(m.h*pr));
+    if(!R.mir){const rt=new T.WebGLRenderTarget(w2,h2),ms=new T.Scene();ms.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:rt.texture,toneMapped:false,depthTest:false,depthWrite:false})));R.mir={rt,ms,mc:new T.OrthographicCamera(-1,1,1,-1,0,1),n:0}}
+    const mr=R.mir;if(mr.rt.width!==w2||mr.rt.height!==h2){mr.rt.setSize(w2,h2);mr.n=0}
+    if(mr.n++%2===0){
+      if(Math.abs(rc.aspect-m.w/m.h)>.01){rc.aspect=m.w/m.h;rc.updateProjectionMatrix()}
+      rc.position.set(bx-Math.sin(P.yaw)*P.l*.5,(car.bike?1.45:car.draw==='pickup'?1.9:1.3)+P.y,Math.cos(P.yaw)*(P.l*.5+.25));rc.lookAt(bx,1.05+(OFF()?hgt(P.x,P.z-60):0),60);
+      const dv=R.dash.visible,bv=R.bars.visible,wv=R.wipers.visible;R.dash.visible=R.bars.visible=R.wipers.visible=false;
+      rd.setRenderTarget(mr.rt);rd.render(R.sc,rc);rd.setRenderTarget(null);R.dash.visible=dv;R.bars.visible=bv;R.wipers.visible=wv;
+    }
+    rd.setScissorTest(true);rd.setScissor(m.x,H-m.y-m.h,m.w,m.h);rd.setViewport(m.x,H-m.y-m.h,m.w,m.h);rd.render(mr.ms,mr.mc);
+    rd.setScissorTest(false);rd.setViewport(0,0,W,H);
   }
 }
 function updTerr(){ // rebuild the terrain grid around the player whenever they move a cell
