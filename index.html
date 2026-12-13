@@ -86,6 +86,12 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 10px;color:var(--a
 #say.on{opacity:1;transform:none}
 #buddy.talk .mur{animation:hop .35s ease-out 2}
 @keyframes hop{50%{transform:translateY(-8px)}}
+@media (orientation:landscape) and (max-height:500px){
+  .lane{height:clamp(60px,21vh,116px)}.ped{height:clamp(64px,24vh,110px)}#gas{height:clamp(74px,28vh,128px)}
+  .gear{height:clamp(32px,12vh,48px)}.mini button{height:34px}
+  #side button{height:34px;padding:0 10px;font-size:12px}
+  #buddy{bottom:calc(min(112px,30vh) + env(safe-area-inset-bottom))}
+}
 @media (prefers-reduced-motion:reduce){#eng.on{animation:none}#buddy.talk .mur{animation:none}#say{transition:none}}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
@@ -352,7 +358,7 @@ const keys=new Set(),hold={};
 function resize(){
   W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2),dw=Math.min(d,W>900?1.15:1.6);
   hc.width=W*d;hc.height=H*d;hg.setTransform(d,0,0,d,0,0);size3D();
-  tr=clamp(W*.13,46,70);$('side').style.top=(2*tr+88)+'px';
+  const short=W>H&&H<500;tr=short?clamp(H*.14,40,70):clamp(W*.13,46,70);$('side').style.top=(2*tr+(short?84:88))+'px';
 }
 addEventListener('resize',resize);resize();
 
@@ -771,7 +777,7 @@ function award(name,base){
   if(name==='Cut up')say(pick(['Nice cut!','Whoa, so close!','Ha! Did you see his face?']),0,false,'cut',3);
   else if(name==='Close shave')say(pick(['Close one!','Yikes, whiskers!']),0,false,'cs',4);
   const pts=Math.round(base*combo*(1+Math.max(0,P.v)/40)*DENS[densI].m*(chase.on?1.5:1));
-  score+=pts;pop(name+' +'+pts+(combo>1?'  x'+combo:''),'#fff');
+  score+=pts;
   combo=Math.min(combo+1,9);comboT=4;
 }
 function checkPasses(){
@@ -1081,7 +1087,7 @@ function bar(label,v,x,y,w,bite){
   g.fillStyle=bite?'#e9eef5':'#ff4d2e';rr(x+2,y+2,Math.max(0,(w-4)*v),12,6);g.fill();
   g.fillStyle=v>.55&&!bite?'#fff':'#9aa3af';g.font=`600 11px ${FONT}`;g.textAlign='left';g.fillText(label,x+7,y+12);
 }
-function mirRect(){const w=Math.round(clamp(W*.42,150,300)),hh=Math.round(w*.34);return{x:Math.round((W-w)/2),y:W<700?2*tr+88+52:10,w,h:hh}}
+function mirRect(){const w=Math.round(W>H&&H<500?clamp(W*.36,150,280):clamp(W*.42,150,300)),hh=Math.round(w*.34);return{x:Math.round((W-w)/2),y:W<700&&H>W?2*tr+88+52:10,w,h:hh}}
 function hud(){
   { // rear-view camera frame
     const m=mirRect(),fl=chase.on&&chase.near<120?Math.floor(time*6)%2:-1;
@@ -1145,8 +1151,8 @@ function hud(){
   g.textAlign='center';
   pops.forEach((p,i)=>{
     const a=clamp(1.8-p.a,0,1);g.globalAlpha=a;
-    g.font=`700 ${i?20:26}px ${FONT}`;g.fillStyle='rgba(0,0,0,.55)';
-    const mr=mirRect(),y=Math.max(H*.3,mr.y+mr.h+36)+i*34-p.a*14;g.fillText(p.t,W/2+2,y+2);g.fillStyle=p.c;g.fillText(p.t,W/2,y);
+    g.font=`700 ${i?15:19}px ${FONT}`;g.fillStyle='rgba(0,0,0,.55)';
+    const mr=mirRect(),y=Math.max(H*.3,mr.y+mr.h+30)+i*25-p.a*10;g.fillText(p.t,W/2+2,y+2);g.fillStyle=p.c;g.fillText(p.t,W/2,y);
   });
   g.globalAlpha=1;
 }
