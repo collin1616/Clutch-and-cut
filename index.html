@@ -1462,11 +1462,11 @@ const GFX=[{n:'Fast',pp:0,sh:0,pr:1,road:0,grass:0},{n:'Balanced',pp:1,sh:1024,p
 const isPhone=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);
 const gfx={sel:['auto','0','1','2'].includes(store('cc-gfx'))?store('cc-gfx'):'auto',q:1,rs:1,acc:0,n:0,low:0,hi:0};
 gfx.q=gfx.sel==='auto'?(isPhone?1:2):+gfx.sel;
-function pixRatio(){return Math.max(.6,Math.min(devicePixelRatio||1,GFX[gfx.q].pr)*gfx.rs)}
+function pixRatio(){const d=devicePixelRatio||1;return Math.max(Math.min(d,1),Math.min(d,GFX[gfx.q].pr)*gfx.rs)}
 function applyGfx(){
   if(!R)return;const G=GFX[gfx.q],T=THREE,s=R.sun.shadow;
   R.pp.on=G.pp>0;R.pp.ultra(G.pp>1);
-  R.rd.shadowMap.type=G.sh>1024?T.PCFSoftShadowMap:T.PCFShadowMap;
+  R.rd.shadowMap.type=T.PCFSoftShadowMap;
   if(s.mapSize.x!==(G.sh||512)){s.mapSize.set(G.sh||512,G.sh||512);if(s.map){s.map.dispose();s.map=null}}
   R.grass.visible=G.grass>0;
   applyMap();size3D();
@@ -1477,8 +1477,8 @@ function gfxTick(rdt){
   if(state!=='play'||rdt>.25||!R)return;gfx.acc+=rdt;gfx.n++;if(gfx.acc<1)return;
   const fps=gfx.n/gfx.acc;gfx.acc=0;gfx.n=0;
   if(fps<47){gfx.hi=0;
-    if(gfx.rs>.62){gfx.rs=Math.max(.6,gfx.rs-(fps<35?.15:.08));size3D()}
-    else if(gfx.sel==='auto'&&gfx.q>0&&++gfx.low>=4){gfx.q--;gfx.low=0;gfx.rs=.85;applyGfx();pop('Graphics: '+GFX[gfx.q].n+' for a smoother ride','#9fd0ff')}}
+    if(gfx.rs>.82){gfx.rs=Math.max(.8,gfx.rs-(fps<35?.1:.06));size3D()}
+    else if(gfx.sel==='auto'&&gfx.q>0&&++gfx.low>=4){gfx.q--;gfx.low=0;gfx.rs=.9;applyGfx();pop('Graphics: '+GFX[gfx.q].n+' for a smoother ride','#9fd0ff')}}
   else if(fps>57){gfx.low=0;if(gfx.rs<1&&++gfx.hi>=3){gfx.hi=0;gfx.rs=Math.min(1,gfx.rs+.08);size3D()}}
   else{gfx.low=0;gfx.hi=0}
 }
@@ -1533,7 +1533,7 @@ function makePP(rd){
       blur.uniforms.d.value.set(1/sz.w2,0);pass(blur,a2,b2);blur.uniforms.d.value.set(0,1/sz.h2);pass(blur,b2,a2);
       const u=comp.uniforms;u.t.value=scene.texture;u.b1.value=a1.texture;u.b2.value=a2.texture;
       u.bs.value=S.bs;u.sat.value=S.sat;u.con.value=S.con;u.tint.value.set(...S.tint);u.vig.value=S.vig;u.mb.value=S.mb/6;u.ca.value=S.ca;
-      u.grain.value=comp===compU?.028:.012;u.seed.value=(u.seed.value+.618)%7;
+      u.grain.value=comp===compU?.008:.004;u.seed.value=(u.seed.value+.618)%7;
       quad.material=comp;rd.setRenderTarget(null);rd.render(qs,qc);
     }};
 }
@@ -1597,7 +1597,7 @@ function init3D(){
   const roadW=new T.MeshStandardMaterial({map:roadT,normalMap:roadN,normalScale:new T.Vector2(.18,.18),color:0x9aa0a8,roughness:.2,metalness:.25,envMapIntensity:1.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   const road=new T.Mesh(new T.PlaneGeometry(RW,400),roadM);road.rotation.x=-Math.PI/2;road.position.set(0,0,-150);sc.add(road);
   const road2=new T.Mesh(new T.PlaneGeometry(RW,400),roadM);road2.rotation.x=-Math.PI/2;road2.rotation.z=Math.PI;road2.position.set(rx(-MED-ROADW/2),0,-150);sc.add(road2);
-  const grassT=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#3e5a33';x.fillRect(0,0,w,h);for(let i=0;i<7000;i++){const r=Math.random();x.fillStyle=r<.45?'rgba(0,0,0,.22)':r<.8?'rgba(120,160,80,.16)':'rgba(160,140,90,.14)';x.fillRect(Math.random()*w,Math.random()*h,2,2+Math.random()*3)}});
+  const grassT=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#3e5a33';x.fillRect(0,0,w,h);for(let i=0;i<7000;i++){const r=Math.random();x.fillStyle=r<.45?'rgba(0,0,0,.13)':r<.8?'rgba(120,160,80,.11)':'rgba(160,140,90,.1)';x.fillRect(Math.random()*w,Math.random()*h,2,2+Math.random()*3)}});
   grassT.wrapS=grassT.wrapT=T.RepeatWrapping;grassT.repeat.set(150,150);grassT.anisotropy=aniso;
   const groundM=new T.MeshLambertMaterial({map:grassT});
   const ground=new T.Mesh(new T.PlaneGeometry(3000,3000),groundM);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.22,-600);sc.add(ground);
@@ -1609,7 +1609,7 @@ function init3D(){
       x.beginPath();x.moveTo(bx,h);x.quadraticCurveTo(bx+lean*.25,h-ht*.6,bx+lean,h-ht);x.stroke()}});
   const tuftG=mergeParts([[new T.PlaneGeometry(1.3,.6).translate(0,.3,0),new T.Matrix4()],[new T.PlaneGeometry(1.3,.6).translate(0,.3,0),new T.Matrix4().makeRotationY(Math.PI/2)]]);
   {const u0=new T.PlaneGeometry(1,1).toNonIndexed().attributes.uv.array,uv=new Float32Array(u0.length*2);uv.set(u0,0);uv.set(u0,u0.length);tuftG.setAttribute('uv',new T.BufferAttribute(uv,2))}
-  const grassM=new T.MeshLambertMaterial({map:tuftT,alphaTest:.45,side:T.DoubleSide});
+  const grassM=new T.MeshLambertMaterial({map:tuftT,alphaTest:.3,alphaToCoverage:true,side:T.DoubleSide});
   const grass=new T.InstancedMesh(tuftG,grassM,900);sc.add(grass);
   // coast: a beach and the sea on the right
   const sandT=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#d8c294';x.fillRect(0,0,w,h);for(let i=0;i<2500;i++){const r=Math.random();x.fillStyle=r<.5?'rgba(120,90,50,.18)':'rgba(255,250,230,.25)';x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}});
