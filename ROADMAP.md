@@ -6,7 +6,12 @@ Work happens on the `next-gen` branch, one phase per session, with a commit afte
 At the start of every session: read this file, tick off what's done, and continue with the next phase.
 Nothing is merged into `main` until it's approved.
 
-- [ ] Phase 1: Engine upgrade
+- [x] Phase 1: Engine upgrade
+  - three.js r128 → r187 (inlined, with FXAAShader). Colour management is built in now, so the old sRGB patch is gone; `encoding` → `colorSpace`; lights in physical units (sun and sky ×π; lamps, siren and headlight beam refitted to match the old falloff).
+  - HDR pipeline: the scene renders into a half-float linear target (8-bit fallback), then one pass does exposure, ACES or AgX tone mapping, sRGB, bloom and grading, then FXAA.
+  - Quality tiers Low / Medium / High / Ultra (resolution, shadow size and softness, MSAA, FXAA, bloom, car detail range). Auto measures frame time, scales resolution, steps tiers down, and steps back up with a lock against flip-flopping.
+  - New "Look" option: Filmic (ACES) or Natural (AgX). Old saves migrate (old Ultra → new Ultra; everything else unchanged).
+  - Glows, smoke, rain and shadow blobs have alpha curves so they look the same blended in linear light; anisotropic filtering on generated textures.
 - [ ] Phase 2: Lighting and atmosphere
 - [ ] Phase 3: Cars that look real
 - [ ] Phase 4: World and maps
