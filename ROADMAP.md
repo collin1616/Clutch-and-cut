@@ -1,0 +1,75 @@
+# Clutch and cut: next-gen roadmap
+
+## Progress
+
+Work happens on the `next-gen` branch, one phase per session, with a commit after each phase.
+At the start of every session: read this file, tick off what's done, and continue with the next phase.
+Nothing is merged into `main` until it's approved.
+
+- [ ] Phase 1: Engine upgrade
+- [ ] Phase 2: Lighting and atmosphere
+- [ ] Phase 3: Cars that look real
+- [ ] Phase 4: World and maps
+- [ ] Phase 5: Physics that feel real
+- [ ] Phase 6: Menus that feel premium
+- [ ] Phase 7: Gameplay depth
+- [ ] Phase 8: Polish and test
+
+## The brief
+
+I want Clutch and cut (index.html: three.js inlined around line 260, game code after) to be 10x better than it is now: it should look like a real console racing game running in a browser. First, save this whole message as ROADMAP.md in the repo. Then make a branch called "next-gen" and do ONE phase per session, committing after each one. At the start of every session, read ROADMAP.md, tick off what's done, and continue.
+
+### NON-NEGOTIABLE
+- 30+ fps on a mid-range phone and 60 on a laptop. Build an automatic quality system: measure frame time and scale resolution, shadows, effects and draw distance up or down live. Every effect below must have Low/Med/High/Ultra versions.
+- No glitches: clamp all physics, no NaN, no falling through the world, no z-fighting, no shimmering textures (use mipmaps and anisotropic filtering), no pop-in you can notice (fade objects in).
+- Old saves (localStorage "cc-") keep working.
+- Single index.html stays the deliverable, but organize the code into clear sections.
+
+### PHASE 1: ENGINE UPGRADE
+- Upgrade the inlined three.js to the latest version and fix every API change (color management, encoding to colorSpace, lights in physical units).
+- Switch to a modern rendering pipeline: HDR render target, ACES or AgX tone mapping, proper exposure control.
+- Add FXAA/SMAA or TAA so edges are clean.
+
+### PHASE 2: LIGHTING AND ATMOSPHERE (the biggest visual jump)
+- A physically based sky (Rayleigh/Mie scattering) with a full dynamic day/night cycle: sunrise, golden hour, sunset, blue hour, night with stars and a moon. Add a time-of-day slider plus a real-time option.
+- A generated environment map (PMREM) from the current sky, so the cars reflect the actual sky and scenery and update as time changes.
+- Cascaded or high-quality soft shadows that follow the camera, plus contact shadows under the cars.
+- SSAO for depth in the corners, height fog and distance haze that match the sky color, and volumetric light shafts at sunrise and sunset.
+- Bloom tuned so that only real light sources glow, lens flare from the sun and headlights, subtle film grain, vignette, and a color-grading LUT per time of day.
+
+### PHASE 3: CARS THAT LOOK REAL
+- Car paint shader: base color + metallic flake + clearcoat (MeshPhysicalMaterial with clearcoat, sheen and iridescence where it fits), with paint types: gloss, metallic, pearl, matte, chrome and wraps.
+- Glass with real reflection and tint, plus interior detail visible through the windows (seats, dash, steering wheel).
+- Detailed wheels: multi-spoke rims, tire sidewall with lettering normal map, brake discs and calipers that glow orange under hard braking.
+- Lights: projector headlights with real light cones and shadows on Ultra, LED daytime running lights, emissive tail lights, and working indicators.
+- Visible damage: dents (vertex deformation), scratches, broken glass, and hanging bumpers.
+- Dirt and mud build up on the body off-road, and rain beads up on the paint.
+- At least 20 new cars, each with a unique body shape (not reskins): JDM coupes, euro sedans, a hypercar, drift car, lifted truck, rally hatch, EV, classic muscle, van, dual-sport bike.
+
+### PHASE 4: WORLD AND MAPS
+- Roads: high-res asphalt with normal and roughness maps, tire wear lines, cracks, patches and puddles that reflect (screen-space reflections or planar reflections on High+).
+- Vegetation: dense instanced grass and trees that sway in the wind, with LOD and impostors far away.
+- New maps alongside the highway: a neon city at night with buildings and lit windows, a mountain pass with tunnels and cliffs, a desert with heat shimmer, a snowy forest with snow on trees and falling snow, and an expanded open off-road world.
+- Weather: clear, cloudy, rain, storm with lightning, fog and snow, changing smoothly. A wet road gets darker and more reflective, and rain hits the windshield in cockpit view.
+
+### PHASE 5: PHYSICS THAT FEEL REAL
+- A Pacejka tire model per wheel, a friction ellipse, load transfer, per-wheel suspension with springs, dampers and anti-roll bars, tire temperature and wear, and grip per surface (asphalt, wet, dirt, gravel, grass, mud, snow, ice).
+- Off-road rewritten as true free roam: full 360-degree heading, each wheel follows the terrain, real jumps and landings, and 4x4, locking diffs, lift kits and mud tires all matter. Terrain height runs in the vertex shader so it doesn't rebuild constantly.
+- ABS, traction control and stability control as toggles.
+
+### PHASE 6: MENUS THAT FEEL PREMIUM
+- The home screen is a 3D showroom: the car on a reflective turntable with studio lights, a slow cinematic camera, and smooth animated transitions between pages.
+- Pages: Garage, Tuning, Paint and wraps, Play, Career, Goals, Settings, Photo mode.
+- The tuning page shows the car in 3D, and parts visibly change it (wing, lift kit, rims, ride height).
+- Settings: graphics preset plus each effect on its own, resolution scale, FPS cap, FPS counter, FOV, units, volume sliders, steering sensitivity, controls layout, and reset progress.
+- Clean HUD redesign: animated speedometer and tach, minimal on phones.
+
+### PHASE 7: GAMEPLAY DEPTH
+- Career mode: earn money from races, cut-ups and goals, then buy cars and parts. Cars start locked.
+- Smarter racing AI, police with roadblocks and spike strips, and time trials.
+- Photo mode (free camera, depth of field, filters, save image) and an instant replay after crashes and race wins with cinematic angles.
+- Better sound: tire squeal that depends on slip, wind noise, surface sounds (gravel crunch, splash), and reverb in tunnels.
+
+### PHASE 8: POLISH AND TEST
+- Test every car, map, weather and quality level. Profile and fix any frame below 30 fps on Low.
+- Update the README. Summarize what changed and anything that didn't work. Don't merge into main until I approve.
