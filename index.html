@@ -180,6 +180,7 @@ body.cine #pad,body.cine #side,body.cine #buddy,body.cine #say,body.cine #fps{di
 /* scrolling: lists and cards in the menu and on result screens scroll with a swipe that starts anywhere, even on a button */
 .mpanel,.mpanel *,.ov,.ov *{touch-action:pan-y}.mpanel input[type=range],.ov input[type=range]{touch-action:pan-x}
 .mpanel,.ov{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#ttch[hidden],#ttc[hidden]{display:none}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
 
@@ -258,7 +259,7 @@ body.cine #pad,body.cine #side,body.cine #buddy,body.cine #say,body.cine #fps{di
 </section>
     <section class="pg" data-pg="paint"><h2>Paint and wheels</h2><p class="pnote">Changes show on the car right away. Drag the car to turn it.</p><div id="prows"></div></section>
     <section class="pg" data-pg="play"><h2>Play</h2>
-      <div class="pickh">Mode</div><div class="chips" id="lvl"></div>
+      <div class="pickh">Mode</div><div class="chips" id="lvl"></div><div class="pickh" id="ttch">Time trial race</div><div class="chips" id="ttc"></div>
       <div class="pickh">Map</div><div class="chips" id="maps"></div>
       <div class="pickh">Weather</div><div class="chips" id="wx"></div>
       <div class="pickh">Time of day <b id="todv"></b></div><div class="chips" id="todc"></div>
@@ -5275,7 +5276,7 @@ const AHEAD=190,BEHIND=30;
 let P,traffic=[],score=0,combo=1,comboT=0,pops=[],state='title',shake=0,time=0,overT=0,revT=0;
 let carI=+(store('cc-car')??(store('cc-career')?0:1));if(!CARS[carI])carI=0;car=build(carI);
 let mapK=['night','day','coast','city','pass','desert','snow'].includes(store('cc-map'))?store('cc-map'):'night',rain=store('cc-rain')==='1',chase={on:false,t:0,bust:0,re:0,near:999},copCD=0,densI=+(store('cc-dens')??1);if(!DENS[densI])densI=1;
-let lvl=['off','tt'].includes(store('cc-lvl'))?store('cc-lvl'):'hwy';const TT=()=>lvl==='tt',dI=()=>TT()?0:densI;const OFF=()=>lvl==='off';
+let lvl=['off','tt'].includes(store('cc-lvl'))?store('cc-lvl'):'hwy';const TT=()=>lvl==='tt',dI=()=>TT()?Math.max(0,ttC().dens):densI;const OFF=()=>lvl==='off';
 /* off-road terrain: rolling hills (a sum of waves), rocks and trees on a 14 m grid */
 const hgt=(x,z)=>2.2*Math.sin(x*.021+.7)*Math.sin(z*.018)+1.1*Math.sin(x*.05+z*.041)+.45*Math.sin(x*.13-.11*z)*Math.cos(z*.09+x*.02)+.12*Math.sin(x*.5+z*.43)*Math.sin(z*.61);
 const OC=14,TX=81,TZ=141,TS=3;
@@ -5502,8 +5503,10 @@ function statBars(c){ // power-to-weight, top speed, grip, as three small bars
 }
 function isTuned(i){const t=getTune(i);return TUNE.some(r=>okRow(r,CARS[i])&&t[r.k]!==r.d)||t.paint!==CARS[i].col}
 function buildOpts(){
-  $('lvl').innerHTML=[['hwy','Highway','traffic, cops, races'],['off','Off-road','free roam, hills'],['tt','Time trial','3 km against the clock']].map(([k,n,sm])=>`<button class="chip${k===lvl?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${sm}</small></button>`).join('');
+  $('lvl').innerHTML=[['hwy','Highway','traffic, cops, races'],['off','Off-road','free roam, hills'],['tt','Time trial','5 races vs the clock']].map(([k,n,sm])=>`<button class="chip${k===lvl?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${sm}</small></button>`).join('');
   for(const b of $('lvl').children)b.onclick=()=>{lvl=b.dataset.k;store('cc-lvl',lvl);applyMap();buildOpts()};
+  $('ttch').hidden=$('ttc').hidden=!TT();
+  ttChips();
   buildGoals();
   $('wx').innerHTML=WXN.map(([k,n])=>`<button class="chip${k===WX.sel?' sel':''}" data-k="${k}" tabindex="-1">${n}</button>`).join('');
   for(const b of $('wx').children)b.onclick=()=>{wxSet(b.dataset.k);buildOpts()};
@@ -5710,7 +5713,7 @@ function ignite(){
 
 /* ---------- traffic ---------- */
 function spawn(init){
-  if(OFF())return;
+  if(OFF()||TT()&&ttC().dens<0)return;
   const ln=Math.floor(Math.random()*LANES);
   const truck=ln>=2&&Math.random()<.22,cop=!truck&&!TT()&&time>copCD&&!chase.on&&!raceCalm()&&traffic.filter(o=>o.cop&&!o.chase).length<2&&Math.random()<.22,agg=!truck&&!cop&&Math.random()<.1;
   const D=DENS[dI()],want=(truck?rnd(20,23):(31.5-ln*2.7)+rnd(-2,2))*D.sp*(agg?1.13:1);
@@ -6502,11 +6505,29 @@ function crash(why){
 /* ==================================================================================================
    PHASE 7 GAMEPLAY: time trial, career, smarter traffic, roadblocks, replay, photo mode
    ================================================================================================== */
-/* ---------- time trial: 3 km sprint, splits every 500 m, best time per map ---------- */
+/* ---------- time trial: five races, medal times worked out from the car's power and top speed, bests per race, map and car ---------- */
+const TTC=[
+  {k:'drag',n:'Drag',d:400,dens:-1,every:100,tf:1,sm:'400 m, empty road'},
+  {k:'sprint',n:'Sprint',d:1500,dens:0,every:500,tf:1.04,sm:'1.5 km, light traffic'},
+  {k:'classic',n:'Classic',d:3000,dens:0,every:500,tf:1.06,sm:'3 km, light traffic'},
+  {k:'rush',n:'Rush hour',d:3000,dens:2,every:500,tf:1.22,sm:'3 km, heavy traffic'},
+  {k:'long',n:'Long haul',d:8000,dens:1,every:1000,tf:1.12,sm:'8 km, normal traffic'}];
+let ttcK=TTC.some(c=>c.k===store('cc-ttc'))?store('cc-ttc'):'classic';const ttC=()=>TTC.find(c=>c.k===ttcK)||TTC[2];
+function ttPar(len){ // a quick run for this car on an empty road: launch, then pull towards its top speed
+  let st={pw:200,top:250};try{st=tuneStats(car)}catch(e){}
+  const vt=Math.max(30,st.top/3.6*.93),a0=clamp(st.pw*.028,2.2,9.5);let v=0,x=0,t=0;
+  while(x<len&&t<900){const a=a0*Math.max(.03,1-(v/vt)**2);v+=a*.05;x+=v*.05;t+=.05}return t;
+}
+function ttChips(){ // the race list on the Play page, with gold times for the selected car
+  const el=$('ttc');if(!el)return;el.innerHTML=TTC.map(c=>{const m=ttMed(c);return `<button class="chip${c.k===ttcK?' sel':''}" data-k="${c.k}" tabindex="-1">${c.n}<small>${c.sm} · gold ${fmtT(m[3])}</small></button>`}).join('');
+  for(const b of el.children)b.onclick=()=>{ttcK=b.dataset.k;store('cc-ttc',ttcK);ttChips()};
+}
+function ttMed(c){const p=ttPar(c.d)*c.tf;return [0,p*1.45,p*1.25,p*1.1]} // [_, bronze, silver, gold]
+const MEDN=['No medal','Bronze','Silver','Gold'],MEDC=['#aab3c0','#d9905a','#cfd6df','#ffd23a'];
 let tt={on:false};
 function ttReset(){
-  let bs=[];try{bs=JSON.parse(store('cc-tts-'+mapK)||'[]')}catch(e){}
-  tt={on:TT(),go:false,t:0,len:3000,every:500,next:500,sp:[],bs:Array.isArray(bs)?bs:[],best:+(store('cc-tt-'+mapK)||0),done:false,dl:null,dlT:-9};
+  const c=ttC(),key=mapK+'-'+c.k+'-'+carI;let bs=[];try{bs=JSON.parse(store('cc-tts-'+key)||'[]')}catch(e){}
+  tt={on:TT(),c,key,go:false,t:0,len:c.d,every:c.every,next:c.every,sp:[],bs:Array.isArray(bs)?bs:[],best:+(store('cc-tt-'+key)||0),med:ttMed(c),medal:0,done:false,dl:null,dlT:-9};
 }
 const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 function ttTick(dt){
@@ -6522,19 +6543,22 @@ function ttTick(dt){
   }
   if(P.z>=tt.len){
     tt.sp.push(tt.t);tt.done=true;const nb=!tt.best||tt.t<tt.best;
-    if(nb){store('cc-tt-'+mapK,tt.t.toFixed(3));store('cc-tts-'+mapK,JSON.stringify(tt.sp.map(v=>+v.toFixed(3))))}
-    tt.nb=nb;if(CEV&&EVT[CEV.i].k==='tt'&&tt.t<=EVT[CEV.i].g)cevWin();
-    say(nb?'New record! Woof woof!':'Finished! We can go faster, I know it.',1,true);
+    if(nb){store('cc-tt-'+tt.key,tt.t.toFixed(3));store('cc-tts-'+tt.key,JSON.stringify(tt.sp.map(v=>+v.toFixed(3))))}
+    tt.medal=tt.t<=tt.med[3]?3:tt.t<=tt.med[2]?2:tt.t<=tt.med[1]?1:0;
+    tt.nb=nb;if(CEV&&EVT[CEV.i].k==='tt'&&tt.medal>=EVT[CEV.i].g)cevWin();
+    say(tt.medal===3?'GOLD! Woof woof woof!':tt.medal?MEDN[tt.medal]+' medal! Good human!':nb?'New record! Woof!':'Finished! We can go faster, I know it.',1,true);
     P.thr=0;crashWhy='Finish';crash('Finish');
   }
 }
 function ttOver(){ // results screen for a finished (or failed) time trial
   if(!tt.on)return;
   if(tt.done){
-    $('otitle').textContent=tt.nb?'New record':'Finish';$('fin').textContent=fmtT(tt.t);
+    $('otitle').textContent=tt.medal?MEDN[tt.medal]+' medal':tt.nb?'New record':'Finish';$('otitle').style.color=tt.medal?MEDC[tt.medal]:'';$('fin').textContent=fmtT(tt.t);
     $('mline').textContent=tt.nb?'A new best time on this road! Can we beat it again?':'Best on this road is '+fmtT(tt.best)+'. Brake less, shift right, cut the gaps!';
+    $('ogoal').textContent=tt.c.n+' · gold '+fmtT(tt.med[3])+' · silver '+fmtT(tt.med[2])+' · bronze '+fmtT(tt.med[1])+($('ogoal').textContent?' · '+$('ogoal').textContent:'');
     $('finb').textContent=(tt.best&&!tt.nb?'Best '+fmtT(tt.best)+' · ':tt.best?'Old best '+fmtT(tt.best)+' · ':'')+'splits '+tt.sp.map(fmtT).join(' · ')+$('finb').textContent.replace(/^.*?( · \+\$)/,'$1');
   }else $('mline').textContent='The clock only stops at the finish line. Keep it clean and try again!';
+  if(!tt.done)$('otitle').style.color='';
 }
 
 /* ---------- career: cash, car prices, events ---------- */
@@ -6542,13 +6566,13 @@ const EVT=[
   {n:'First miles',d:'Drive 2 km',map:'day',wx:'clear',lvl:'hwy',k:'km',g:2,pay:3000},
   {n:'Night shift',d:'Score 8,000 points',map:'night',wx:'clear',lvl:'hwy',k:'score',g:8000,pay:4000},
   {n:'Wet streets',d:'Drive 3 km in the rain',map:'city',wx:'rain',lvl:'hwy',k:'km',g:3,pay:5000},
-  {n:'Pass sprint',d:'Time trial under 1:55',map:'pass',wx:'clear',lvl:'tt',k:'tt',g:115,pay:6000},
+  {n:'Pass sprint',d:'Classic time trial: silver medal',map:'pass',wx:'clear',lvl:'tt',k:'tt',c:'classic',g:2,pay:6000},
   {n:'Flat out',d:'Hit 220 km/h',map:'desert',wx:'clear',lvl:'hwy',k:'top',g:220,pay:7000},
   {n:'Street racer',d:'Win a street race',map:'night',wx:'clear',lvl:'hwy',k:'race',g:1,pay:9000},
   {n:'Sideways',d:'Hold a drift for 2.5 s',map:'coast',wx:'clear',lvl:'hwy',k:'drift',g:2.5,pay:8000},
   {n:'Dirt roads',d:'Drive 3 km off-road',map:'desert',wx:'clear',lvl:'off',k:'km',g:3,pay:9000},
   {n:'Hot pursuit',d:'Escape the cops',map:'city',wx:'clear',lvl:'hwy',k:'esc',g:1,pay:12000},
-  {n:'White out',d:'Time trial on snow under 2:20',map:'snow',wx:'snow',lvl:'tt',k:'tt',g:140,pay:12000},
+  {n:'White out',d:'Sprint time trial on snow: gold medal',map:'snow',wx:'snow',lvl:'tt',k:'tt',c:'sprint',g:3,pay:12000},
   {n:'Storm run',d:'Score 25,000 points in a storm',map:'city',wx:'storm',lvl:'hwy',k:'score',g:25000,pay:16000},
   {n:'Legend',d:'Escape the cops twice in one run',map:'night',wx:'clear',lvl:'hwy',k:'esc',g:2,pay:30000}];
 const STARTER=1,CR0=()=>({done:0,cash:5000,owned:[STARTER],earned:0});
@@ -6578,7 +6602,7 @@ const carCls=i=>ladder().cls[i];
 const owns=i=>VIP||CR.owned.includes(i);
 let CEV=null; // the career event being driven: {i, pay, ok, prev}
 function cevVal(e){return e.k==='km'?P.z/1000:e.k==='score'?score:e.k==='top'?P.top*3.6:e.k==='race'?run.raceW:e.k==='drift'?run.drift:e.k==='esc'?(P.esc||0):0}
-function cevFmt(e,v){return e.k==='km'?v.toFixed(1)+' / '+e.g+' km':e.k==='score'?Math.floor(v).toLocaleString()+' / '+e.g.toLocaleString():e.k==='top'?Math.round(v)+' / '+e.g+' km/h':e.k==='drift'?v.toFixed(1)+' / '+e.g+' s':e.k==='tt'?'under '+fmtT(e.g):Math.floor(v)+' / '+e.g}
+function cevFmt(e,v){return e.k==='km'?v.toFixed(1)+' / '+e.g+' km':e.k==='score'?Math.floor(v).toLocaleString()+' / '+e.g.toLocaleString():e.k==='top'?Math.round(v)+' / '+e.g+' km/h':e.k==='drift'?v.toFixed(1)+' / '+e.g+' s':e.k==='tt'?MEDN[e.g]+' medal or better':Math.floor(v)+' / '+e.g}
 function cevTick(){if(!CEV||CEV.ok||state!=='play')return;const e=EVT[CEV.i];if(e.k!=='tt'&&cevVal(e)>=e.g)cevWin()}
 function cevWin(){
   if(!CEV||CEV.ok)return;CEV.ok=1;CR.cash+=CEV.pay;if(CEV.i===CR.done)CR.done=Math.min(EVT.length,CR.done+1);saveCR();
@@ -6586,15 +6610,15 @@ function cevWin(){
 }
 function cevStart(i){
   if(!owns(carI)){buildCareer();return}
-  const e=EVT[i];if(!CEV||CEV.prev===undefined)CEV={prev:{mapK,lvl,wx:WX.sel}};
+  const e=EVT[i];if(!CEV||CEV.prev===undefined)CEV={prev:{mapK,lvl,wx:WX.sel,ttcK}};if(e.c)ttcK=e.c;
   CEV.i=i;CEV.ok=0;CEV.pay=i<CR.done?Math.round(e.pay*.25/100)*100:e.pay;
   mapK=e.map;lvl=e.lvl;WX.sel=e.wx;rain=e.wx==='rain'||e.wx==='storm';wxSnap();applyMap();begin();
 }
 function cevLeave(){ // back to the player's own map, mode and weather (without saving the event's ones)
-  if(!CEV)return;const p=CEV.prev;CEV=null;mapK=p.mapK;lvl=p.lvl;WX.sel=p.wx;rain=p.wx==='rain'||p.wx==='storm';wxSnap();applyMap();
+  if(!CEV)return;const p=CEV.prev;CEV=null;mapK=p.mapK;lvl=p.lvl;if(p.ttcK)ttcK=p.ttcK;WX.sel=p.wx;rain=p.wx==='rain'||p.wx==='storm';wxSnap();applyMap();
 }
 function runEarn(){ // every run pays a little; career events pay a lot more
-  const e=Math.max(50,Math.round((score/6+P.z/1000*200+(P.esc||0)*500+(tt.done?1000:0))/10)*10);CR.cash+=e;CR.earned=(CR.earned||0)+e;saveCR();return e;
+  const e=Math.max(50,Math.round((score/6+P.z/1000*200+(P.esc||0)*500+(tt.done?[300,900,1600,2500][tt.medal]:0))/10)*10);CR.cash+=e;CR.earned=(CR.earned||0)+e;saveCR();return e;
 }
 function buildCareer(){
   const ow=owns(carI),nm=CARS[carI].name;
@@ -6617,7 +6641,7 @@ function markPicks(){
   const st=$('start'),lk=!owns(carI);st.classList.toggle('lockd',lk);st.textContent=lk?'🔒 Buy · $'+carPrice(carI).toLocaleString():'Drive';
 }
 function buyInfo(){
-  const el2=$('hbuy');if(!el2)return;const p=carPrice(carI);try{markPicks()}catch(e){}
+  const el2=$('hbuy');if(!el2)return;try{if(state==='title')ttChips()}catch(e){}const p=carPrice(carI);try{markPicks()}catch(e){}
   if(owns(carI)){el2.innerHTML=`<span>Owned ✓ · $${VIP?'∞':CR.cash.toLocaleString()}</span>`;return}
   el2.innerHTML=`<span>Price $${p.toLocaleString()} · you have $${CR.cash.toLocaleString()}</span><button id="buyB" tabindex="-1"${CR.cash<p?' disabled':''}>Buy</button>`;
   $('buyB').onclick=()=>{if(CR.cash<p||owns(carI))return;CR.cash-=p;CR.owned.push(carI);saveCR();buyInfo();if(curPage==='career')buildCareer()};
@@ -6722,9 +6746,9 @@ function hudP7(y){ // time trial clock and career event card
   const x=12,w=180;
   if(tt.on){
     const hh=48;g.fillStyle='rgba(20,22,28,.86)';rr(x,y,w,hh,12);g.fill();g.strokeStyle='#7cf0a0';g.lineWidth=2;rr(x,y,w,hh,12);g.stroke();
-    g.font=`700 13px ${FONT}`;g.textAlign='left';g.fillStyle='#7cf0a0';g.fillText('TIME TRIAL',x+12,y+18);
+    g.font=`700 13px ${FONT}`;g.textAlign='left';g.fillStyle='#7cf0a0';g.fillText(tt.c.n.toUpperCase(),x+12,y+18);
     g.textAlign='right';g.fillStyle='#fff';g.font=`800 16px ${FONT}`;g.fillText(fmtT(tt.t),x+w-10,y+19);
-    g.textAlign='left';g.font=`500 12px ${FONT}`;g.fillStyle='#cfd6df';g.fillText(Math.max(0,(tt.len-P.z)/1000).toFixed(2)+' km to go'+(tt.best?' · best '+fmtT(tt.best):''),x+12,y+37);
+    g.textAlign='left';g.font=`500 12px ${FONT}`;g.fillStyle='#cfd6df';{const nm=tt.t<=tt.med[3]?3:tt.t<=tt.med[2]?2:tt.t<=tt.med[1]?1:0;g.fillText(Math.max(0,(tt.len-P.z)/1000).toFixed(2)+' km',x+12,y+37);if(nm){g.fillStyle=MEDC[nm];g.fillText(MEDN[nm]+' '+fmtT(tt.med[nm]),x+62,y+37)}}
     if(tt.dl!==null&&time-tt.dlT<4){g.textAlign='right';g.font=`700 12px ${FONT}`;g.fillStyle=tt.dl<=0?'#7cf0a0':'#ff9a7a';g.fillText((tt.dl<=0?'-':'+')+Math.abs(tt.dl).toFixed(2),x+w-10,y+37)}
     y+=54;
   }
