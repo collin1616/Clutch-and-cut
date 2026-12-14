@@ -60,7 +60,16 @@ Nothing is merged into `main` until it's approved.
   - Photo mode from the menu: hides the UI, orbit and zoom, exposure, turntable on/off, Save photo (PNG download).
   - HUD redesign: console-style digital gauge (segmented rev ring that turns amber then red, shift lights, big speed digits, units, gear chip), glass score panel with an accent edge.
   - Tested: all menu pages at 960x540 and 390x844, every settings control, layout test on 8 phone/desktop sizes, all regression tests; no console errors.
-- [ ] Phase 7: Gameplay depth
+- [x] Phase 7: Gameplay depth
+  - Career mode (Career page): a cash wallet (starts at $12,000; every run pays a little, shown on the results screen), 12 events in order (distance, score, top speed, street race, drift, off-road, police escape, two time trials on the pass and on snow), each with its own map, weather and mode and a payout. Finished events can be replayed for 25%. The HUD shows a career card with live progress. Your own map/weather/mode choices come back when you leave an event. Saved as cc-career.
+  - Cars have a career price (from their stock horsepower); buy them on the Showroom/Garage pages. Ownership only matters for career events: free play keeps every car.
+  - Time trial mode (Play page: Highway / Off-road / Time trial): 3 km sprint, light traffic, no cops or races, a split every 500 m with the +/- delta to your best, finish arch, best time and splits saved per map (cc-tt-<map>).
+  - Smarter traffic: drivers change lanes early for a wreck ahead and some move over when a much faster car closes in behind them.
+  - Police: after about 25 s of a chase, a roadblock of parked, flashing police cars forms 330 m ahead with one gap; 60% of the time a spike strip lies 55 m before the gap. Spikes give flat tyres (drag, wobble, rim sparks, a grinding sound). Running the roadblock scores a bonus.
+  - Instant replay: the last 12 s are recorded at 30 Hz. "Watch replay" on the results screen plays them with cinematic cameras (trackside telephoto, low front, slow orbit), letterbox bars, engine sound, Shift for slow motion, tap or any key to skip.
+  - In-game photo mode (menu > Photo mode, or P): freezes the run, hides the HUD, drag/arrows to orbit, scroll to zoom, Save photo as PNG, Back to keep driving.
+  - Sound: surface rumble off-road (dirt/sand/snow, by speed), grinding rims on a flat, tunnel reverb that follows the tunnel mix. Tyre squeal and wind were already in.
+  - Tested: time trial run to the finish (splits, record, deltas on the second run), roadblock + spikes, replay all three cameras and a clean restore, photo mode on/off, career event start to payout and leaving it, career and garage pages on phone and desktop, all regression tests; no console errors.
 - [ ] Phase 8: Polish and test
 
 ## The brief
