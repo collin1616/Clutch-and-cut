@@ -5114,7 +5114,7 @@ const CARS=[
   {name:'Tsuru 86',info:'1.6 twin-cam · RWD · 7,600 rpm · tiny and tossable',col:'#f0f0ea',draw:'jdm86',l:4.2,w:1.63,mass:960,drive:'R',grip:1.04,
    pk:160,rpk:5800,k:2.4,min:75,lim:7600,launch:5000,vtec:0,fd:4.3,snd:{cyl:4,exh:1.1,intk:1.15,pipe:.9,lp:.22},es:{d:1.6,lay:'inline-4',vt:'DOHC, 16 valves',cr:9.4}},
   {name:'Raijin RX',info:'twin-rotor turbo · RWD · 9,000 rpm · brappy',col:'#c8102e',draw:'rotary',l:4.3,w:1.76,mass:1280,drive:'R',grip:1.17,
-   pk:320,rpk:6500,k:4,min:120,lim:9000,launch:5500,vtec:0,turbo:1,bthr:3200,spool:1.4,fd:4.1,snd:{cyl:2,exh:1.35,intk:.9,pipe:.6,lp:.25},es:{d:1.3,lay:'twin-rotor',vt:'sequential twin-turbo, peripheral ports',cr:9}},
+   inr:1.5,pk:320,rpk:6500,k:4,min:120,lim:9000,launch:5500,vtec:0,turbo:1,bthr:3200,spool:1.4,fd:4.1,snd:{cyl:2,exh:1.35,intk:.9,pipe:.6,lp:.25},es:{d:1.3,lay:'twin-rotor',vt:'sequential twin-turbo, peripheral ports',cr:9}},
   {name:'Brenner 550',info:'twin-turbo V8 · RWD · executive express',col:'#20262e',draw:'euro',l:5.0,w:1.9,mass:1850,drive:'R',grip:1.18,
    pk:700,rpk:3200,k:9,min:330,lim:7200,launch:3500,vtec:0,turbo:1,bthr:1600,spool:2.0,fd:3.15,snd:{cyl:8,v8:1,exh:1.2,intk:.45,pipe:1.15,lp:.12},es:{d:4.4,lay:'V8',vt:'DOHC, 32 valves, hot-vee twin-turbo',cr:10.5}},
   {name:'Vettore',info:'twin-turbo V6 · RWD · four-door coupe',col:'#a3192a',draw:'vettore',l:4.65,w:1.87,mass:1580,drive:'R',grip:1.2,
@@ -5136,7 +5136,7 @@ const CARS=[
   {name:'Dual-sport bike',info:'690 cc single · dirt and road · 10,000 rpm',col:'#ff7a1a',draw:'dsbike',bike:1,l:2.2,w:.85,mass:160,drive:'R',grip:1.05,
    pk:72,rpk:7000,k:.8,min:35,lim:10000,launch:5000,vtec:0,fd:7.4,rear:.55,hL:.4,wm:38,kc:.8,fr:.32,inr:8,cd:.3,exY:.8,snd:{cyl:1,exh:1.25,intk:1.1,pipe:.6,lp:.26},es:{d:.7,lay:'single',vt:'SOHC, 4 valves',cr:12.7}},
   {name:'Mame kei',info:'660 cc turbo triple · FWD · a happy little box',col:'#5ec8e5',draw:'kei',cls:'suv',l:3.4,w:1.48,mass:720,drive:'F',grip:1.0,
-   pk:100,rpk:3500,k:2,min:60,lim:7500,launch:4000,vtec:0,turbo:1,bthr:2200,spool:1.2,fd:4.8,snd:{cyl:4,exh:.8,intk:1,pipe:.6,lp:.24},es:{d:.66,lay:'inline-3',vt:'DOHC, 12 valves, turbo',cr:9}},
+   pk:100,rpk:3500,k:2,min:80,lim:7500,inr:2.2,launch:4000,vtec:0,turbo:1,bthr:1400,spool:1.6,fd:4.8,snd:{cyl:4,exh:.8,intk:1,pipe:.6,lp:.24},es:{d:.66,lay:'inline-3',vt:'DOHC, 12 valves, turbo',cr:9}},
   {name:'Aurelia GT',info:'6.0 V12 · RWD · long-legged grand tourer',col:'#3a4a5c',draw:'gt',l:4.75,w:1.94,mass:1750,drive:'R',grip:1.2,
    pk:650,rpk:5000,k:10,min:300,lim:7000,launch:4000,vtec:0,fd:3.4,snd:{cyl:6,exh:1.3,intk:.8,pipe:.9,lp:.18},es:{d:6.0,lay:'V12',vt:'DOHC, 48 valves',cr:11}},
   {name:'Furia V10',info:'5.2 V10 · AWD · mid-engine, 8,700 rpm',col:'#8bc34a',draw:'mid',l:4.5,w:1.93,mass:1450,drive:'A',grip:1.3,
@@ -6156,7 +6156,7 @@ function sim(dt){
     let tgt;
     if(P.launch&&brk()){tgt=0}
     else if(P.shT>0){P.shT-=dt;tgt=0;if(P.shT<=.1&&P.shTo){P.gi=P.shTo;P.shTo=0}}
-    else{P.shDn=false;tgt=Math.max(clamp((P.rpm-1150)/1400,0,1),Math.abs(wc)>1400||(P.ae>.95&&Math.abs(wc)>1100)?1:0)}
+    else{P.shDn=false;const st=1150+P.thr*P.thr*Math.min(1100,car.lim*.14);tgt=Math.max(clamp((P.rpm-st)/1400,0,1),Math.abs(wc)>st+250||(P.ae>.95&&Math.abs(wc)>1100)?1:0)}
     P.ae+=(tgt-P.ae)*Math.min(1,dt*(tgt<P.ae?25:9));P.clutch=1-P.ae;
   }
   let te=0,tf;
@@ -6700,6 +6700,7 @@ addEventListener('pointermove',e=>{if(state!=='photo'||!PH.drag||PH.drag.id!==e.
 addEventListener('pointerup',()=>{PH.drag=null});addEventListener('pointercancel',()=>{PH.drag=null});
 addEventListener('wheel',e=>{if(state==='photo')PH.d=clamp(PH.d+e.deltaY*.01,3.2,18)},{passive:true});
 
+function gLbl(t,x,y,tr){const c=g.fillStyle;let w=g.measureText(t).width;if(w>tr*1.15){g.font=g.font.replace(/\d+px/,m=>Math.round(parseInt(m)*tr*1.15/w)+'px');w=g.measureText(t).width}const h=parseInt(g.font.match(/(\d+)px/)[1])+5;g.fillStyle='rgba(8,10,14,.85)';rr(x-w/2-6,y-h*.8,w+12,h,h/2);g.fill();g.fillStyle=c;g.fillText(t,x,y)}
 /* ---------- drawing ---------- */
 function rr(x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
 function flame(big,nos){
@@ -6748,15 +6749,15 @@ function hud(){
   const gl=auto&&P.gi>=2?(P.man>time?'M':'D')+(P.gi-1):GEARS[P.gi];
   g.fillStyle=P.on?'#ff4d2e':'#5a1a12';rr(cx-tr*.22,cy+tr*.46,tr*.44,tr*.34,tr*.08);g.fill();
   g.fillStyle='#fff';g.font=`700 ${Math.round(tr*(gl.length>1?.21:.27))}px ${FONT}`;g.fillText(gl,cx,cy+tr*.635);
-  if(!P.on){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('STALLED',cx,cy-tr*.38)}
-  else if(P.launch){g.fillStyle='#ffd23a';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('LAUNCH',cx,cy-tr*.38)}
-  else if(P.cut||P.rpm>car.lim-300){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('LIMITER',cx,cy-tr*.38)}
-  else if(Math.abs(P.yaw)>.12&&P.drift>.3){g.fillStyle='#7cf0a0';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('DRIFT',cx,cy-tr*.38)}
-  else if(P.whA>.12){g.fillStyle='#7cf0a0';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('WHEELIE',cx,cy-tr*.38)}
-  else if(P.slip>.1&&Math.abs(P.vw)>1){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('WHEELSPIN',cx,cy-tr*.38)}
-  else if(P.vtec){g.fillStyle='#ffd23a';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('VTEC',cx,cy-tr*.38)}
-  else if(P.nosOn){g.fillStyle='#b99bff';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('NITROUS',cx,cy-tr*.38)}
-  else if(car.boosted&&P.boost>.2){g.fillStyle='#7cc4ff';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;g.fillText('BOOST '+(P.boost*1.4).toFixed(1),cx,cy-tr*.38)}
+  if(!P.on){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('STALLED',cx,cy-tr*.38,tr)}
+  else if(P.launch){g.fillStyle='#ffd23a';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('LAUNCH',cx,cy-tr*.38,tr)}
+  else if(P.cut||P.rpm>car.lim-300){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('LIMITER',cx,cy-tr*.38,tr)}
+  else if(Math.abs(P.yaw)>.12&&P.drift>.3){g.fillStyle='#7cf0a0';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('DRIFT',cx,cy-tr*.38,tr)}
+  else if(P.whA>.12){g.fillStyle='#7cf0a0';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('WHEELIE',cx,cy-tr*.38,tr)}
+  else if(P.slip>.1&&Math.abs(P.vw)>1){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('WHEELSPIN',cx,cy-tr*.38,tr)}
+  else if(P.vtec){g.fillStyle='#ffd23a';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('VTEC',cx,cy-tr*.38,tr)}
+  else if(P.nosOn){g.fillStyle='#b99bff';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('NITROUS',cx,cy-tr*.38,tr)}
+  else if(car.boosted&&P.boost>.2){g.fillStyle='#7cc4ff';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('BOOST '+(P.boost*1.4).toFixed(1),cx,cy-tr*.38,tr)}
   g.textBaseline='alphabetic';
   bar('Clutch',P.clutch,W-14-2*tr,2*tr+22,2*tr,true);
   bar('Gas',P.thr,W-14-2*tr,2*tr+42,2*tr,false);
@@ -8758,8 +8759,8 @@ function render3D(dt){
     const m=mirRect(),rd=R.rd,rc=R.rcam,bx=rx(P.x),pr=isPhone?Math.min(1.25,rd.getPixelRatio()):rd.getPixelRatio(),w2=Math.max(2,Math.round(m.w*pr)),h2=Math.max(2,Math.round(m.h*pr));
     if(!R.mir){const rt=new T.WebGLRenderTarget(w2,h2,{type:R.pp.type}),ms=new T.Scene();ms.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:rt.texture,depthTest:false,depthWrite:false})));R.mir={rt,ms,mc:new T.OrthographicCamera(-1,1,1,-1,0,1),n:0}}
     const mr=R.mir;if(mr.rt.width!==w2||mr.rt.height!==h2){mr.rt.setSize(w2,h2);mr.n=0}
-    if(mr.n++%(isPhone?3:2)===0){
-      if(Math.abs(rc.aspect-m.w/m.h)>.01){rc.aspect=m.w/m.h;rc.updateProjectionMatrix()}
+    const lowM=+gfx.q===0;if(mr.n++%(isPhone||lowM?3:2)===0){
+      const far=lowM?260:(rc.userData.f0=rc.userData.f0||rc.far);if(Math.abs(rc.aspect-m.w/m.h)>.01||rc.far!==far){rc.aspect=m.w/m.h;rc.far=far;rc.updateProjectionMatrix()}
       rc.position.set(bx-Math.sin(P.yaw)*P.l*.5,(car.bike?1.45:(car.cls||car.draw)==='pickup'?1.9:1.3)+(car.lift||0)+P.y,Math.cos(P.yaw)*(P.l*.5+.25));rc.lookAt(bx,1.05+(OFF()?hgt(P.x,P.z-60):0),60);
       const dv=R.dash.visible,bv=R.bars.visible,wv=R.wipers.visible;R.dash.visible=R.bars.visible=R.wipers.visible=false;
       rd.setRenderTarget(mr.rt);rd.render(R.sc,rc);rd.setRenderTarget(null);R.dash.visible=dv;R.bars.visible=bv;R.wipers.visible=wv;

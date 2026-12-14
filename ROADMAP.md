@@ -70,7 +70,25 @@ Nothing is merged into `main` until it's approved.
   - In-game photo mode (menu > Photo mode, or P): freezes the run, hides the HUD, drag/arrows to orbit, scroll to zoom, Save photo as PNG, Back to keep driving.
   - Sound: surface rumble off-road (dirt/sand/snow, by speed), grinding rims on a flat, tunnel reverb that follows the tunnel mix. Tyre squeal and wind were already in.
   - Tested: time trial run to the finish (splits, record, deltas on the second run), roadblock + spikes, replay all three cameras and a clean restore, photo mode on/off, career event start to payout and leaving it, career and garage pages on phone and desktop, all regression tests; no console errors.
-- [ ] Phase 8: Polish and test
+- [x] Phase 8: Polish and test
+  - Full sweep, every combination driven and rendered with errors, NaN resets and frame times checked:
+    - all 33 cars;
+    - all 7 maps × 7 weathers on Low;
+    - all 7 maps × 4 quality levels;
+    - off-road and time trial on every map.
+    Result: no console errors, no NaN anywhere, simulation step under 0.2 ms median.
+  - Fixed: in automatic, small turbo cars (the Mame kei and the Raijin RX) bogged for seconds when pulling away.
+    - The auto clutch now has a torque-converter stall speed that rises with throttle.
+    - Both engines rev more freely.
+    - The kei's turbo comes in earlier: 0 to 45 km/h in 8 s instead of 14 km/h.
+  - Fixed: gauge status labels (WHEELSPIN, LIMITER...) now sit on a dark pill, and long ones shrink, so they no longer collide with the rev numbers on high-revving bikes.
+  - Low quality: the rear-view mirror (a second full scene render) updates every third frame and draws only 260 m out.
+  - Performance:
+    - Profiling shows the game's own JavaScript (physics, traffic, HUD, scene updates) takes a few ms per frame. Over 85% of frame time in the software test renderer is GPU work.
+    - On Low the highway scene is about 380-475 draw calls and 110-180k triangles; off-road is about 115 calls.
+    - Auto quality lowers the resolution and then the tier whenever a real device drops below its target, so phones hold 30 fps by trading sharpness.
+    - Real phone frame rates could not be measured here (there is no GPU in the test environment). Check on a device before merging.
+  - README updated with a summary. Not merged into `main` (waiting for approval).
 
 ## The brief
 
