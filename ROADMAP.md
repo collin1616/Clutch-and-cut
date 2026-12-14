@@ -13,7 +13,12 @@ Nothing is merged into `main` until it's approved.
   - Quality tiers Low / Medium / High / Ultra (resolution, shadow size and softness, MSAA, FXAA, bloom, car detail range). Auto measures frame time, scales resolution, steps tiers down, and steps back up with a lock against flip-flopping.
   - New "Look" option: Filmic (ACES) or Natural (AgX). Old saves migrate (old Ultra → new Ultra; everything else unchanged).
   - Glows, smoke, rain and shadow blobs have alpha curves so they look the same blended in linear light; anisotropic filtering on generated textures.
-- [ ] Phase 2: Lighting and atmosphere
+- [x] Phase 2: Lighting and atmosphere
+  - Time of day drives everything: sun and moon paths, light colour and strength, fog, exposure, bloom and grade come from keyframes by sun elevation (night, blue hour, dusk, golden hour, afternoon, midday). Options: Map default, Day & night (24 h in 16 min), Real time, or a time slider. Saved as `cc-todm` / `cc-tod`.
+  - Physically based sky (three's Sky: Rayleigh + Mie scattering, clouds) extended with a night sky, city glow, rain overcast and a horizon that melts into the fog. Rendered into a cube map a few faces per frame (128–512 px by tier), so the full-screen sky is one lookup. Stars (1,800 points) and a textured moon are real objects. Hills and a city skyline tinted by the time of day, with lit windows at night.
+  - Reflections: PMREM environment map built from the live sky, horizon and ground; rebuilt when the sun moves a degree or the weather/map changes.
+  - Shadows: soft PCF shadows following the camera (512–3072 by tier), shadows only while the sun is up; a tight contact shadow under every car.
+  - Post: SSAO from depth (Medium quarter-res 6 samples, High half-res 8, Ultra half-res 12, depth-aware blur), height fog and sun-coloured haze in every material, screen-space sun shafts at sunrise and sunset (16/32/48 samples), HDR bloom that only catches real light sources (lamps, lenses and the sun are brighter than white), lens-flare ghosts and halo (2/3/4), film grain, vignette, and a 32³ colour-grading LUT per time-of-day keyframe blended live.
 - [ ] Phase 3: Cars that look real
 - [ ] Phase 4: World and maps
 - [ ] Phase 5: Physics that feel real
