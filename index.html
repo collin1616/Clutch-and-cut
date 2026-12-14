@@ -173,6 +173,9 @@ body.cine #pad,body.cine #side,body.cine #buddy,body.cine #say,body.cine #fps{di
 .ev b{display:block;font-size:15px}.ev small{display:block;font-size:12px;color:#8f98a6;margin-top:2px}.ev em{font-style:normal;color:#7cf0a0}
 .ev button{flex-direction:row;padding:7px 12px;min-height:36px;font-size:13px}.ev.cur button{background:#ffd23a;color:#14161b;border-color:#ffd23a}.ev.lock{opacity:.5}
 #hbuy{margin-top:8px;display:flex;gap:8px;align-items:center;font-size:13px;color:#cfd6df;pointer-events:auto}#hbuy button{flex-direction:row;padding:6px 12px;min-height:34px;font-size:13px;background:#7cf0a0;color:#0b1a12;border-color:#7cf0a0}
+#hbuy button.nudge{animation:nudge .5s 2}@keyframes nudge{50%{transform:scale(1.18)}}
+.pick{position:relative}.pick.locked img{opacity:.55}.pick .lk{position:absolute;left:6px;bottom:5px;font-size:11px;font-weight:700;color:#ffd23a;background:rgba(0,0,0,.6);padding:1px 6px;border-radius:8px}.pick .lk[hidden]{display:none}
+#start.lockd{background:#2a3138;border-color:#ffd23a;color:#ffd23a;font-size:19px}
 #hbuy button:disabled{background:#2a3138;color:#8f98a6;border-color:#2a3138}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
@@ -5401,7 +5404,7 @@ function placeBuddy(){ // Murphy sits just above the on-screen buttons
 addEventListener('resize',()=>placeBuddy());
 setPad(padOn);
 $('padB').addEventListener('pointerdown',e=>{e.preventDefault();setPad(!padOn)});
-$('start').addEventListener('click',()=>{cevLeave();begin()});
+$('start').addEventListener('click',()=>{if(!owns(carI)){needBuy();return}cevLeave();begin()});
 /* ==================================================================================================
    MENU PAGES
    ================================================================================================== */
@@ -5604,7 +5607,7 @@ function setMode(a){
 $('again').addEventListener('click',begin);
 addEventListener('contextmenu',e=>e.preventDefault());
 
-function begin(){clearTimeout(thumbT);car=build(carI);if(thumbR){try{thumbR.r.dispose();thumbR.r.forceContextLoss()}catch(e){}thumbR=null}if(R)R.intro=view==='fp'?0:2.2;clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';document.body.classList.remove('intitle');$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
+function begin(){if(!owns(carI)){needBuy();return}clearTimeout(thumbT);car=build(carI);if(thumbR){try{thumbR.r.dispose();thumbR.r.forceContextLoss()}catch(e){}thumbR=null}if(R)R.intro=view==='fp'?0:2.2;clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';document.body.classList.remove('intitle');$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
   mur={t:0,next:0,cd:{},spd100:false,vt:false};if(OFF()){say("Off-road! Hold ← → (or the arrow buttons) to steer anywhere. Dodge the rocks and trees!",1,true);return}say((car.bike?"Helmet on! I'm in your backpack. Tap Split (C) to ride between cars!":"Let's go! Hold ↑ for gas, ← → (or swipe) to change lanes.")+(rain?' Rain makes it slippery, so brake early!':mapK==='coast'?' Ocean views!':''),1,true)}
 /* ---------- Murphy, corgi co-pilot ---------- */
 let mur={t:0,next:0,cd:{}},sayT=null;
@@ -6555,7 +6558,7 @@ if(VIP)CR.cash=Math.max(CR.cash,1e9);
 const saveCR=()=>{if(VIP)CR.cash=Math.max(CR.cash,1e9);store('cc-career',JSON.stringify(CR))};
 const priceC={};
 function carPrice(i){if(i===0)return 0;if(priceC[i]===undefined){let hp=150;try{hp=tuneStats(build(i,stockTune(i))).hp}catch(e){}priceC[i]=Math.max(4000,Math.round(hp*70/500)*500)}return priceC[i]}
-const owns=i=>CR.owned.includes(i);
+const owns=i=>VIP||CR.owned.includes(i);
 let CEV=null; // the career event being driven: {i, pay, ok, prev}
 function cevVal(e){return e.k==='km'?P.z/1000:e.k==='score'?score:e.k==='top'?P.top*3.6:e.k==='race'?run.raceW:e.k==='drift'?run.drift:e.k==='esc'?(P.esc||0):0}
 function cevFmt(e,v){return e.k==='km'?v.toFixed(1)+' / '+e.g+' km':e.k==='score'?Math.floor(v).toLocaleString()+' / '+e.g.toLocaleString():e.k==='top'?Math.round(v)+' / '+e.g+' km/h':e.k==='drift'?v.toFixed(1)+' / '+e.g+' s':e.k==='tt'?'under '+fmtT(e.g):Math.floor(v)+' / '+e.g}
@@ -6579,17 +6582,25 @@ function runEarn(){ // every run pays a little; career events pay a lot more
 function buildCareer(){
   const ow=owns(carI),nm=CARS[carI].name;
   $('career').innerHTML=`<div class="cash"><b>$${CR.cash.toLocaleString()}</b><span>${CR.done} of ${EVT.length} events done</span></div>`+
-   `<p class="pnote">${ow?'Driving your '+nm+'. Every run earns cash; events pay big. Buy faster cars in the Garage.':'You do not own the '+nm+' yet. Buy it in the Garage ($'+carPrice(carI).toLocaleString()+') or pick a car you own.'}</p>`+
+   `<p class="pnote">${ow?'Driving your '+nm+'. Every run earns cash; events pay big. Buy more cars in the Garage.':'You do not own the '+nm+' yet. Buy it in the Garage ($'+carPrice(carI).toLocaleString()+') or pick a car you own.'}</p>`+
    `<div class="evl">${EVT.map((e,i)=>{const st=i<CR.done?'done':i===CR.done?'cur':'lock';
      return `<div class="ev ${st}"><span class="no">${i<CR.done?'✓':i+1}</span><div><b>${e.n}</b><small>${e.d} · ${({hwy:'Highway',off:'Off-road',tt:'Time trial'})[e.lvl]} · ${({night:'Night',day:'Day',coast:'Coast',city:'Neon city',pass:'Mountain pass',desert:'Desert',snow:'Snowy forest'})[e.map]} · <em>$${(i<CR.done?Math.round(e.pay*.25/100)*100:e.pay).toLocaleString()}</em></small></div>`+
        (st==='lock'?'<span>🔒</span>':`<button data-e="${i}" tabindex="-1"${ow?'':' disabled'}>${st==='done'?'Again':'Start'}</button>`)+`</div>`}).join('')}</div>`+
    `<p class="pnote" style="margin-top:12px">Owned: ${CR.owned.map(i=>CARS[i]?CARS[i].name:'').filter(Boolean).join(', ')}</p>`;
   for(const b of $('career').querySelectorAll('button[data-e]'))b.onclick=()=>cevStart(+b.dataset.e);
 }
+function needBuy(){ // a locked car: send the player to the Garage with the Buy button highlighted
+  if(state!=='title')return;page('garage');const b=$('buyB');if(b){b.classList.remove('nudge');void b.offsetWidth;b.classList.add('nudge')}
+}
+function markPicks(){
+  for(const b of $('picks').children){const i=+b.dataset.i,lk=!owns(i);let t=b.querySelector('.lk');
+    if(lk&&!t){t=document.createElement('span');t.className='lk';b.appendChild(t)}if(t){t.hidden=!lk;if(lk)t.textContent='🔒 $'+carPrice(i).toLocaleString()}b.classList.toggle('locked',lk)}
+  const st=$('start'),lk=!owns(carI);st.classList.toggle('lockd',lk);st.textContent=lk?'🔒 Buy · $'+carPrice(carI).toLocaleString():'Drive';
+}
 function buyInfo(){
-  const el2=$('hbuy');if(!el2)return;const p=carPrice(carI);
-  if(owns(carI)){el2.innerHTML=`<span>Career: owned ✓ · $${CR.cash.toLocaleString()}</span>`;return}
-  el2.innerHTML=`<span>Career price $${p.toLocaleString()} · you have $${CR.cash.toLocaleString()}</span><button id="buyB" tabindex="-1"${CR.cash<p?' disabled':''}>Buy</button>`;
+  const el2=$('hbuy');if(!el2)return;const p=carPrice(carI);try{markPicks()}catch(e){}
+  if(owns(carI)){el2.innerHTML=`<span>Owned ✓ · $${VIP?'∞':CR.cash.toLocaleString()}</span>`;return}
+  el2.innerHTML=`<span>Price $${p.toLocaleString()} · you have $${CR.cash.toLocaleString()}</span><button id="buyB" tabindex="-1"${CR.cash<p?' disabled':''}>Buy</button>`;
   $('buyB').onclick=()=>{if(CR.cash<p||owns(carI))return;CR.cash-=p;CR.owned.push(carI);saveCR();buyInfo();if(curPage==='career')buildCareer()};
 }
 
