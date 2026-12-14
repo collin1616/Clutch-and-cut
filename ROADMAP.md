@@ -39,7 +39,19 @@ Nothing is merged into `main` until it's approved.
   - Quality: snow particles, impostor count/range and cliff shadows scale with the quality tier.
   - Tested: no console errors on any map/weather; all regression tests pass. Swiftshader perf: day map unchanged within noise, pass/snow about 15% heavier on Low (to revisit in Phase 8).
   - Moved to Phase 5: the expanded free-roam off-road (it needs the terrain-in-vertex-shader work there).
-- [ ] Phase 5: Physics that feel real
+- [x] Phase 5: Physics that feel real
+  - Tyres: Pacejka "magic formula" per surface (asphalt fitted to the old tuned curve so the cars still feel the same, plus softer dirt and snow and slow, progressive sand). Grip and rolling drag change with the surface.
+  - Four tyres, each with its own load: weight shifts back under power, forward under braking and outward in turns. New Anti-roll bars tuning row (Soft / Stock / Stiff front / Stiff rear) sets how that sideways shift splits between the axles. Load sensitivity means the more loaded axle lets go first, so a stiff rear can step out (lift-off oversteer) and a stiff front pushes wide.
+  - Differential per wheel: open diff loses drive when the inside wheel unloads, LSD in between, welded drives both.
+  - Friction ellipse kept: power or braking uses up grip that steering needs.
+  - Tyre temperature and wear per tyre. Compounds (Drift/Street/Sport/Slicks) have their own temperature windows and wear rates. Cold tyres slip a little, hot ones go greasy, worn ones grip less. Weather and map set the air temperature.
+  - Driver aids in the options: ABS (a locked wheel slides further and cannot steer; tested: on snow 43 m with ABS, 48 m without), Traction control (Auto = only with the automatic gearbox, as before / On / Off), Stability control (smaller slides, power cut in a slide).
+  - HUD: small four-tyre widget (colour = temperature, fill = tread left) with ABS / TC / ESC lights that flash when they act.
+  - Off-road: the car now rides springs over the terrain (bump/rebound dampers, contact patches averaged), goes light over crests and can jump; no grip or steering while in the air; landings thud.
+  - Off-road terrain now displaced on the GPU from the same height function as the physics: 480 m x 540 m around the player with no CPU rebuild, coarser grid on Low. Free-roam width went from +/-230 m to +/-640 m. Desert off-road has cacti and sand texture, snowy forest has snow ground and pines.
+  - Safety net: any non-finite physics value is reset to a safe value every step (counted in P.nanFix; zero in all tests).
+  - Tested: launch, lane-change and braking numbers unchanged for the test cars (Sport sedan 100-0 still 34.0 m); all regression tests pass; no console errors.
+  - Not done (by design): a full free-heading driving model (turning around). The game world scrolls along one axis; off-road free-roam is wide sideways steering instead.
 - [ ] Phase 6: Menus that feel premium
 - [ ] Phase 7: Gameplay depth
 - [ ] Phase 8: Polish and test

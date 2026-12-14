@@ -211,6 +211,8 @@ body.man .gear small{font-size:12px}
   <div class="pickh">Time of day <b id="todv"></b></div>
   <div class="chips" id="todc"></div>
   <input type="range" id="todr" min="0" max="24" step="0.25" aria-label="Time of day">
+  <div class="pickh">Driver aids</div>
+  <div class="chips" id="aids"></div>
   <div class="pickh">Graphics</div>
   <div class="chips" id="gfx"></div>
   <div class="pickh">Look</div>
@@ -5129,6 +5131,7 @@ const TUNE=[
   // chassis
   {s:'Chassis',k:'tire',n:'Tires',o:['Drift','Street','Sport','Slicks'],v:[.8,1,1.08,1.16],d:1},
   {s:'Chassis',k:'susp',n:'Suspension',o:['Soft','Stock','Sport','Coilovers'],v:[0,1,2,3],d:1,note:'Stiffer = quicker lane changes, less body roll, lower ride.'},
+  {s:'Chassis',k:'arb',n:'Anti-roll bars',o:['Soft','Stock','Stiff front','Stiff rear'],v:[0,1,2,3],d:1,bike:0,note:'Stiff front: safe, pushes wide at the limit. Stiff rear: turns in sharply, the tail can step out.'},
   {s:'Chassis',k:'brk',n:'Brakes',o:['Stock','Sport','Big brake kit'],v:[11.5,13,14.5],d:0},
   {s:'Chassis',k:'aero',n:'Aero',o:['None','Front lip','Big wing'],v:[0,1,2],d:0,bike:0,note:'Downforce adds grip at speed but costs a little top speed.'},
   {s:'Chassis',k:'wt',n:'Weight',o:['Stock','Light','Stripped'],v:[1,.9,.8],d:0},
@@ -5162,7 +5165,7 @@ function build(i,tt){
     es:Object.assign({},E.es,{d:E.es.d+[0,b.bike?.1:.3,b.bike?.2:.6][dsp],cr:E.es.cr+[0,.3,1,1.5][fu]}),cam,itk,fu,swapN:sw?sw.n:'',
     popM:(E.dsl||E.snd.ev?0:1)*[.3,1,2.2][t.exh]*(ecu===1?2.6:1),thrR:ecu===2||itk===2?16:10,
     nosHp:v('nos'),diff,brkD:v('brk'),
-    lat:[.86,1,1.1,1.2][susp],roll:[1.8,1,.6,.35][susp],ride:[.03,0,-.02,-.045][susp],
+    lat:[.86,1,1.1,1.2][susp]*[.97,1,.98,1.04][ix('arb')],roll:[1.8,1,.6,.35][susp]*[1.3,1,.8,.8][ix('arb')],arbF:[.5,.55,.68,.42][ix('arb')],tc:ix('tire'),ride:[.03,0,-.02,-.045][susp],
     cd:(b.cd||.42)*[1,1.02,1.1][aero],df:[0,.12,.38][aero],wing:(aero===2||!!b.wingS)&&!b.bike&&b.draw!=='rally',lip:aero>=1&&!b.bike,
     launch:Math.min(b.launch*v('lch'),lim-800),
     split:b.bike?1:0,rimC:v('rim'),glow:v('glow'),fin:v('fin'),tnt:v('tnt'),rs:v('rs'),
@@ -5363,6 +5366,10 @@ function buildOpts(){
   for(const b of $('maps').children)b.onclick=()=>{mapK=b.dataset.k;store('cc-map',mapK);applyMap();buildOpts()};
   $('gfx').innerHTML=[['auto','Auto',GFX[gfx.q].n],['0','Low','smoothest'],['1','Medium','glow, shadows'],['2','High','sharp, MSAA'],['3','Ultra','everything']].map(([k,n,s])=>`<button class="chip${k===gfx.sel?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${s}</small></button>`).join('');
   for(const b of $('gfx').children)b.onclick=()=>{gfx.sel=b.dataset.k;store('cc-gfx',gfx.sel);gfx.q=gfx.sel==='auto'?(isPhone?1:2):+gfx.sel;gfx.rs=1;gfx.low=0;applyGfx();buildOpts()};
+  $('aids').innerHTML=[['abs',AS.abs,'ABS',AS.abs?'on':'off'],['tc',AS.tc!=='off','Traction',AS.tc==='auto'?'auto gearbox':AS.tc],['esc',AS.esc,'Stability',AS.esc?'on':'off']]
+    .map(([k,on,n,sm])=>`<button class="chip${on?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${sm}</small></button>`).join('');
+  for(const b of $('aids').children)b.onclick=()=>{const k=b.dataset.k;if(k==='abs'){AS.abs=!AS.abs;store('cc-abs',AS.abs?'1':'0')}
+    else if(k==='esc'){AS.esc=!AS.esc;store('cc-esc',AS.esc?'1':'0')}else{AS.tc=AS.tc==='auto'?'on':AS.tc==='on'?'off':'auto';store('cc-tc',AS.tc)}buildOpts()};
   $('todc').innerHTML=[['map','Map default'],['cycle','Day & night'],['real','Real time']].map(([k,n])=>`<button class="chip${k===TOD.mode?' sel':''}" data-k="${k}" tabindex="-1">${n}</button>`).join('');
   for(const b of $('todc').children)b.onclick=()=>{TOD.h=todHour();TOD.mode=b.dataset.k;store('cc-todm',TOD.mode);applyMap();buildOpts()};
   $('todr').value=todHour();$('todv').textContent=hhmm(todHour());
@@ -5967,6 +5974,48 @@ function pop(t,c){pops.unshift({t,c,a:0});pops.length=Math.min(pops.length,4)}
 
 /* ---------- car physics ---------- */
 function torque(r){return Math.max(car.min,car.pk-((r-car.rpk)/1000)**2*car.k)*(P&&P.vtec?1.12:1)*fiMult(car,r,P?P.boost:0)}
+
+/* ==================================================================================================
+   TYRES, SUSPENSION AND DRIVER AIDS
+   Tyre force follows the Pacejka "magic formula" (B stiffness, C shape, E curvature), fitted per surface:
+   asphalt bites hard and peaks near 10% slip, dirt and snow are softer, sand is slow and progressive.
+   Each of the four tyres carries its own load: weight moves back under power, forward under braking and to the
+   outside in a turn. The anti-roll bars decide how much of that sideways shift lands on the front or rear axle,
+   and tyres give less grip per kilo the more they carry (load sensitivity), so the more loaded axle lets go first.
+   Tyres have a temperature (cold ones slip, overheated ones go greasy) and wear (worn ones grip less).
+   Aids: ABS stops the wheels locking (a locked wheel slides and cannot steer), traction control trims power when
+   the driven wheels spin, stability control catches slides before they grow.
+   ================================================================================================== */
+function pacR(s,S){const x=S.B*s;return Math.sin(S.C*Math.atan(x-S.E*(x-Math.atan(x))))}
+const SURF={asphalt:{n:'Asphalt',mu:1,B:14,C:1.4,E:-.9,rr:0,rv:0},dirt:{n:'Dirt',mu:.86,B:9,C:1.3,E:-.5,rr:.2,rv:.012},
+  sand:{n:'Sand',mu:.72,B:6,C:1.2,E:0,rr:.7,rv:.02},snow:{n:'Snow',mu:.62,B:9,C:1.25,E:-.3,rr:.3,rv:.012}};
+for(const k in SURF){const S=SURF[k];let pk=0;for(let i=1;i<600;i++)pk=Math.max(pk,pacR(i/600,S));S.pk=pk;S.slide=pacR(1,S)/pk}
+const pac=(s,S)=>Math.sign(s)*pacR(Math.min(Math.abs(s),3),S)/S.pk;   // normalised: 1 at the peak
+function surfNow(){if(!OFF())return SURF.asphalt;const k=MAPS[mapK].kind;return k==='desert'?SURF.sand:k==='snow'?SURF.snow:SURF.dirt}
+// driver aids (saved): ABS on/off, traction control auto (only with the automatic gearbox) / on / off, stability on/off
+const AS={abs:store('cc-abs')!=='0',tc:['auto','on','off'].includes(store('cc-tc'))?store('cc-tc'):'auto',esc:store('cc-esc')==='1'};
+const tcOn=()=>AS.tc==='on'||(AS.tc==='auto'&&auto);
+// tyre compounds: [cold below, hot above] in C, and how fast they wear (drift, street, sport, slick)
+const TCMP=[[35,95,.6],[40,100,1],[50,105,1.3],[70,115,1.8]];
+function ambT(){const m=MAPS[mapK];return (m.kind==='desert'?36:m.snowy?-4:m.night?14:22)-12*WX.cur.wet-22*WX.cur.snow}
+function tyres(){if(!P.ty){const t0=ambT()+28;P.ty=[0,1,2,3].map(()=>({T:t0,w:0,z:0,u:0,k:1}))}return P.ty} // FL FR RL RR
+function tyreK(t){const c=TCMP[car.tc??1],T=t.T,g=T<c[0]?1-.14*Math.min(1,((c[0]-T)/55)**2):T>c[1]?1-.3*Math.min(1,((T-c[1])/55)**2):1;return g*(1-.32*Math.pow(t.w,1.5))}
+/* Per substep: share the car's weight over the four tyres and return how much of the static grip each axle has
+   right now (1 = all of it). Also heats and wears the tyres from the work they do. */
+function tyreStep(dt,fx,sl,Nd,M){
+  const ty=tyres(),g9=M*9.81,sf=car.drive==='F'?.62:1-(car.rear||.47),wt=M*clamp(P.ax,-8,12)*(car.hL||.187);
+  const lf=P.lf??1,WB=car.wb||car.l*.58,LT=M*clamp(P.la||0,-14,14)*(car.hL||.187)*WB/Math.max(1.2,car.w*.86),rf=car.arbF||.55;
+  const FzF=Math.max(0,g9*sf-wt)*lf,FzR=Math.max(0,g9*(1-sf)+wt)*lf,dF=LT*rf,dR=LT*(1-rf),Fz0=g9/4;
+  ty[0].z=Math.max(0,FzF/2+dF/2);ty[1].z=Math.max(0,FzF/2-dF/2);ty[2].z=Math.max(0,FzR/2+dR/2);ty[3].z=Math.max(0,FzR/2-dR/2);
+  if(ty[1].z===0)ty[0].z=FzF;if(ty[0].z===0)ty[1].z=FzF;if(ty[3].z===0)ty[2].z=FzR;if(ty[2].z===0)ty[3].z=FzR;
+  let cF=0,cR=0;for(let i=0;i<4;i++){const t=ty[i],kL=clamp(1-.25*(t.z/Fz0-1),.6,1.2);t.k=tyreK(t);const c=t.z*kL*t.k;if(i<2)cF+=c;else cR+=c}
+  P.cF=cF/(g9*sf);P.cR=cR/(g9*(1-sf));
+  // heat: sliding work (force x slip speed) plus a little from rolling; cooling grows with speed
+  const av=Math.abs(P.v),dr=car.drive==='A'?[0,1,2,3]:car.drive==='F'?[0,1]:[2,3],sv=Math.abs(P.vw-P.v),amb=ambT(),wr=TCMP[car.tc??1][2];
+  const latW=Math.abs(P.la||0)*M/4*av*.04*(1+3*Math.max(0,(P.gl||0)-.9)); // lateral scrub work per tyre, W
+  for(let i=0;i<4;i++){const t=ty[i],dv=dr.includes(i)?Math.abs(fx)/dr.length*sv:0,lk=P.lock?t.z*.8*av:0,kw=(dv+latW+lk)/1000;
+    t.u=kw;t.T+=(kw/4+.04*av-(t.T-amb)*(.01+.0012*av))*dt;t.w=Math.min(1,t.w+kw*1.1e-4*wr*(t.T>130?2:1)*dt)}
+}
 function sim(dt){
   if(!auto)P.clutch=clu()?Math.min(1,P.clutch+dt*7):Math.max(0,P.clutch-dt*1.25);
   P.thr+=((gas()?1:0)-P.thr)*Math.min(1,dt*(car.thrR||10));
@@ -5993,7 +6042,8 @@ function sim(dt){
     if(car.boosted){const bt=P.thr>.5&&!P.cut?clamp((P.rpm-car.bthr)/1600,0,1)*P.thr:(P.launch?.6:0);P.boost+=(bt-P.boost)*Math.min(1,dt*(bt>P.boost?car.spool:4))}
     if(car.lope&&P.thr<.15)th*=1+.9*Math.sin(time*5.7)*Math.sin(time*1.9); // big cam: lumpy idle
     if(P.cut)th=0;
-    if(auto&&P.slip>.2&&Math.abs(P.vw)>2)th*=Math.max(.35,1-(P.slip-.2)*3); // traction control in automatic
+    P.tcA=0;if(tcOn()&&P.slip>.2&&Math.abs(P.vw)>2){th*=Math.max(.35,1-(P.slip-.2)*3);P.tcA=1} // traction control
+    if(AS.esc&&Math.abs(P.yaw)>.12&&P.drift>.3){th*=.45;P.escA=1}else P.escA=0; // stability control eases the power in a slide
     te=torque(P.rpm)*th;
     // nitrous: extra horsepower turned into torque while the button is held and the bottle has gas
     P.nosOn=car.nosHp>0&&nosB()&&P.nos>0&&P.thr>.5&&P.gi>=2&&!P.cut&&P.rpm>2000;
@@ -6014,17 +6064,25 @@ function sim(dt){
   const F=tc*r*FD/RW*.9;
   const g9=M*9.81,wt=M*clamp(P.ax,-8,12)*(car.hL||.187);
   const dfN=(car.df||0)*P.v*P.v*(car.drive==='A'?1:.55); // downforce on the driven axle
-  const WET=(1-.2*WX.cur.wet-.32*WX.cur.snow)*(OFF()?.86:1),Nd=(car.drive==='R'?clamp(g9*(car.rear||.47)+wt,g9*.25,g9):car.drive==='F'?Math.max(g9*.25,g9*.62-wt):g9)+dfN,mu=WET*car.grip*Nd*(car.diff===0&&car.drive!=='A'&&!car.bike&&Math.abs(P.vw-P.v)>1.5?.88:1);
+  const SU=surfNow(),WET=(1-.2*WX.cur.wet-.32*WX.cur.snow)*SU.mu*(MAPS[mapK].snowy&&!OFF()?.93:1),Nd=(car.drive==='R'?clamp(g9*(car.rear||.47)+wt,g9*.25,g9):car.drive==='F'?Math.max(g9*.25,g9*.62-wt):g9)+dfN;
+  const ty=tyres(),dw=car.bike?null:car.drive==='F'?[ty[0],ty[1]]:car.drive==='R'?[ty[2],ty[3]]:null;
+  let dk=1;if(dw){const a=dw[0],b=dw[1],sz=Math.max(1,a.z+b.z),ka=a.z/sz*2*(a.k??1),kb=b.z/sz*2*(b.k??1); // each driven wheel's share of grip
+    dk=car.diff===0?Math.min(ka,kb):car.diff===2?(ka+kb)/2:(ka+kb)/2-.25*Math.abs(ka-kb)}       // open: the lighter wheel spins; welded: both drive
+  else dk=(ty[0].k+ty[1].k+ty[2].k+ty[3].k)/4;
+  const mu=WET*car.grip*Nd*dk*(P.lf??1);
   const sl=(P.vw-P.v)/Math.max(Math.abs(P.v),4),sa=Math.abs(sl),SP=.1;
-  let fx=(sa<SP?mu*(2*sa/SP)/(1+(sa/SP)**2):mu*(1-.15*Math.min(1,(sa-SP)/.4)))*Math.sign(sl);
+  let fx=P.lock?0:mu*pac(sl,SU); // locked wheels: the brakes' sliding friction already stops the car
+  tyreStep(dt,fx,sl,Nd,M);
   P.vw+=(F-fx)/(car.wm||(car.drive==='A'?90:60))*dt;   // driven wheels + driveline as an equivalent mass
   const drag=(car.cd||.42)*P.v*Math.abs(P.v);
-  const a=(fx-drag)/M-(OFF()?9.81*P.slope/Math.sqrt(1+P.slope*P.slope)+Math.sign(P.v)*(.2+Math.abs(P.v)*.012):0);P.v+=a*dt;P.ax+=(a-P.ax)*Math.min(1,dt*20);
-  const BD=Math.min((car.brkD||10)*(1-.15*WX.cur.wet-.25*WX.cur.snow),9.81*car.grip*WET*1.2*(1-clamp((M-1600)/9000,0,.18))),dec=(P.brk*BD+.15)*dt; // brakes can't stop harder than the tires grip
+  const a=(fx-drag)/M-(OFF()?9.81*P.slope/Math.sqrt(1+P.slope*P.slope)+Math.sign(P.v)*(SU.rr+Math.abs(P.v)*SU.rv)*(P.lf??1):0);P.v+=a*dt;P.ax+=(a-P.ax)*Math.min(1,dt*20);
+  const tkA=(ty[0].k+ty[1].k+ty[2].k+ty[3].k)/4,gC=9.81*car.grip*WET*1.2*(1-clamp((M-1600)/9000,0,.18))*tkA*(P.lf??1),BD0=(car.brkD||10);
+  P.absA=0;if(P.brk*BD0>gC&&Math.abs(P.v)>2){if(AS.abs)P.absA=1;else P.lock=1}else if(P.brk<.5||Math.abs(P.v)<1)P.lock=0;
+  const BD=P.lock?gC*SU.slide:Math.min(BD0,gC)*(P.absA?.97+.03*Math.sin(time*70):1),dec=(P.brk*BD+.15)*dt; // brakes can't stop harder than the tires grip
   P.v=Math.abs(P.v)<=dec?0:P.v-Math.sign(P.v)*dec;
-  const decw=P.brk*BD*dt;P.vw=Math.abs(P.vw)<=decw?0:P.vw-Math.sign(P.vw)*decw;
+  const decw=P.brk*BD*dt;P.vw=P.lock?0:Math.abs(P.vw)<=decw?0:P.vw-Math.sign(P.vw)*decw;if(P.lock&&Math.abs(P.v)>3)P.sq=1;
   if(Math.abs(P.v)<.05&&Math.abs(F)<1&&Math.abs(P.vw)<.3)P.vw=P.v;
-  P.slip=sa;P.sq=clamp((sa-.08)/.25,0,1)*(Math.abs(P.vw)>.8?1:0);
+  P.slip=sa;P.sq=Math.max(P.lock&&Math.abs(P.v)>3?1:0,clamp((sa-.08)/.25,0,1)*(Math.abs(P.vw)>.8?1:0));
   // yaw: lane changes ask the rear tires for side force; a spinning tire has little left (friction circle)
   if(P.spin){
     P.yr=P.spin*7;P.yaw+=P.yr*dt;P.v=Math.sign(P.v)*Math.max(0,Math.abs(P.v)-8*dt);P.vw=P.v;P.sq=1;
@@ -6037,8 +6095,9 @@ function sim(dt){
     if(sliding&&!P.dDir&&Math.abs(P.tx-P.x)>.3)P.dDir=Math.sign(P.tx-P.x);
     if(P.drift<.05)P.dDir=0;
     const mag=(car.bike?.2:car.drive==='A'?.3:.42)*[.65,1,1.35][car.diff??1]*clamp((sa-.06)/.22,.4,1);
-    let want=P.dDir*mag*P.drift;
+    let want=P.dDir*mag*P.drift*(AS.esc?.35:1);
     if(!P.dDir&&P.drift>.3)want=Math.sin(time*2.1)*.035*P.drift; // straight-line burnout: a gentle wiggle
+    if(P.ovs&&!AS.esc&&!P.dDir)want+=P.ovs*.1; // the rear lets go first (lift-off or stiff rear bar)
     const ya=(want-P.yaw)*24-P.yr*9.3; // well damped: settles without fishtailing
     P.yr+=ya*dt;P.yaw+=P.yr*dt;
     if(Math.abs(P.yaw)>.04)P.v-=Math.sign(P.v)*Math.abs(Math.sin(P.yaw))*2.2*dt; // sliding sideways scrubs speed
@@ -6059,20 +6118,40 @@ function sim(dt){
     const sMax=(car.bike?.45:.6)/(1+(av/24)**2);
     const ine=clamp(Math.sqrt(1500/M),.68,1.15); // heavier cars turn in more lazily
     const sT=clamp(Math.atan((hdD-hd)*(6.6+lat)*ine*WB/Math.max(av,1.5)),-sMax,sMax),sr=(car.bike?6:6)*ine*dt;
-    P.sa=(P.sa||0)+clamp(sT-(P.sa||0),-sr,sr);
+    P.sa=(P.sa||0)+clamp(sT-(P.sa||0),-sr,sr)*((P.lf??1)>.05?1:.2);
     let yr=av*Math.tan(P.sa)/WB;
     const u=clamp(Math.abs(fx)/Math.max(mu,1),0,1),bu=clamp(P.brk*BD/(9.81*car.grip),0,1);
     const circ=Math.sqrt(Math.max(.12,1-(car.drive==='F'?.7:car.drive==='A'?.35:.2)*u*u-.5*bu*bu));
-    const ayM=(9.81*car.grip*1.9*lat*(car.bike?1.05:1)+(car.df||0)*av*av*car.grip/M)*(1-.18*WX.cur.wet-.3*WX.cur.snow)*(OFF()?.78:1)*(P.drift>.3?.85:1)*circ;
-    const rMax=ayM/Math.max(av,.1);P.under=Math.abs(yr)>rMax?1:0;if(P.under)yr=Math.sign(yr)*rMax;
+    const ayM=(9.81*car.grip*1.9*lat*(car.bike?1.05:1)+(car.df||0)*av*av*car.grip/M)*(1-.18*WX.cur.wet-.3*WX.cur.snow)*(OFF()?.78:1)*(P.drift>.3?.85:1)*circ*Math.min(P.cF??1,P.cR??1)*(P.lock?.18:1)*(P.lf??1)*(SU.mu/(OFF()?.86:1));
+    const rMax=ayM/Math.max(av,.1);P.under=Math.abs(yr)>rMax?1:0;
+    P.ovs=P.under&&car.drive!=='F'&&!car.bike&&(P.cR??1)<(P.cF??1)-.03&&av>12?-Math.sign(yr):0;
+    if(P.under)yr=Math.sign(yr)*rMax;
     if(av>.3){const h2=clamp(hd+yr*dt,-1.1,1.1);P.lv=av*Math.sin(h2)}else P.lv*=1-Math.min(1,dt*8);
     P.x+=P.lv*dt;
     // right at the grip limit the tires squeal (and smoke a little if it is a big slide)
-    const gl=av*Math.abs(yr)/Math.max(ayM,1);if(av>9&&gl>.92)P.sq=Math.max(P.sq,clamp((gl-.92)*3,0,.24)); // squeal only: smoke and skid marks need a real slide
+    const gl=av*Math.abs(yr)/Math.max(ayM,1);P.gl=gl;if(av>9&&gl>.92)P.sq=Math.max(P.sq,clamp((gl-.92)*3,0,.24)); // squeal only: smoke and skid marks need a real slide
     P.la+=((P.lv-lv0)/Math.max(dt,1e-4)-P.la)*Math.min(1,dt*14)}else P.la*=1-Math.min(1,dt*4);
-  {const lo=OFF()?-230:car.bike?.6:.9,hi=OFF()?230:ROADW-(car.bike?.6:.9);if(P.x<lo||P.x>hi){P.x=clamp(P.x,lo,hi);P.lv=0}}
+  {const lo=OFF()?-640:car.bike?.6:.9,hi=OFF()?640:ROADW-(car.bike?.6:.9);if(P.x<lo||P.x>hi){P.x=clamp(P.x,lo,hi);P.lv=0}}
   // front wheels: the real steering angle (shown a little larger so you can see it), counter-steer in a slide
   P.steer=clamp((P.sa||0)*1.5*(1-P.drift*.85)-P.yaw*1.3,-.6,.6);
+  suspStep(dt);
+  // never let a bad number poison the run: fall back to safe values
+  for(const k of['v','vw','x','z','y','vy','lv','yaw','yr','rpm','ax','la','sa'])if(P[k]!==undefined&&!isFinite(P[k])){P[k]=k==='rpm'?900:k==='x'?P.tx||laneX(P.lane):k==='y'?(OFF()?hgt(P.x,P.z):0):0;P.nanFix=(P.nanFix||0)+1}
+}
+
+/* Off-road suspension. The chassis sits on springs (about 1.4 Hz, half damped). The ground under the car comes
+   from the terrain; when it drops away faster than gravity can follow (a crest at speed), the wheels unload and
+   the car goes light or airborne: less grip, no steering, then a landing. lf = load factor (1 = normal). */
+function suspStep(dt){
+  if(!OFF()){P.lf=1;P.vy=0;return}
+  // ground under the car: the four contact patches averaged (tyres and wheel travel soak up the short ripples)
+  const hl=P.l*.38,hw=P.w*.42,g0=(hgt(P.x-hw,P.z+hl)+hgt(P.x+hw,P.z+hl)+hgt(P.x-hw,P.z-hl)+hgt(P.x+hw,P.z-hl))/4;
+  const sag=.17,k=9.81/sag,cb=2*.45*Math.sqrt(k),x=g0-P.y+sag,dg=P.g0===undefined?0:(g0-P.g0)/Math.max(dt,1e-4);P.g0=g0;
+  const rel=dg-(P.vy||0);let a=-9.81; // dampers: firm in bump, soft in rebound so the wheels drop into dips
+  if(x>0){a+=Math.max(0,k*x+cb*rel*(rel>0?1:.3)*(x<.03?x/.03:1));if(x>.34)a+=(x-.34)*900}
+  const v0=P.vy||0;P.vy=v0+a*dt;P.y+=P.vy*dt;if(P.y<g0-.36){P.y=g0-.36;P.vy=Math.max(P.vy,dg)}
+  P.lf=clamp((a+9.81)/9.81,0,2.2);P.air=x<0?(P.air||0)+dt:0;
+  if(x>0&&v0<-4.5&&(P.ld||0)<=0){P.ld=.4;thud(clamp(-v0/12,.3,1))}P.ld=(P.ld||0)-dt;
 }
 function hit(a,b){return Math.abs(a.x-b.x)<(a.w+b.w)/2*.92&&Math.abs(a.z-b.z)<(a.l+b.l)/2*.95}
 /* ---------- damage: hits cost car health instead of ending the run ----------
@@ -6142,7 +6221,7 @@ function update(dt){
     if(d)P.tx=clamp(P.tx+d*clamp(2+Math.abs(P.v)*.3,2,10)*dt,P.x-6,P.x+6);else if(P.st)P.tx=P.x+P.lv*.35;P.st=d;
     if(Math.abs(P.v)>6){const k0=Math.floor(P.z/OC);for(let k=k0;k<=k0+3;k++)for(let i=Math.floor((P.x-4)/OC);i<=Math.floor((P.x+4)/OC);i++){const o=obstAt(i,k);
       if(o&&o.r&&o.z-P.z>6&&o.z-P.z<Math.max(22,P.v*1.6)&&Math.abs(o.x-P.x)<P.w/2+o.r+.3)say(o.t==='rock'?'Rock ahead! Steer!':'Tree ahead! Steer!',0,true,'obst',2.5)}}
-    const hz=P.l*.4,hw=P.w*.45;P.y=hgt(P.x,P.z);P.slope=(hgt(P.x,P.z+hz)-hgt(P.x,P.z-hz))/(2*hz);P.sx=(hgt(P.x+hw,P.z)-hgt(P.x-hw,P.z))/(2*hw);
+    const hz=P.l*.4,hw=P.w*.45;if(P.y===0&&P.g0===undefined)P.y=hgt(P.x,P.z);P.slope=(hgt(P.x,P.z+hz)-hgt(P.x,P.z-hz))/(2*hz);P.sx=(hgt(P.x+hw,P.z)-hgt(P.x-hw,P.z))/(2*hw);
   }
   for(let i=0;i<24;i++)sim(dt/24);
   if(P.spin){P.spinT+=dt;if(P.spinT>1.1){P.yr=P.spin*5;P.vx=0;startCrash(null,P.pitd?'Busted':'Spun out');return}}
@@ -6326,6 +6405,14 @@ function hud(){
   bar('Clutch',P.clutch,W-14-2*tr,2*tr+22,2*tr,true);
   bar('Gas',P.thr,W-14-2*tr,2*tr+42,2*tr,false);
   if(car.nosHp)bar(P.nosOn?'NOS!':'NOS',P.nos,W-14-2*tr,2*tr+62,2*tr,false);
+  if(P.ty&&!car.bike){ // four tyres (colour = temperature, fill = tread left) and the aid lights
+    const x=W-14-2*tr,y=2*tr+(car.nosHp?82:62),w=2*tr,c=TCMP[car.tc??1];g.fillStyle='rgba(10,13,16,.7)';rr(x,y,w,25,9);g.fill();
+    P.ty.forEach((t,i)=>{const tx=x+9+(i%2)*12,tyy=y+3+(i>>1)*10,f=t.T<c[0]?'#6fb6ff':t.T>c[1]+12?'#ff4d2e':t.T>c[1]?'#ffb03a':'#7cf0a0';
+      g.fillStyle='rgba(255,255,255,.14)';g.fillRect(tx,tyy,9,9);g.fillStyle=f;const hh=9*(1-t.w);g.fillRect(tx,tyy+9-hh,9,hh)});
+    g.font=`700 10px ${FONT}`;g.textAlign='left';g.textBaseline='middle';
+    const L=(n,on,act,xx)=>{g.fillStyle=act&&Math.floor(time*8)%2?'#ffb03a':on?'rgba(255,255,255,.55)':'rgba(255,255,255,.16)';g.fillText(n,xx,y+13)};
+    L('ABS',AS.abs,P.absA||P.lock,x+40);L('TC',tcOn(),P.tcA,x+40+Math.min(30,w*.22));L('ESC',AS.esc,P.escA,x+40+Math.min(52,w*.4));
+    g.fillStyle='rgba(255,255,255,.6)';g.textAlign='right';g.fillText(Math.round((P.ty[2].T+P.ty[3].T)/2)+'°',x+w-8,y+13);g.textBaseline='alphabetic'}
   { // car health
     const x=12,y=96,w=180,v=clamp(P.hp/100,0,1),hc=v>.6?'#7cf0a0':v>.3?'#ffd23a':'#ff4d2e',low=v<=.3&&Math.floor(time*3)%2;
     g.fillStyle='rgba(10,13,16,.78)';rr(x,y,w,22,11);g.fill();
@@ -6915,9 +7002,29 @@ diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.25*rW),diffuseColor.rgb*.85,pm);diffu
       for(const ox of[-w,0,w])for(const oy of[-h,0,h]){x.beginPath();x.arc(cx+ox,cy+oy,r,0,7);x.fill()}}
     for(let i=0;i<9000;i++){const r=Math.random();x.fillStyle=r<.5?'rgba(0,0,0,.2)':r<.8?'rgba(210,190,150,.15)':'rgba(80,110,50,.25)';x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}});
   dirtT.wrapS=dirtT.wrapT=T.RepeatWrapping;dirtT.anisotropy=aniso;
-  const terrG=new T.BufferGeometry(),tIdx=[];terrG.setAttribute('position',new T.BufferAttribute(new Float32Array(TX*TZ*3),3));terrG.setAttribute('uv',new T.BufferAttribute(new Float32Array(TX*TZ*2),2));
-  for(let j=0;j<TZ-1;j++)for(let i=0;i<TX-1;i++){const a=j*TX+i,b=a+1,c=a+TX,d=c+1;tIdx.push(a,b,c,b,d,c)}terrG.setIndex(tIdx);
-  const terr=new T.Mesh(terrG,new T.MeshLambertMaterial({map:dirtT}));terr.receiveShadow=true;terr.visible=false;terr.frustumCulled=false;sc.add(terr);
+  /* off-road terrain: a fixed grid that moves with the player in whole cells; the vertex shader lifts every vertex
+     to the same height function the physics uses (hgt), so the hills stretch far out with no CPU work */
+  const GX=161,GZ=181,terrG=new T.BufferGeometry(),tIdx=[],tp=new Float32Array(GX*GZ*3);
+  for(let j=0,k=0;j<GZ;j++)for(let i=0;i<GX;i++,k+=3){tp[k]=(i-80)*TS;tp[k+2]=-(j-30)*TS}
+  terrG.setAttribute('position',new T.BufferAttribute(tp,3));terrG.setAttribute('uv',new T.BufferAttribute(new Float32Array(GX*GZ*2),2));terrG.setAttribute('normal',new T.BufferAttribute(new Float32Array(GX*GZ*3).fill(0).map((v,i)=>i%3===1?1:0),3));
+  for(let j=0;j<GZ-1;j++)for(let i=0;i<GX-1;i++){const a=j*GX+i,b=a+1,c=a+GX,d=c+1;tIdx.push(a,b,c,b,d,c)}terrG.setIndex(tIdx);
+  {const lo=[];for(let j=0;j<GZ-2;j+=2)for(let i=0;i<GX-2;i+=2){const a=j*GX+i,b=a+2,c=a+2*GX,d=c+2;lo.push(a,b,c,b,d,c)}terrG.userData.idx=[new T.Uint32BufferAttribute(lo,1),terrG.index]} // Low quality: every other vertex
+  const terrU={tO:{value:new T.Vector2()}},terrM=new T.MeshLambertMaterial({map:dirtT});
+  terrM.onBeforeCompile=function(sh){fogInject(sh);sh.uniforms.tO=terrU.tO;for(const k in NATU)sh.uniforms[k]=NATU[k];
+    sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+uniform vec2 tO;varying vec3 vWN;
+float hgt(vec2 p){return 2.2*sin(p.x*.021+.7)*sin(p.y*.018)+1.1*sin(p.x*.05+p.y*.041)+.45*sin(p.x*.13-.11*p.y)*cos(p.y*.09+p.x*.02)+.12*sin(p.x*.5+p.y*.43)*sin(p.y*.61);}`)
+      .replace('#include <beginnormal_vertex>',`vec2 gp=vec2(tO.x+position.x,tO.y-position.z);float h0=hgt(gp);
+float hx=hgt(gp+vec2(.8,0.))-h0,hz=hgt(gp+vec2(0.,.8))-h0;
+vec3 objectNormal=normalize(vec3(-hx/.8,1.,hz/.8));vWN=objectNormal;
+#ifdef USE_MAP
+vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
+#endif`)
+      .replace('#include <begin_vertex>','vec3 transformed=vec3(position.x,h0,position.z);');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float snowC;varying vec3 vWN;')
+      .replace('#include <color_fragment>','#include <color_fragment>\nif(snowC>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.95),snowC*.85*smoothstep(.5,.95,vWN.y));')};
+  terrM.customProgramCacheKey=()=>'terrGPU';
+  const terr=new T.Mesh(terrG,terrM);terr.userData.U=terrU;terr.receiveShadow=true;terr.visible=false;terr.frustumCulled=false;sc.add(terr);
   // street lamps
   const poleM=new T.MeshStandardMaterial({color:0x5d6570,metalness:.6,roughness:.5});
   const poles=new T.InstancedMesh(new T.CylinderGeometry(.09,.13,9,10),poleM,12),arms=new T.InstancedMesh(new T.CylinderGeometry(.05,.06,3.6,8).rotateZ(Math.PI/2),poleM,12);poles.castShadow=arms.castShadow=true;
@@ -7070,7 +7177,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.25*rW),diffuseColor.rgb*.85,pm);diffu
   W4.cityGT=gTex('#3a3c41',(x,w,h)=>{x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=2;for(let i=0;i<=w;i+=32){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}
     for(let i=0;i<5000;i++){x.fillStyle=Math.random()<.5?'rgba(0,0,0,.15)':'rgba(255,255,255,.05)';x.fillRect(Math.random()*w,Math.random()*h,2,2)}});
   natPatch(groundM,{});
-  for(const [m,o] of[[grassM,{wind:3.5,base:0}],[pineM,{wind:.5,base:-1.6,fade:1}],[leafM,{wind:.7,base:-1,fade:1}],[bushM,{wind:.6,base:-1,fade:1}],[trunkM,{fade:1}],[palmM,{wind:.6,base:-1.4}],[rocks.material,{}],[terr.material,{}]])natPatch(m,o);
+  for(const [m,o] of[[grassM,{wind:3.5,base:0}],[pineM,{wind:.5,base:-1.6,fade:1}],[leafM,{wind:.7,base:-1,fade:1}],[bushM,{wind:.6,base:-1,fade:1}],[trunkM,{fade:1}],[palmM,{wind:.6,base:-1.4}],[rocks.material,{}]])natPatch(m,o);
   // rock texture: layered strata with cracks
   const rockT=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#8a857c';x.fillRect(0,0,w,h);for(let y=0;y<h;y+=4+Math.random()*10){x.fillStyle=`rgba(${Math.random()<.5?'60,55,48':'170,165,150'},${(.12+Math.random()*.2).toFixed(2)})`;x.fillRect(0,y,w,2+Math.random()*5)}
     for(let i=0;i<60;i++){x.strokeStyle='rgba(30,28,24,.45)';x.lineWidth=1+Math.random();x.beginPath();let cx=Math.random()*w,cy=Math.random()*h;x.moveTo(cx,cy);for(let k=0;k<5;k++){cx+=(Math.random()-.5)*20;cy+=Math.random()*14;x.lineTo(cx,cy)}x.stroke()}
@@ -7176,10 +7283,10 @@ function applyMap(){
   { const W4=R.w4; // what each kind of map shows
     W4.lampsOK=!MK||MK==='city';W4.gantryOK=MK!=='pass'&&MK!=='snow';W4.bridgeOK=MK!=='pass'&&MK!=='desert'&&MK!=='snow';
     if(!off){R.poles.visible=R.arms.visible=R.heads.visible=W4.lampsOK;R.turbines.visible=!MK;R.blds.visible=!MK||MK==='city'}
-    for(const w of W4.walls)w.visible=!off&&MK==='pass';W4.tunnel.visible=false;W4.cacti.visible=!off&&MK==='desert';for(const n of W4.neon)n.visible=!off&&MK==='city';
+    for(const w of W4.walls)w.visible=!off&&MK==='pass';W4.tunnel.visible=false;W4.cacti.visible=MK==='desert';for(const n of W4.neon)n.visible=!off&&MK==='city';
     W4.cards.visible=!off&&MK!=='city'&&MK!=='desert';R.rocks.visible=off||MK==='desert'||MK==='pass';
     R.bldM.color.set(MK==='city'?0x8a8e98:0xffffff)}
-  R.terr.visible=off;R.ground.position.y=off?-3.4:-.22;if(off)R.groundM.color.set(m.night?0x5a5040:0xb89f78);
+  R.terr.visible=off;R.terr.material.map=MK==='desert'?(R.w4.sandT||(R.w4.sandT=Object.assign(R.w4.sandGT.clone(),{repeat:new THREE.Vector2(1,1)}))):MK==='snow'?(R.w4.snowT||(R.w4.snowT=Object.assign(R.w4.snowGT.clone(),{repeat:new THREE.Vector2(1,1)}))):R.dirtT;R.ground.position.y=off?-3.4:-.22;if(off)R.groundM.color.set(m.night?0x5a5040:0xb89f78);
   R.terr.material.color.set(m.night?0x6a6458:m.water?0xffe6c8:0xffffff);R.finish.visible=false;
   makeEnv(m,wet);
 }
@@ -7909,7 +8016,7 @@ function poseCar(m,c,isP,dt){
   if(u.body){ // car: the chassis follows the ground (off-road slopes), the body rides on top
     if(isP&&OFF()){u.gp=(u.gp||0)+(Math.atan(P.slope||0)-(u.gp||0))*k;u.gr=(u.gr||0)+(Math.atan(P.sx||0)-(u.gr||0))*k}else u.gp=u.gr=0;
     m.rotation.set(u.gp,-yaw,u.gr,'YXZ');u.body.rotation.set(u.pitch,0,u.roll);
-    const bump=isP&&OFF()?Math.sin(P.z*1.9)*Math.sin(P.z*.73+1)*.035*Math.min(1,Math.abs(P.v)/8):0;
+    const bump=isP&&OFF()?Math.sin(P.z*1.9)*Math.sin(P.z*.73+1)*.012*Math.min(1,Math.abs(P.v)/8):0;
     u.body.position.y=u.py-Math.abs(u.roll)*.12+bump;
   }else{
     m.rotation.set(u.pitch,-yaw,u.roll,'YXZ');
@@ -8035,14 +8142,15 @@ function render3D(dt){
   let n=0;
   if(OFF()){ // off-road: terrain under the player, trees, rocks and bushes on the hills
     updTerr();let nt=0,np=0,nl=0,nb=0,nk=0;const tcol=new T.Color(.92,1,.86);
-    const i0=Math.floor((P.x-110)/OC),i1=Math.floor((P.x+110)/OC),k0=Math.floor((P.z-40)/OC),k1=Math.floor((P.z+300)/OC);
+    const i0=Math.floor((P.x-130)/OC),i1=Math.floor((P.x+130)/OC),k0=Math.floor((P.z-40)/OC),k1=Math.floor((P.z+320)/OC),MKo=MAPS[mapK].kind||'';let ncc=0;
     for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const o=obstAt(i,k);if(!o)continue;const X0=rx(o.x),Z0=rz(o.z),y0=hgt(o.x,o.z);
       if(o.t==='rock'){if(nk<140)put(R.rocks,nk++,X0,y0+o.r*.25,Z0,o.r*1.15,o.r*.8,o.r,o.s*6)}
       else if(o.t==='bush'){if(nb<256)put(R.bushes,nb++,X0,y0+.2,Z0,o.s*1.3,o.s,o.s*1.4,o.s*5)}
+      else if(MKo==='desert'){if(ncc<88){const sc2=.6+o.s*.3;put(R.w4.cacti,ncc++,X0,y0-.1,Z0,sc2,sc2,sc2,o.s*4)}}
       else if(nt<236){const sz=o.s;put(R.trunks,nt++,X0,y0+1,Z0,sz*.6,sz*.6,sz*.6);
-        if(o.t==='pine'){R.pines.setColorAt(np,tcol);put(R.pines,np++,X0,y0+1+sz*1.9,Z0,sz*1.1,sz*1.6,sz*1.1,sz)}
+        if(o.t==='pine'||MKo==='snow'||MKo==='pass'){R.pines.setColorAt(np,tcol);put(R.pines,np++,X0,y0+1+sz*1.9,Z0,sz*1.1,sz*1.6,sz*1.1,sz)}
         else{R.leafs.setColorAt(nl,tcol);put(R.leafs,nl++,X0,y0+1.4+sz*1.6,Z0,sz*1.5,sz*1.3,sz*1.5,sz)}}}
-    R.trunks.count=nt;R.pines.count=np;R.leafs.count=nl;R.bushes.count=nb;R.rocks.count=nk;
+    R.trunks.count=nt;R.pines.count=np;R.leafs.count=nl;R.bushes.count=nb;R.rocks.count=nk;R.w4.cacti.count=ncc;R.w4.cacti.instanceMatrix.needsUpdate=true;
     for(const im of[R.trunks,R.pines,R.leafs,R.bushes,R.rocks])im.instanceMatrix.needsUpdate=true;for(const im of[R.pines,R.leafs])if(im.instanceColor)im.instanceColor.needsUpdate=true;
   }else{
   // guardrail posts and reflectors
@@ -8235,12 +8343,10 @@ function render3D(dt){
     rd.setScissorTest(false);rd.setViewport(0,0,W,H);
   }
 }
-function updTerr(){ // rebuild the terrain grid around the player whenever they move a cell
-  const cx=Math.round(P.x/TS),cz=Math.floor(P.z/TS),u=R.terr.userData;
-  if(u.cx!==cx||u.cz!==cz){u.cx=cx;u.cz=cz;const p=R.terrG.attributes.position.array,uv=R.terrG.attributes.uv.array;let k=0,q=0;
-    for(let j=0;j<TZ;j++){const gz=(cz+j-20)*TS;for(let i=0;i<TX;i++){const gx=(cx+i-40)*TS;p[k]=rx(gx);p[k+1]=hgt(gx,gz);p[k+2]=-(gz-cz*TS);k+=3;uv[q]=gx/7;uv[q+1]=gz/7;q+=2}}
-    R.terrG.attributes.position.needsUpdate=R.terrG.attributes.uv.needsUpdate=true;R.terrG.computeVertexNormals();R.terrG.computeBoundingSphere()}
-  R.terr.position.z=P.z-u.cz*TS;
+function updTerr(){ // move the terrain grid with the player in whole cells; the GPU does the heights
+  const st=gfx.q<1?2:1,cx=Math.round(P.x/TS/st)*st,cz=Math.floor(P.z/TS/st)*st,u=R.terr.userData; // the coarse grid moves in 2-cell steps so its vertices never swim
+  const ix=R.terrG.userData.idx[st===2?0:1];if(R.terrG.index!==ix)R.terrG.setIndex(ix);
+  u.cx=cx;u.cz=cz;u.U.tO.value.set(cx*TS,cz*TS);R.terr.position.x=rx(cx*TS);R.terr.position.z=P.z-cz*TS;
 }
 function drawCluster(){ // the cockpit instruments: speedometer, tachometer, gear
   const t=R.clT,c=t.image,x=c.getContext('2d'),w=c.width,h=c.height,kmh=Math.abs(P.v)*3.6,rmx=Math.ceil(car.lim/1000)*1000+500;
