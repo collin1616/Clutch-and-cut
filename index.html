@@ -7576,7 +7576,7 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
     const lm=new T.MeshBasicMaterial({color:0xffd9a8});lm.color.multiplyScalar(5);
     const lights=new T.InstancedMesh(new T.BoxGeometry(.5,.12,3.2),lm,2*Math.ceil(L/7));const d=new T.Object3D();let n=0;
     for(let z=3;z<L;z+=7)for(const lx of[ROADW/2,-MED-ROADW/2]){d.position.set(rx(lx),H-.08,-z);d.updateMatrix();lights.setMatrixAt(n++,d.matrix)}lights.count=n;g.add(lights);
-    const hump=new T.Mesh(lumpy(2,.18,31),rockM);hump.scale.set(wd/2+30,24,L/2-12);hump.position.set(rx(cx),H-4,-L/2);hump.castShadow=true;g.add(hump);
+    const hump=new T.Mesh(lumpy(2,.18,31),rockM);hump.scale.set(wd/2+30,13,L/2-12);hump.position.set(rx(cx),H+16,-L/2);hump.castShadow=true;g.add(hump);
     g.visible=false;sc.add(g);W4.tunnel=g;
   }
   { // saguaro cacti
