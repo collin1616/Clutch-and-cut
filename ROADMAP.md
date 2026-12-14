@@ -29,7 +29,16 @@ Nothing is merged into `main` until it's approved.
   - 23 new vehicles (33 in total), appended so saved car choices stay valid: Kaze R and Hikari S (JDM coupes), Tsuru 86, Raijin RX (rotary), Brenner 550 and Vettore (euro sedans), Halcyon HX (hypercar), Oni D (drift car with a wing), Ridgeback lifted (lifted truck on big tyres), Gravel hatch (rally hatch), Volt EV (electric: motor whine instead of an engine, no pops), Sixty-Nine fastback (classic muscle), Cargo van, Dual-sport bike, Mame kei, Aurelia GT, Furia V10, Rhein GTI, Box 240, Trail Classic, Family minivan, GT3 racer and Wedge V12. Each has its own body profile, and some have grille-less noses and slim lights. Traffic now uses some of the new shapes too.
   - The car picker renders its 3D thumbnails a few at a time, so the menu opens instantly.
   - Tested: no console errors; studio renders of every new car, finish, wheel style, tint, damage, dirt and rain; all regression tests pass. Frame time is about 5–10% higher than Phase 2 on Low and High (software renderer).
-- [ ] Phase 4: World and maps
+- [x] Phase 4: World and maps
+  - Weather: Clear, Cloudy, Rain, Storm (lightning flash, bolt and delayed thunder), Fog, Snow, plus "Changing", which drifts to a new weather every 1-2.5 minutes. Every change blends smoothly (fog, light, sky, clouds, road wetness, grip). Old `cc-rain` saves still work (they map to Rain); the new choice is saved as `cc-wx`.
+  - Grip now falls gradually with water and snow on the road instead of a rain on/off switch.
+  - Four new maps: Neon city (dense tall towers right by the road, glowing neon signs), Mountain pass (rock cliffs on both sides with trees on the slopes, lit tunnels every 900 m where the sky light fades and warm tunnel light takes over), Desert (sand, cacti, boulders, mesas on the horizon, heat shimmer over the distant road), Snowy forest (snow ground, snow-covered pines, snow on the road edges and between the tyre tracks).
+  - Road: cracks, repair patches, darker oil lines; in rain, puddles that are smooth and reflective; in snow, white edges and centre lines.
+  - Nature: grass and trees sway in the wind (harder in storms), snow settles on upward faces, distant trees are flat impostor cards that cross-fade with a dither into the 3D trees so nothing pops in.
+  - Falling snow particles, rain density follows the weather, windshield rain drops in the cockpit view that the wipers clear.
+  - Quality: snow particles, impostor count/range and cliff shadows scale with the quality tier.
+  - Tested: no console errors on any map/weather; all regression tests pass. Swiftshader perf: day map unchanged within noise, pass/snow about 15% heavier on Low (to revisit in Phase 8).
+  - Moved to Phase 5: the expanded free-roam off-road (it needs the terrain-in-vertex-shader work there).
 - [ ] Phase 5: Physics that feel real
 - [ ] Phase 6: Menus that feel premium
 - [ ] Phase 7: Gameplay depth
