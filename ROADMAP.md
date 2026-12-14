@@ -2,8 +2,9 @@
 
 ## Progress
 
-Work happens on the `next-gen` branch, one phase per session, with a commit after each phase.
-At the start of every session: read this file, tick off what's done, and continue with the next phase.
+Work happens on the `next-gen` branch. All 8 phases are done in one go, without stopping to ask, with a commit after every phase.
+Before each commit the page is loaded and every console error is fixed.
+If a session runs low on context or time, what's done and what's left is written here, and the next session continues from there.
 Nothing is merged into `main` until it's approved.
 
 - [x] Phase 1: Engine upgrade
@@ -22,7 +23,7 @@ Nothing is merged into `main` until it's approved.
 
 ## The brief
 
-I want Clutch and cut (index.html: three.js inlined around line 260, game code after) to be 10x better than it is now: it should look like a real console racing game running in a browser. First, save this whole message as ROADMAP.md in the repo. Then make a branch called "next-gen" and do ONE phase per session, committing after each one. At the start of every session, read ROADMAP.md, tick off what's done, and continue.
+I want Clutch and cut (index.html: three.js inlined around line 260, game code after) to be 10x better than it is now: it should look like a real console racing game running in a browser. Save this whole message as ROADMAP.md, make a branch called "next-gen", then do ALL 8 phases below in one go without stopping to ask me anything. Make your own best decisions. Commit after every phase so nothing is lost. Before each commit, load the page and fix any console errors. If you run low on context or time, write what's done and what's left in ROADMAP.md, then keep going in a new session from there. Don't stop until every phase is finished and tested.
 
 ### NON-NEGOTIABLE
 - 30+ fps on a mid-range phone and 60 on a laptop. Build an automatic quality system: measure frame time and scale resolution, shadows, effects and draw distance up or down live. Every effect below must have Low/Med/High/Ultra versions.
