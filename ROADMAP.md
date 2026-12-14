@@ -19,7 +19,16 @@ Nothing is merged into `main` until it's approved.
   - Reflections: PMREM environment map built from the live sky, horizon and ground; rebuilt when the sun moves a degree or the weather/map changes.
   - Shadows: soft PCF shadows following the camera (512–3072 by tier), shadows only while the sun is up; a tight contact shadow under every car.
   - Post: SSAO from depth (Medium quarter-res 6 samples, High half-res 8, Ultra half-res 12, depth-aware blur), height fog and sun-coloured haze in every material, screen-space sun shafts at sunrise and sunset (16/32/48 samples), HDR bloom that only catches real light sources (lamps, lenses and the sun are brighter than white), lens-flare ghosts and halo (2/3/4), film grain, vignette, and a 32³ colour-grading LUT per time-of-day keyframe blended live.
-- [ ] Phase 3: Cars that look real
+- [x] Phase 3: Cars that look real
+  - Paint is a clear-coated physical material with seven finishes (new "Paint finish" row in Looks): Gloss, Metallic (sparkling flakes that fade out with distance so they never shimmer), Pearl (iridescent colour shift and sheen), Matte (no clear coat), Chrome, Race stripes and Camo wrap. One shared shader patch adds per-car dirt, scratches, dents and rain beads.
+  - Glass is tinted, reflective and see-through (Light / Dark / Limo in Looks; the reflections stay bright on light tints). Through it you see an interior: dash, steering wheel, centre console, seats with headrests, rear bench, door cards and headliner, all sized to each body.
+  - Wheels: five rim styles (5-spoke, split 10-spoke, mesh, 6-spoke, deep dish) plus colours, lettering on the tyre sidewalls, brake rotors that glow orange after hard braking from speed and cool down.
+  - Lights: LED running-light strips under the headlights, emissive tail and third brake lights, flashing indicators, and at night on Ultra the headlights cast real shadows.
+  - Damage: hits push crumpled dents into the body where they land, scratches spread with damage, the glass cracks past half damage, and the front bumper hangs off and swings. All of it clears on a fresh run.
+  - Dirt builds up from the bottom while driving off-road and rain slowly rinses it; in rain the clear coat beads up.
+  - 23 new vehicles (33 in total), appended so saved car choices stay valid: Kaze R and Hikari S (JDM coupes), Tsuru 86, Raijin RX (rotary), Brenner 550 and Vettore (euro sedans), Halcyon HX (hypercar), Oni D (drift car with a wing), Ridgeback lifted (lifted truck on big tyres), Gravel hatch (rally hatch), Volt EV (electric: motor whine instead of an engine, no pops), Sixty-Nine fastback (classic muscle), Cargo van, Dual-sport bike, Mame kei, Aurelia GT, Furia V10, Rhein GTI, Box 240, Trail Classic, Family minivan, GT3 racer and Wedge V12. Each has its own body profile, and some have grille-less noses and slim lights. Traffic now uses some of the new shapes too.
+  - The car picker renders its 3D thumbnails a few at a time, so the menu opens instantly.
+  - Tested: no console errors; studio renders of every new car, finish, wheel style, tint, damage, dirt and rain; all regression tests pass. Frame time is about 5–10% higher than Phase 2 on Low and High (software renderer).
 - [ ] Phase 4: World and maps
 - [ ] Phase 5: Physics that feel real
 - [ ] Phase 6: Menus that feel premium
