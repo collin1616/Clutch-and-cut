@@ -6547,7 +6547,12 @@ const EVT=[
   {n:'Legend',d:'Escape the cops twice in one run',map:'night',wx:'clear',lvl:'hwy',k:'esc',g:2,pay:30000}];
 const CR0=()=>({done:0,cash:12000,owned:[0],earned:0});
 let CR=(()=>{try{const o=JSON.parse(store('cc-career')||'null');if(o&&typeof o==='object'){const c=Object.assign(CR0(),o);if(!Array.isArray(c.owned))c.owned=[0];c.cash=Math.max(0,+c.cash||0);c.done=clamp(+c.done||0,0,EVT.length);return c}}catch(e){}return CR0()})();
-const saveCR=()=>store('cc-career',JSON.stringify(CR));
+/* owner's device: opening the game once with ?vip=<secret> unlocks unlimited cash on that device (only a hash of the secret is in this file) */
+const VIP=(()=>{const fh=t=>{let h=0x811c9dc5;for(const b of new TextEncoder().encode(t)){h^=b;h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')};
+  try{const u=new URL(location.href),v=u.searchParams.get('vip');if(v!==null){if(fh(v)+fh([...v].reverse().join('')+'cc')==='c88e447ab2490da6')store('cc-vip','1');u.searchParams.delete('vip');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}
+  return store('cc-vip')==='1'})();
+if(VIP)CR.cash=Math.max(CR.cash,1e9);
+const saveCR=()=>{if(VIP)CR.cash=Math.max(CR.cash,1e9);store('cc-career',JSON.stringify(CR))};
 const priceC={};
 function carPrice(i){if(i===0)return 0;if(priceC[i]===undefined){let hp=150;try{hp=tuneStats(build(i,stockTune(i))).hp}catch(e){}priceC[i]=Math.max(4000,Math.round(hp*70/500)*500)}return priceC[i]}
 const owns=i=>CR.owned.includes(i);
