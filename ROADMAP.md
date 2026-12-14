@@ -52,7 +52,14 @@ Nothing is merged into `main` until it's approved.
   - Safety net: any non-finite physics value is reset to a safe value every step (counted in P.nanFix; zero in all tests).
   - Tested: launch, lane-change and braking numbers unchanged for the test cars (Sport sedan 100-0 still 34.0 m); all regression tests pass; no console errors.
   - Not done (by design): a full free-heading driving model (turning around). The game world scrolls along one axis; off-road free-roam is wide sideways steering instead.
-- [ ] Phase 6: Menus that feel premium
+- [x] Phase 6: Menus that feel premium
+  - 3D showroom home screen: the selected car on a lit turntable (glossy floor, soft-box reflections, key light with shadows, rim lights, glowing ring), rendered through the game's HDR pipeline. It turns slowly; drag to orbit, scroll to zoom. The car is framed in the space the menu panel leaves free (side panel in landscape, bottom sheet in portrait).
+  - Pages along the top: Showroom, Garage, Tuning, Paint, Play, Career, Goals, Settings, Photo. Big Drive button always at the bottom right. Murphy greets you on the Showroom page.
+  - Tuning and Paint change the showroom car live: ride height, wing and lip, brake kits (bigger callipers), rims, wheel style, finish, tint, underglow, paint. Looks moved to their own Paint page. New Anti-roll bars row from Phase 5 is on the Tuning page.
+  - Settings: per-effect switches (bloom, shadows, ambient occlusion, sun shafts, lens flares, motion blur, grass) on top of the quality level, resolution scale (50-100%), frame-rate cap (unlimited/60/30), FPS counter, camera field of view, km/h or mph (HUD, cockpit cluster, showroom), master/engine/effects/wind-and-rain volumes, steering sensitivity (swipes and off-road steering), on-screen buttons show/hide, pedals left or right, reset settings, erase all progress (both confirm first). Saved as cc-set.
+  - Photo mode from the menu: hides the UI, orbit and zoom, exposure, turntable on/off, Save photo (PNG download).
+  - HUD redesign: console-style digital gauge (segmented rev ring that turns amber then red, shift lights, big speed digits, units, gear chip), glass score panel with an accent edge.
+  - Tested: all menu pages at 960x540 and 390x844, every settings control, layout test on 8 phone/desktop sizes, all regression tests; no console errors.
 - [ ] Phase 7: Gameplay depth
 - [ ] Phase 8: Polish and test
 
