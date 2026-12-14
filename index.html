@@ -123,7 +123,8 @@ body.man .gear small{font-size:12px}
 .menu>*{pointer-events:auto}
 .mtop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:10px 14px calc(10px);background:linear-gradient(rgba(4,6,8,.85),rgba(4,6,8,0))}
 .logo{font-weight:800;font-style:italic;letter-spacing:.06em;font-size:20px;white-space:nowrap;color:#fff}.logo i{color:var(--acc)}
-#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}#tabs::-webkit-scrollbar{display:none}
+#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;touch-action:pan-x;-webkit-overflow-scrolling:touch;pointer-events:auto}#tabs button{touch-action:pan-x}
+#holdB{width:40px;min-width:40px;font-size:15px}#holdB.on{background:#ffd23a;color:#14161b;border-color:#ffd23a}#holdB[hidden]{display:none}#tabs::-webkit-scrollbar{display:none}
 #tabs button{flex:none;flex-direction:row;height:36px;padding:0 13px;border-radius:18px;font-size:13.5px;letter-spacing:.03em;text-transform:uppercase;background:rgba(16,20,26,.55);border-color:rgba(255,255,255,.1)}
 #tabs button.sel{background:var(--acc);border-color:var(--acc)}
 .mhero{position:absolute;left:22px;bottom:94px;max-width:min(520px,52vw);pointer-events:none}
@@ -176,7 +177,7 @@ body.cine #pad,body.cine #side,body.cine #buddy,body.cine #say,body.cine #fps{di
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
 
-<div id="side"><button id="eng" tabindex="-1">Engine <small>I</small></button><button id="menuB" tabindex="-1" aria-label="Menu">☰</button><div id="menuP"><button id="mute" tabindex="-1">Sound <small>M</small></button><button id="mode" tabindex="-1">Manual <small>T</small></button><button id="view" tabindex="-1">Chase <small>V</small></button><button id="padB" tabindex="-1">Buttons</button><button id="photoB" tabindex="-1">Photo mode <small>P</small></button><button id="exitB" tabindex="-1">Exit to menu <small>Esc</small></button><button id="menuX" tabindex="-1">Close</button></div></div>
+<div id="side"><button id="holdB" tabindex="-1" aria-label="Gear hold">D</button><button id="eng" tabindex="-1">Engine <small>I</small></button><button id="menuB" tabindex="-1" aria-label="Menu">☰</button><div id="menuP"><button id="mute" tabindex="-1">Sound <small>M</small></button><button id="mode" tabindex="-1">Manual <small>T</small></button><button id="view" tabindex="-1">Chase <small>V</small></button><button id="padB" tabindex="-1">Buttons</button><button id="photoB" tabindex="-1">Photo mode <small>P</small></button><button id="exitB" tabindex="-1">Exit to menu <small>Esc</small></button><button id="menuX" tabindex="-1">Close</button></div></div>
 
 <div id="pad">
   <div class="grp">
@@ -5315,6 +5316,7 @@ function buildGoals(){const ag=activeGoals();
   $('goals').innerHTML=`<div class="gl">${gDone.size} of ${GOALS.length} done · each one is worth 2,000 points</div>`+(ag.length?ag.map(g=>`<div class="gi">○ ${g.n}</div>`).join(''):'<div class="gi">All goals done! You and Murphy are legends.</div>')}
 /* street races: now and then a driver beside you wants to race */
 let race={on:false},inv=null,raceCD=rnd(12,50);
+let mHold=store('cc-mhold')==='1';
 let best=+(store('cc-best')||0),auto=true,fl=[],smoke=[],skids=[],deb=[],spk=[],crashT=0,crashWhy='',asphalt=null;
 const keys=new Set(),hold={};
 
@@ -5413,7 +5415,8 @@ function page(p){
   $('mpanel').scrollTop=0;SR.frame=null;
 }
 $('tabs').innerHTML=PAGES.map(([k,n])=>`<button data-p="${k}" tabindex="-1">${n}</button>`).join('');
-for(const b of $('tabs').children)b.addEventListener('click',()=>page(b.dataset.p));
+for(const b of $('tabs').children)b.addEventListener('click',()=>{page(b.dataset.p);b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})});
+$('tabs').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){$('tabs').scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('phX').addEventListener('click',()=>{SR.photo=false;$('title').classList.remove('photo');page(curPage)});
 $('phS').addEventListener('click',()=>{SR.snap=1});
 $('phSpin').addEventListener('click',()=>{SR.spin=!SR.spin});
@@ -5467,6 +5470,7 @@ function toMenu(){ // leave the run (or the results screen) and go back to the m
   $('over').hidden=true;$('title').hidden=false;$('buddy').hidden=true;state='title';buildOpts();page('home');
 }
 $('garage').addEventListener('click',toMenu);
+{const hb=$('holdB'),upd=()=>{hb.textContent=mHold?'M':'D';hb.classList.toggle('on',mHold);hb.hidden=!auto};upd();setInterval(upd,500);hb.addEventListener('pointerdown',e=>{e.preventDefault();mHold=!mHold;store('cc-mhold',mHold?'1':'0');upd()})}
 $('exitB').addEventListener('pointerdown',e=>{e.preventDefault();toMenu()});
 const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';let thumbT=0;
 function thumbQueue(){clearTimeout(thumbT);const go=()=>{const im=[...$('picks').querySelectorAll('img[data-ti]')].find(x=>x.src===BLANK);if(!im)return;
@@ -6378,8 +6382,8 @@ function update(dt){
   if(smoke.length>300)smoke.splice(0,smoke.length-300);
   if(auto&&P.on&&P.gi>=2&&P.shT<=0){
     const w=Math.abs(P.wc),up=P.thr>.85?car.lim-350:Math.min(car.lim-600,2600+P.thr*4600),dn=1400+P.thr*(car.lim*.3);
-    if(P.man>time){if(P.gi>2&&w<1000)autoShift(P.gi-1)} // holding your gear: only drop one if the engine would lug
-    else if(P.gi<7&&w>up&&P.ae>.9)autoShift(P.gi+1);
+    if((P.man>time||mHold)){if(P.gi>2&&w<1000)autoShift(P.gi-1)} // holding your gear: only drop one if the engine would lug
+    else if(P.gi<7&&w>up&&P.ae>.9&&P.thr>.6&&P.thr>=P.pthr-.001)autoShift(P.gi+1);
     else if(P.gi>2&&w<dn&&w*car.rat[P.gi-1]/car.rat[P.gi]<car.lim-1200)autoShift(P.gi-1);
   }
   if(P.thr>.7&&P.rpm>car.lim*.55)P.hiT=time;
@@ -6746,7 +6750,7 @@ function hud(){
   }
   const su=spdU(Math.abs(P.v));g.fillStyle='#fff';g.font=`700 ${Math.round(tr*.46)}px ${FONT}`;g.fillText(su.v,cx,cy+tr*.06);
   g.fillStyle='#8f98a6';g.font=`600 ${Math.round(tr*.12)}px ${FONT}`;g.fillText(su.u.toUpperCase(),cx,cy+tr*.33);
-  const gl=auto&&P.gi>=2?(P.man>time?'M':'D')+(P.gi-1):GEARS[P.gi];
+  const gl=auto&&P.gi>=2?((P.man>time||mHold)?'M':'D')+(P.gi-1):GEARS[P.gi];
   g.fillStyle=P.on?'#ff4d2e':'#5a1a12';rr(cx-tr*.22,cy+tr*.46,tr*.44,tr*.34,tr*.08);g.fill();
   g.fillStyle='#fff';g.font=`700 ${Math.round(tr*(gl.length>1?.21:.27))}px ${FONT}`;g.fillText(gl,cx,cy+tr*.635);
   if(!P.on){g.fillStyle='#ff4d2e';g.font=`700 ${Math.round(tr*.16)}px ${FONT}`;gLbl('STALLED',cx,cy-tr*.38,tr)}
@@ -8786,7 +8790,7 @@ function drawCluster(){ // the cockpit instruments: speedometer, tachometer, gea
     x.fillStyle='#8f98a6';x.font=`600 18px ${FONT}`;x.textAlign='center';x.fillText(lab,cx,cy+62)};
   if(SET.units==='mph')dial(104,kmh*.621371,190,'mph');else dial(104,kmh,300,'km/h');dial(408,P.rpm,rmx,'rpm x1000',car.lim/rmx);
   x.textAlign='center';x.fillStyle='#fff';x.font=`700 46px ${FONT}`;x.fillText(spdU(kmh/3.6).v,256,92);
-  const gl=auto&&P.gi>=2?(P.man>time?'M':'D')+(P.gi-1):GEARS[P.gi];x.fillStyle=P.on?'#ffd23a':'#ff4d2e';x.font=`700 34px ${FONT}`;x.fillText(P.on?gl:'OFF',256,150);
+  const gl=auto&&P.gi>=2?((P.man>time||mHold)?'M':'D')+(P.gi-1):GEARS[P.gi];x.fillStyle=P.on?'#ffd23a':'#ff4d2e';x.font=`700 34px ${FONT}`;x.fillText(P.on?gl:'OFF',256,150);
   x.fillStyle='#8f98a6';x.font=`600 15px ${FONT}`;x.fillText(SET.units==='mph'?'mph':'km/h',256,112);
   if(P.hp<60){x.fillStyle=P.hp<30?'#ff3b2a':'#ffb020';x.font=`700 16px ${FONT}`;x.fillText('CHECK ENGINE',256,186)}
   t.needsUpdate=true;
