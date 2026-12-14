@@ -123,7 +123,7 @@ body.man .gear small{font-size:12px}
 .menu>*{pointer-events:auto}
 .mtop{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:10px 14px calc(10px);background:linear-gradient(rgba(4,6,8,.85),rgba(4,6,8,0))}
 .logo{font-weight:800;font-style:italic;letter-spacing:.06em;font-size:20px;white-space:nowrap;color:#fff}.logo i{color:var(--acc)}
-#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;touch-action:pan-x;-webkit-overflow-scrolling:touch;pointer-events:auto}#tabs button{touch-action:pan-x}
+#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;touch-action:none;pointer-events:auto}#tabs button{touch-action:none}.mtop{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 #holdB{width:40px;min-width:40px;font-size:15px}#holdB.on{background:#ffd23a;color:#14161b;border-color:#ffd23a}#holdB[hidden]{display:none}#tabs::-webkit-scrollbar{display:none}
 #tabs button{flex:none;flex-direction:row;height:36px;padding:0 13px;border-radius:18px;font-size:13.5px;letter-spacing:.03em;text-transform:uppercase;background:rgba(16,20,26,.55);border-color:rgba(255,255,255,.1)}
 #tabs button.sel{background:var(--acc);border-color:var(--acc)}
@@ -5416,6 +5416,15 @@ function page(p){
 }
 $('tabs').innerHTML=PAGES.map(([k,n])=>`<button data-p="${k}" tabindex="-1">${n}</button>`).join('');
 for(const b of $('tabs').children)b.addEventListener('click',()=>{page(b.dataset.p);b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})});
+{ // drag anywhere on the top bar to slide the whole tab row (finger or mouse), with a little momentum
+  const bar=document.querySelector('.mtop'),tb=$('tabs');let d=null,vx=0,raf=0,moved=false;
+  const glide=()=>{vx*=.94;tb.scrollLeft-=vx;if(Math.abs(vx)>.3)raf=requestAnimationFrame(glide)};
+  bar.addEventListener('pointerdown',e=>{cancelAnimationFrame(raf);d={x:e.clientX,id:e.pointerId,t:performance.now()};vx=0;moved=false});
+  addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x;if(!moved&&Math.abs(dx)>6)moved=true;if(moved){tb.scrollLeft-=dx;const now=performance.now();vx=dx*16/Math.max(8,now-d.t);d.t=now;d.x=e.clientX}});
+  const end=e=>{if(!d||e.pointerId!==d.id)return;d=null;if(moved)raf=requestAnimationFrame(glide)};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  tb.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+}
 $('tabs').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){$('tabs').scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 $('phX').addEventListener('click',()=>{SR.photo=false;$('title').classList.remove('photo');page(curPage)});
 $('phS').addEventListener('click',()=>{SR.snap=1});
