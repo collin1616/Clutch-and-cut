@@ -177,6 +177,9 @@ body.cine #pad,body.cine #side,body.cine #buddy,body.cine #say,body.cine #fps{di
 .pick{position:relative}.pick.locked img{opacity:.55}.pick .lk{position:absolute;left:6px;bottom:5px;font-size:11px;font-weight:700;color:#ffd23a;background:rgba(0,0,0,.6);padding:1px 6px;border-radius:8px}.pick .lk[hidden]{display:none}.pick .cl{position:absolute;left:6px;top:5px;font-size:11px;font-weight:800;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;background:#39424d;color:#fff}.pick .cl[data-k=S]{background:#ff4d2e}.pick .cl[data-k=A]{background:#ffb02e;color:#14161b}.pick .cl[data-k=B]{background:#7b5bff}.pick .cl[data-k=C]{background:#2e8bff}.pick .cl[data-k=D]{background:#2fa36b}
 #start.lockd{background:#2a3138;border-color:#ffd23a;color:#ffd23a;font-size:19px}
 #hbuy button:disabled{background:#2a3138;color:#8f98a6;border-color:#2a3138}
+/* scrolling: lists and cards in the menu and on result screens scroll with a swipe that starts anywhere, even on a button */
+.mpanel,.mpanel *,.ov,.ov *{touch-action:pan-y}.mpanel input[type=range],.ov input[type=range]{touch-action:pan-x}
+.mpanel,.ov{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
 
