@@ -66,6 +66,13 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Streetscape: shopfronts on the ground floor of buildings (lit at night), cornices and rooftop air-con units, stair housings and water tanks, raised sidewalks with granite curbs in the city, street trees, and parking lots full of parked cars.
 - Car paint: crisper metallic reflections and a cleaner reflection of the horizon on the body.
 
+**Realism update**
+- Real 3D mountain ranges all round the horizon instead of a flat painted backdrop: forest, meadow, bare rock and snow by height and slope, great massifs with lower ridges between, layered sandstone mesas in the desert, snowfields on the snow map, alpine peaks on the pass. Lit by the sun, with distance haze and mist in the valleys.
+- Mountain-pass walls rebuilt: ledges and gullies in the rock face, a new rock texture (strata, fractures, lichen) projected so it never stretches, per-pixel bumps, grass on the ledges.
+- Snow settles in soft clumps on the tops of branches (no more striped trees).
+- Car paint reflects the real surroundings (the mountains, a tree line, the dark road under the car) in a sharper reflection map; the lower body darkens toward the sills like a real car; smoother wheel arches and body on the detailed models.
+- Wild grass clumps with thin blades, seed heads and wildflowers; lusher and drier patches in the meadows; softer leaf edges on trees.
+
 **Menus and settings**
 - 3D showroom, plus Garage, Tuning, Paint, Goals and Settings pages.
 - Settings cover per-effect switches, resolution, frame-rate cap, FPS counter, field of view, km/h or mph, separate volumes, steering sensitivity and button layout.
