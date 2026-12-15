@@ -73,6 +73,15 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Car paint reflects the real surroundings (the mountains, a tree line, the dark road under the car) in a sharper reflection map; the lower body darkens toward the sills like a real car; smoother wheel arches and body on the detailed models.
 - Wild grass clumps with thin blades, seed heads and wildflowers; lusher and drier patches in the meadows; softer leaf edges on trees.
 
+**Motorcycles, modelled part by part**
+- Both bikes are built at real scale from real parts. Tyres are lathed with a round crown and a moulded tread (sport) or blocks of knobs (dual sport). The sports bike has split-spoke cast rims with a pinstripe, twin floating drilled discs on gold carriers and radial monobloc calipers; the dual sport has 36 laced spokes per wheel and a single disc.
+- A raked steering head carries the upside-down forks (gold outer tubes, dark inner tubes, axle clamps, preload caps), both yokes, clip-ons or a tapered bar with hand guards, levers and the brake reservoir. The whole front end turns with the steering.
+- Twin-spar aluminium frame with pivot plates (sports) or a black chromoly perimeter frame (dual sport), braced swingarm, monoshock with a gold spring and a reservoir, rearsets, sprockets and a textured chain that wraps both sprockets.
+- Engines show their cases, clutch and alternator covers and radiator. Headers are heat-tinted titanium (blue at the port, bronze, then grey). The sports bike runs into an angular side silencer with a carbon cap; the dual sport loops round the cylinder into a high pipe under the tail.
+- Bodywork is a pointed nose cone with slim slanted LED headlamps and a ram-air intake, upper and lower side fairings built as real panels with rolled edges, a tank with knee cut-outs, a slim upswept tail with LED strips, an undertray, a plate hanger with indicators, a belly pan, a smoked screen, a TFT dash and mirrors with indicators. The paint carries a two-tone livery with white sweeps, drawn in side projection so it lines up across every panel. Repainting a bike repaints the livery.
+- Riders are swept along a jointed skeleton: leathers with coloured panels and a sheen, an aero hump, shoulder armour, knee sliders, gauntlet gloves wrapped round the grips, boots on the pegs, and a clear-coated helmet with a mirrored iridium visor (a peak on the dual sport).
+- First-person on a bike now looks out of the rider's helmet over the real machine: screen, dash, mirrors and bars, instead of a placeholder cockpit.
+
 **Visual overhaul: bodywork, paint, streets**
 - Every car body has a crisp character line down each flank. Above it the side leans in to the shoulder and catches the sky; below it the side tucks under into shade, so each car reads as pressed steel instead of soft clay. The line runs level along the car (it is not bent up over the wheels) and fades out round the nose and the tail.
 - Tighter shoulders and a wider glasshouse: the edge between the bonnet and the wings is a small radius instead of a 20 cm roll, and the cabin sits out near the edge of the body instead of perched on a wide shelf.
