@@ -21,6 +21,9 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Wet roads with puddles, snow on the lines, trees and grass that sway in the wind, and rain on the windshield with working wipers.
 
 **Driving**
+- Free steering: the car turns where you point it and drives the way it faces. The wheel turns less the faster you go, and steering is smoothed so it never snaps left or right.
+- Curvy roads: sweepers, tight corners on the mountain pass, S-bends and hills, with banking on the bigger corners and chevron signs on the outside of sharp ones. The road is endless and the same for each map every time.
+- The edge of the road has less grip, and the guardrails scrape speed off instead of letting you through.
 - Each tyre has its own load, temperature and wear.
 - Surfaces have different grip: asphalt, wet, snow, dirt and sand.
 - Driver aids you can switch: ABS, traction control and stability control.
@@ -29,8 +32,13 @@ The whole game was rebuilt to look and play like a console racing game, running 
 **Modes**
 - **Highway**: traffic, street races, and cops that chase you, set roadblocks and lay spike strips.
 - **Off-road**: free roam over hills.
-- **Time trial**: a 3 km sprint with a split every 500 m and your best time saved for each map.
+- **Time trial**: five races (Drag, Sprint, Classic, Rush hour, Long haul) with medal times worked out from your car's speed.
 - **Career**: 12 events with cash payouts. Buy faster cars with your winnings (free play keeps every car).
+
+**Camera**
+- Third-person chase camera that sits behind the car, follows with a slight delay through corners, looks a little ahead, and pulls back with a wider view at speed. It never dips below the road or through tunnel walls.
+- Three views: Chase (default), Far chase and Cockpit.
+- Every camera and steering value is in one block, `CAMCFG` and `STEER`, near the top of the game script in `index.html`.
 
 **Extras**
 - **Instant replay**: the last 12 seconds, shown with cinematic cameras.
@@ -50,12 +58,15 @@ The whole game was rebuilt to look and play like a console racing game, running 
 
 ## Controls
 
-| Action | Keys | Touch |
-|---|---|---|
-| Gas / brake | ↑ / ↓ | Gas / Brake buttons |
-| Lanes / steer | ← → or A D | Swipe or arrow buttons |
-| Shift | E / Q | ▲ / ▼ |
-| Clutch (manual) | Space | Clutch button |
-| Camera | V | Chase / cockpit |
-| Photo mode | P | Menu > Photo mode |
-| Menu | Esc | ☰ |
+| Action | Keys | Touch | Gamepad |
+|---|---|---|---|
+| Gas / brake | ↑ / ↓ | Gas / Brake buttons | Right / left trigger |
+| Steer | ← → or A D | Drag left or right anywhere on the road | Left stick |
+| Quick lane change | | | D-pad left / right |
+| Shift | E / Q | ▲ / ▼ | Right / left bumper |
+| Clutch (manual) | Space | Clutch button | X |
+| Nitrous | X | NOS button | A |
+| Camera | V (chase, far, cockpit) | View button | Y |
+| FPS counter | F | Settings > FPS counter | |
+| Photo mode | P | Menu > Photo mode | |
+| Menu | Esc | ☰ | Start |
