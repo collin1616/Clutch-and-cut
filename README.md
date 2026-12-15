@@ -18,12 +18,15 @@ The whole game was rebuilt to look and play like a console racing game, running 
 **World**
 - 7 maps: Night, Day, Coast sunset, Neon city, Mountain pass (with tunnels), Desert and Snowy forest.
 - 7 weathers: Clear, Cloudy, Rain, Storm, Fog, Snow, and Changing, which blends from one weather to the next.
+- Low-beam headlights with a cut-off line, so the car in front is not blown out to white. Lens flares come only from the sun.
 - Wet roads with puddles, snow on the lines, trees and grass that sway in the wind, and rain on the windshield with working wipers.
 
 **Driving**
-- Free steering: the car turns where you point it and drives the way it faces. The wheel turns less the faster you go, and steering is smoothed so it never snaps left or right.
+- Free steering: the car turns where you point it and drives the way it faces. The wheel turns less the faster you go, steering is smoothed so it never snaps left or right, and full lock always uses about the same share of the tyres' grip, so a tap is a small correction at any speed.
+- Steering assist (Settings: Off, Normal, Strong): on Normal the car takes most of each bend by itself and lines up with the road when you let go, so a lane change is "hold, then release". Off is pure physics.
 - Curvy roads: sweepers, tight corners on the mountain pass, S-bends and hills, with banking on the bigger corners and chevron signs on the outside of sharp ones. The road is endless and the same for each map every time.
 - The edge of the road has less grip, and the guardrails scrape speed off instead of letting you through.
+- Exhaust flames on the rev limiter, lift-off crackles and nitrous (blue), and flames from a badly damaged engine.
 - Each tyre has its own load, temperature and wear.
 - Surfaces have different grip: asphalt, wet, snow, dirt and sand.
 - Driver aids you can switch: ABS, traction control and stability control.
