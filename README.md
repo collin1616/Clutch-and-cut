@@ -73,6 +73,17 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Car paint reflects the real surroundings (the mountains, a tree line, the dark road under the car) in a sharper reflection map; the lower body darkens toward the sills like a real car; smoother wheel arches and body on the detailed models.
 - Wild grass clumps with thin blades, seed heads and wildflowers; lusher and drier patches in the meadows; softer leaf edges on trees.
 
+**Visual overhaul: bodywork, paint, streets**
+- Every car body has a crisp character line down each flank. Above it the side leans in to the shoulder and catches the sky; below it the side tucks under into shade, so each car reads as pressed steel instead of soft clay. The line runs level along the car (it is not bent up over the wheels) and fades out round the nose and the tail.
+- Tighter shoulders and a wider glasshouse: the edge between the bonnet and the wings is a small radius instead of a 20 cm roll, and the cabin sits out near the edge of the body instead of perched on a wide shelf.
+- Less balloon: the wings no longer swell far past the doors. The doors are nearly as wide as the wheel arches, which keep a tight edge and a small flared lip round each opening.
+- Panel gaps (doors, bonnet, boot, bumper joints) are drawn at their true coverage when they are thinner than a pixel, so they stay visible and steady from the chase camera instead of fading out beyond a metre.
+- Deeper clearcoat: the lacquer reflects the sky and the horizon more strongly, so dark paint shows its shape instead of going flat black.
+- Both motorcycles are rebuilt. The sports bike has a nose fairing with a screen and twin lamps, side panels round the engine, a sculpted tank, seat and tail, a fork, a swingarm, a subframe, clip-on bars and mirrors, and a side exhaust. The dual sport has a headlight cowl, radiator shrouds, a high front fender, an exposed engine with a skid plate, wide bars and an upswept exhaust. The riders are built from tapered limbs on real joints: tucked in on the sports bike, upright on the dual sport.
+- Asphalt is shaded in world space, so the road no longer repeats every 40 m. Older and newer surface blotches, polished wheel tracks, oil down the middle of each lane, cut-in repair patches with sealed edges, black tar snakes where cracks were sealed, the paving joint beside each lane line, and a coarser grain that still reads from the chase camera.
+- City sidewalks are rebuilt: a granite curb with a chamfered edge, a band of dark granite setts, then concrete pavers in running bond with sunken joints, bevelled edges (normal map), gum spots and water stains.
+- Lit office windows at night have mullions, floor slabs, ceiling glow and blinds in some rooms, instead of plain glowing squares.
+
 **Quicker steering, sculpted supercars**
 - Steering answers far faster: the wheel winds on about two and a half times quicker from the keys and buttons, swipe steering follows your finger twice as fast, the front wheels turn in almost three times quicker, there is a little more lock at speed, and the chase camera follows the car's heading more tightly.
 - Tail lamps follow the body round the tail and wrap a set distance round the corner, so they no longer stick out of the sides or past the back of the car (most visible on the showroom turntable).
