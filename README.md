@@ -73,6 +73,17 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Car paint reflects the real surroundings (the mountains, a tree line, the dark road under the car) in a sharper reflection map; the lower body darkens toward the sills like a real car; smoother wheel arches and body on the detailed models.
 - Wild grass clumps with thin blades, seed heads and wildflowers; lusher and drier patches in the meadows; softer leaf edges on trees.
 
+**Car and world redesign**
+- Car bodies re-sculpted: real wheel gaps, swollen fenders with the doors tucked in, a sharp shoulder crease, a scooped door section and rocker, a raked nose.
+- Every car has its own face: lamp shape and size, projector lenses, LED running-light signatures (L, J, bar, ring), grille type and slats, intakes, bumpers, splitters, and its own tail lamps (wrap-round, full-width bar, round, vertical, ribbed), with glowing light guides.
+- Taller modern headlamp units, round and sealed-beam lamps on the classics, pop-up lamp shut lines on the wedge.
+- New wheels: Y-spoke, six-spoke, twin-spoke and turbine designs, each car with its own stock wheel.
+- Tree species instead of one repeated tree: two kinds of fir, Scots pine with a bare kinked trunk, lobed oaks with real limbs, limes, slim poplars and white-barked birches.
+- Woods and copses stand far back across the fields, so the land never looks empty.
+- Mountain-pass cliffs rebuilt again: buttresses and hollows in the rock face, broken rock blocks with fractures and bedding lines, rain streaks.
+- Volumetric clouds: real cumulus with flat grey bases, sunlit tops and silver edges toward the sun (flat clouds on Low).
+- Grass clumps lit like the ground they grow from; snow on far trees sits on the boughs.
+
 **Menus and settings**
 - 3D showroom, plus Garage, Tuning, Paint, Goals and Settings pages.
 - Settings cover per-effect switches, resolution, frame-rate cap, FPS counter, field of view, km/h or mph, separate volumes, steering sensitivity and button layout.

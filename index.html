@@ -7419,8 +7419,60 @@ function makeLUT(k){
 function makeSky(){
   const T=THREE,sky=new T.Sky(),m=sky.material,u=m.uniforms;
   Object.assign(u,{gain:{value:.085},nightK:{value:0},overcast:{value:0},ocol:{value:new T.Color()},hzCol:{value:new T.Color()},hzSun:{value:new T.Vector4()},hzSC:{value:new T.Color()}});
-  m.defines={CLOUD_OCT:4};
+  m.defines={CLOUD_OCT:4,CLOUD_VOL:0};
+  /* volumetric cumulus: a slab of cloud 1.4-2.6 km up, ray-marched with a few light samples toward the sun each step.
+     Flat grey bases, sunlit billowing tops, silver rims toward the sun, and thick clouds that really block the light.
+     CLOUD_VOL is the number of steps (0 = the flat layer, for the Low setting). */
+  const VOL=`
+float cH3( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
+float vn3( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( cH3( i ), cH3( i + vec3( 1., 0., 0. ) ), f.x ), mix( cH3( i + vec3( 0., 1., 0. ) ), cH3( i + vec3( 1., 1., 0. ) ), f.x ), f.y ),
+    mix( mix( cH3( i + vec3( 0., 0., 1. ) ), cH3( i + vec3( 1., 0., 1. ) ), f.x ), mix( cH3( i + vec3( 0., 1., 1. ) ), cH3( i + vec3( 1., 1., 1. ) ), f.x ), f.y ), f.z ); }
+float cDen( vec3 p, float hgt, bool fine ) {
+  vec3 q = p * 0.00034;
+  float b = vn3( q ) * 0.52 + vn3( q * 2.03 + 7.1 ) * 0.3 + vn3( q * 4.07 + 3.3 ) * 0.18;
+  float cov = clamp( cloudCoverage + ( vn3( p * 0.00007 + 11.0 ) - 0.5 ) * 0.55, 0.0, 1.0 );
+  float d = ( b - ( 1.0 - cov * 1.4 ) - hgt * hgt * 0.24 ) * smoothstep( 0.0, 0.06, hgt );
+  if ( d <= 0.0 || !fine ) return max( d, 0.0 );
+  float e = vn3( p * 0.0034 ) * 0.62 + vn3( p * 0.0081 ) * 0.38;
+  return max( d - ( 1.0 - smoothstep( 0.0, 0.12, d ) ) * e * 0.07, 0.0 );
+}
+vec4 volClouds( vec3 dir, float cosT, vec3 sunC, vec3 amb, vec3 sunD ) {
+  float hb = 1400.0, ht = 2600.0, t0 = hb / dir.y, t1 = min( ht / dir.y, t0 + 4200.0 );
+  if ( t0 > 45000.0 ) return vec4( 0.0 );
+  float dt = ( t1 - t0 ) / float( CLOUD_VOL ), jit = fract( sin( dot( dir.xz * 517.3 + dir.y * 91.7, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+  vec3 wind = vec3( time * 14.0, 0.0, time * 6.0 );
+  float ph = ( mix( hgPhase( cosT, 0.62 ), hgPhase( cosT, -0.25 ), 0.4 ) ) * 12.566, Tr = 1.0;
+  vec3 acc = vec3( 0.0 );
+  for ( int i = 0; i < CLOUD_VOL; i ++ ) {
+    vec3 p = dir * ( t0 + dt * ( float( i ) + jit ) ) + wind;
+    float hgt = ( p.y - hb ) / ( ht - hb ), d = cDen( p, hgt, true );
+    if ( d > 0.001 ) {
+      float l1 = cDen( p + sunD * 140.0, hgt + sunD.y * 0.117, false ), l2 = cDen( p + sunD * 420.0, hgt + sunD.y * 0.35, false ), l3 = cDen( p + sunD * 900.0, hgt + sunD.y * 0.75, false );
+      float tl = ( l1 * 280.0 + l2 * 420.0 + l3 * 600.0 ) * 0.03, bl = max( exp( -tl ), exp( -tl * 0.22 ) * 0.55 );
+      float pw = 1.0 - 0.5 * exp( -d * 40.0 );
+      vec3 S = sunC * bl * ph * pw * 1.15 + amb * ( 0.55 + 0.7 * hgt );
+      float a = 1.0 - exp( -d * dt * 0.09 );
+      acc += Tr * a * S; Tr *= 1.0 - a;
+      if ( Tr < 0.03 ) break;
+    }
+  }
+  float fade = 1.0 - smoothstep( 22000.0, 45000.0, t0 );
+  return vec4( acc, ( 1.0 - Tr ) * fade );
+}
+`;
   m.fragmentShader=m.fragmentShader.replace('for ( int i = 0; i < 4; i ++ )','for ( int i = 0; i < CLOUD_OCT; i ++ )')
+    .replace('void main() {','#if CLOUD_VOL > 0\n'+VOL+'#endif\nvoid main() {')
+    .replace('// Project to cloud plane (higher elevation = clouds appear lower/closer)',`#if CLOUD_VOL > 0
+  { float dayF = smoothstep( -0.08, 0.3, vSunDirection.y );
+    vec4 vc = volClouds( direction, cosTheta, vSunE * Fex * 0.0088, Lin * 0.04 + vec3( 0.0, 0.0003, 0.00075 ), vSunDirection );
+    float al = vc.a * smoothstep( 0.0, 0.03, direction.y );
+    vec3 cc = vc.rgb / max( vc.a, 0.001 ) * max( dayF, 0.03 );
+    texColor -= ( L0 * 0.04 + sundiscColor ) * al;
+    texColor = mix( texColor, mix( texColor, cc, sqrt( Fex ) ), al ); }
+#else
+// Project to cloud plane`)
+    .replace('\t\t\t\ttexColor = mix( texColor, cloudAerial, alpha );','\t\t\t\ttexColor = mix( texColor, cloudAerial, alpha );\n#endif')
     .replace('uniform float time;','uniform float time;uniform float gain,nightK,overcast;uniform vec3 ocol,hzCol,hzSC;uniform vec4 hzSun;')
     .replace('gl_FragColor = vec4( texColor, 1.0 );',`vec3 col=texColor*gain;
       float up=max(direction.y,0.);
@@ -7476,7 +7528,7 @@ vWP=(modelMatrix*vec4(transformed,1.)).xyz;
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float snowC,fdir;uniform vec2 fd;varying vec3 vWN;varying vec3 vWP;\nfloat snH(vec2 c){return fract(sin(dot(c,vec2(127.1,311.7)))*43758.5453);}\nfloat snN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(snH(i),snH(i+vec2(1,0)),f.x),mix(snH(i+vec2(0,1)),snH(i+vec2(1,1)),f.x),f.y);}')
       .replace('#include <color_fragment>',`#include <color_fragment>
 if(snowC>0.){float n=snN(vWP.xz*2.2+vWP.y*1.9)*.65+snN(vWP.xz*.6-vWP.y*.5)*.35; // snow lies in soft clumps on whatever faces up
- float sk=snowC*.9*smoothstep(-.05,.75,vWN.y)*mix(smoothstep(.3,.75,n),1.,smoothstep(.86,.97,vWN.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),sk);}
+ float sk=${o.imp?'snowC*.6*smoothstep(.3,.72,n)':'snowC*.9*smoothstep(-.05,.75,vWN.y)*mix(smoothstep(.3,.75,n),1.,smoothstep(.86,.97,vWN.y))'}; /* far tree cards: snow on the boughs, dark needles between */diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),sk);}
 #ifdef USE_FOG
 if(fdir!=0.){float f=smoothstep(fd.y,fd.x,vFogDepth);if(fdir<0.)f=1.-f;if(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>f)discard;}
 #endif`)};
@@ -7493,13 +7545,24 @@ function rockTex(seed){const T=THREE,S=512,r=prng(seed),p=new Uint8Array(512);fo
     h00=p[p[x0]+y0]/255,h10=p[p[x1]+y0]/255,h01=p[p[x0]+y1]/255,h11=p[p[x1]+y1]/255,a=h00+(h10-h00)*u;return a+((h01+(h11-h01)*u)-a)*v};
   const fb=(u,v,P0,o)=>{let s=0,a=.5,P=P0,t=0;for(let i=0;i<o;i++){s+=pn(u*P+i*31,v*P+i*17,P)*a;t+=a;P*=2;a*=.5}return s/t};
   const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),im=x.createImageData(S,S),d=im.data,ss=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a)));return t*t*(3-2*t)};
-  for(let j=0;j<S;j++)for(let i=0;i<S;i++){const u=i/S,v=j/S,wp=fb(u,v,4,3)-.5;
+  // blocks: a periodic cellular (Worley) pattern on a grid of N x M cells. Each block is a tilted flat facet, so the bump
+  // lights it like a broken plane, and the joints between blocks are dark cracks (straight edges, not wavy contour lines)
+  const cr=(a,b)=>p[(p[a&255]+b)&255]/255;
+  const wor=(u,v,N,M,o)=>{const X=u*N,Y=v*M,xi=Math.floor(X),yi=Math.floor(Y);let f1=9,f2=9,fx=0,fy=0,cx1=0,cy1=0;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const cx=xi+i,cy=yi+j,wx=((cx%N)+N)%N,wy=((cy%M)+M)%M,px=cx+.12+.76*cr(wx+o,wy),py=cy+.12+.76*cr(wx+o+101,wy+57),dx=X-px,dy=Y-py,dd=Math.sqrt(dx*dx+dy*dy);
+      if(dd<f1){f2=f1;f1=dd;fx=dx;fy=dy;cx1=wx;cy1=wy}else if(dd<f2)f2=dd}
+    return [f1,f2,cr(cx1+o+7,cy1+3),cr(cx1+o+13,cy1+9)-.5,cr(cx1+o+29,cy1+21)-.5,fx,fy]};
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){const u=i/S,v=j/S,wp=fb(u,v,4,3)-.5,uu=u+wp*.03,vv=v+wp*.02;
     const big=fb(u,v,4,5),fine=fb(u,v,32,3),st=pn(7.3,(v+wp*.09)*28,28),st2=pn(2.1,(v+wp*.05)*64,64); // strata: bands that wander a little
-    const cr=1-Math.abs(fb(u+.37,v,8,4)*2-1),crack=ss(.9,.975,cr)+.6*ss(.94,.99,1-Math.abs(fb(u,v+.5,16,3)*2-1)); // fractures
-    const lich=ss(.6,.72,fb(u+.11,v+.71,16,4))*ss(.4,.6,big);
-    let h=.42*big+.28*st+.12*st2+.18*fine-.4*Math.min(1,crack);
-    let R0=.36+.2*h+.05*(st-.5),G0=.335+.19*h+.03*(st-.5),B0=.3+.17*h-.02*(st-.5);
-    const warm=ss(.45,.75,fb(u,v,8,2));R0+=.05*warm;G0+=.02*warm;                     // iron staining
+    const A=wor(uu,vv,2,5,0),B=wor(u,v,6,14,60),msk=ss(.38,.62,fb(u+.3,v+.6,4,3)),msk2=ss(.45,.7,fb(u+.7,v+.2,8,3));
+    const sm=ss(0,.1,A[1]-A[0]),fac=.5+(.9*(A[5]*A[3]+A[6]*A[4])*sm+.2*(B[5]*B[3]+B[6]*B[4])*ss(0,.08,B[1]-B[0]))*msk,        // tilted facets: big blocks with smaller chips on them
+      jt=(1-ss(.008,.035,A[1]-A[0]))*msk,jt2=(1-ss(.006,.03,B[1]-B[0]))*.5*msk2,bed=(1-ss(.0,.05,Math.abs(st2-.5)))*.35*(1-msk2),          // joints between blocks
+      crack=Math.min(1,jt+jt2+bed),lich=ss(.6,.72,fb(u+.11,v+.71,16,4))*ss(.4,.6,big)*(1-jt);
+    const strk=ss(.55,.85,pn(u*48,3.7,48))*ss(.3,.7,fb(u,v,4,3))*.5;                // rain streaks down the face
+    let h=.22*fac+.24*big+.16*st+.1*st2+.16*fine+.06*(A[2]-.5)-.36*crack-.12*strk;
+    let R0=.35+.22*h+.04*(st-.5)+.03*(A[2]-.5),G0=.33+.2*h+.025*(st-.5)+.02*(A[2]-.5),B0=.3+.18*h-.02*(st-.5);
+    const warm=ss(.45,.75,fb(u,v,8,2))*(.5+A[2]);R0+=.045*warm;G0+=.015*warm;      // iron staining, block by block
+    const dk=ss(.0,.5,A[6]+.2)*jt*.5;R0-=.06*dk;G0-=.06*dk;B0-=.05*dk;               // streaks of shade under each block's lip
     R0=R0+(.42-R0)*lich*.6;G0=G0+(.43-G0)*lich*.6;B0=B0+(.27-B0)*lich*.6;            // lichen
     const k=(j*S+i)*4,cv=v0=>Math.round(255*Math.pow(Math.max(0,Math.min(1,v0)),1/2.2));d[k]=cv(R0);d[k+1]=cv(G0);d[k+2]=cv(B0);d[k+3]=255}
   x.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t}
@@ -7649,10 +7712,10 @@ function signTex(a,b){
    and steps it back up when there is steady headroom (with a lock so it never flip-flops).
    ================================================================================================== */
 const GFX=[
-  {n:'Low',pp:0,sh:0,shR:0,pr:1,road:0,grass:0,msaa:0,aa:1,bloom:0,det:45,ao:0,shafts:0,flare:0,clouds:2,skyRes:128,skyRate:.25},
-  {n:'Medium',pp:1,sh:1024,shR:2,pr:1.5,road:1,grass:1,msaa:0,aa:1,bloom:1,det:60,ao:1,shafts:16,flare:2,clouds:3,skyRes:256,skyRate:.5},
-  {n:'High',pp:1,sh:2048,shR:3,pr:1.75,road:1,grass:2,msaa:4,aa:0,bloom:1,det:80,ao:2,shafts:32,flare:3,clouds:4,skyRes:512,skyRate:1},
-  {n:'Ultra',pp:2,sh:3072,shR:4,pr:2,road:1,grass:2,msaa:4,aa:1,bloom:1,det:100,ao:3,shafts:48,flare:4,clouds:4,skyRes:512,skyRate:2}];
+  {n:'Low',pp:0,sh:0,shR:0,pr:1,road:0,grass:0,msaa:0,aa:1,bloom:0,det:45,ao:0,shafts:0,flare:0,clouds:2,vol:0,skyRes:128,skyRate:.25},
+  {n:'Medium',pp:1,sh:1024,shR:2,pr:1.5,road:1,grass:1,msaa:0,aa:1,bloom:1,det:60,ao:1,shafts:16,flare:2,clouds:3,vol:10,skyRes:256,skyRate:.5},
+  {n:'High',pp:1,sh:2048,shR:3,pr:1.75,road:1,grass:2,msaa:4,aa:0,bloom:1,det:80,ao:2,shafts:32,flare:3,clouds:4,vol:16,skyRes:512,skyRate:1},
+  {n:'Ultra',pp:2,sh:3072,shR:4,pr:2,road:1,grass:2,msaa:4,aa:1,bloom:1,det:100,ao:3,shafts:48,flare:4,clouds:4,vol:20,skyRes:512,skyRate:2}];
 // what the levels change: ao 0 off / 1 quarter-res 6 samples / 2 half-res 8 / 3 half-res 12; shafts: radial samples;
 // flare: lens-flare ghosts; clouds: noise octaves in the sky; skyRes: sky cube size; skyRate: sky faces redrawn per frame
 const isPhone=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);
@@ -7665,7 +7728,7 @@ function pixRatio(){const d=devicePixelRatio||1,cap=isPhone?Math.min(gfxEff().pr
 function applyGfx(){
   if(!R)return;const G=gfxEff(),T=THREE,s=R.sun.shadow;
   R.pp.conf({msaa:G.msaa,aa:G.aa,bloom:G.bloom,tmo,ao:G.ao,shafts:G.shafts,flare:G.flare});
-  if(R.sky.material.defines.CLOUD_OCT!==G.clouds){R.sky.material.defines.CLOUD_OCT=G.clouds;R.sky.material.needsUpdate=true;R.skyFull=1}
+  if(R.sky.material.defines.CLOUD_OCT!==G.clouds||R.sky.material.defines.CLOUD_VOL!==(G.clouds?G.vol:0)){R.sky.material.defines.CLOUD_OCT=G.clouds;R.sky.material.defines.CLOUD_VOL=G.clouds?G.vol:0;R.sky.material.needsUpdate=true;R.skyFull=1}
   if(R.skyRT.width!==G.skyRes){R.skyRT.dispose();R.skyRT=new T.WebGLCubeRenderTarget(G.skyRes,{type:R.skyHF?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
     R.skyCam.renderTarget=R.skyRT;R.sc.background=R.skyRT.texture;R.skyFull=1;R.envKey=''}R.pp.ultra(G.pp>1);
   R.rd.toneMapping=tmo?T.AgXToneMapping:T.ACESFilmicToneMapping;   // used by the mirror and anything drawn straight to the screen
@@ -8131,14 +8194,14 @@ function crownGeo(n,seed,flat,sz,limbs){const r=prng(seed),B=cardBuf();
     B.quad(P,U,Nn,C)}
   return B.geo()}
 // conifer: a trunk, whorls of drooping branch cards (two crossed cards per branch), a leader on top. y -2.6 .. 1.75
-function coniferGeo(seed,lq){const r=prng(seed),B=cardBuf(),W=lq?10:13;
+function coniferGeo(seed,lq,rk){const r=prng(seed),B=cardBuf(),W=lq?10:13;rk=rk||1;
   B.limb([0,-2.6,0],[0,1.6,0],.085,.012,.5);
   // a dark core (bark strip of the atlas, shaded down) so the crown never reads as a see-through fishbone
   {const NS=8,lv=[[-1.45,.62],[-.3,.42],[.8,.22],[1.55,.02]];
-   for(let i=0;i<lv.length-1;i++)for(let j=0;j<NS;j++){const a0=j/NS*Math.PI*2,a1=(j+1)/NS*Math.PI*2,[y0,r0]=lv[i],[y1,r1]=lv[i+1];
+   for(let i=0;i<lv.length-1;i++)for(let j=0;j<NS;j++){const a0=j/NS*Math.PI*2,a1=(j+1)/NS*Math.PI*2,y0=lv[i][0],y1=lv[i+1][0],r0=lv[i][1]*rk,r1=lv[i+1][1]*rk;
      const P=[[Math.cos(a0)*r0,y0,Math.sin(a0)*r0],[Math.cos(a1)*r0,y0,Math.sin(a1)*r0],[Math.cos(a1)*r1,y1,Math.sin(a1)*r1],[Math.cos(a0)*r1,y1,Math.sin(a0)*r1]];
      B.quad(P,[[.885,0],[.99,0],[.99,1],[.885,1]],[a0,a1,a1,a0].map(a=>v3n([Math.cos(a),.35,Math.sin(a)])),[.3,.3,.38,.38])}}
-  for(let k=0;k<W;k++){const t=k/(W-1),y=-1.38+t*2.95,R=1.12*Math.pow(1-t,.88)*(.92+.16*r())+.1,nb=lq?Math.max(4,Math.round(6.5-2.5*t)):Math.max(5,Math.round(8-3*t));
+  for(let k=0;k<W;k++){const t=k/(W-1),y=-1.38+t*2.95,R=(1.12*Math.pow(1-t,.88)*(.92+.16*r())+.1)*rk,nb=lq?Math.max(4,Math.round(6.5-2.5*t)):Math.max(5,Math.round(8-3*t));
     for(let j=0;j<nb;j++){const th=(j+r()*.6)/nb*Math.PI*2+k*.7,dx=Math.cos(th),dz=Math.sin(th),drop=(.2+.25*(1-t))*R;
       const p0=[dx*.04,y,dz*.04],p1=[dx*R,y-drop,dz*R],ax=v3n([p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2]]),sd=v3n(v3x(ax,[0,1,0])),up=v3x(sd,ax),hw=.2+.28*R;
       const f=r()<.5?0:.4375,U=[[f,0],[f+.4375,0],[f+.4375,1],[f,1]],out=v3n([dx,.45,dz]);
@@ -8148,6 +8211,39 @@ function coniferGeo(seed,lq){const r=prng(seed),B=cardBuf(),W=lq?10:13;
         const ao=.5+.35*t;B.quad(P,U,[N4,N4,N4,N4],[ao*.7,ao*.7,Math.min(1.05,ao+.3),Math.min(1.05,ao+.3)])}}}
   for(const a of[0,Math.PI/2]){const s=[Math.cos(a),0,Math.sin(a)],w=.16;B.quad([[-s[0]*w,1.35,-s[2]*w],[s[0]*w,1.35,s[2]*w],[s[0]*.02,1.78,s[2]*.02],[-s[0]*.02,1.78,-s[2]*.02]],[[0,.2],[.4375,.2],[.4375,1],[0,1]],[[0,1,0],[0,1,0],[0,1,0],[0,1,0]],[.9,.9,1,1])}
   return B.geo()}
+// a broadleaf crown made of several clumps (lobes [x,y,z,r]), with a branch running into each one: an irregular, tree-like outline
+// rather than a ball. nd: needle atlas (whole fronds) instead of leaf sprigs
+function crownLobes(n,seed,sz,lobes,base,nd){const r=prng(seed),B=cardBuf(),tot=lobes.reduce((a,l)=>a+l[3]**3,0);
+  for(const l of lobes){const m=[l[0]*.55,lrp(base,l[1],.55),l[2]*.55];B.limb([0,base,0],m,.065,.04,.42);B.limb(m,[l[0]*.9,l[1]-.1*l[3],l[2]*.9],.04,.012,.5)}
+  for(let i=0;i<n;i++){let q=r()*tot,L=lobes[lobes.length-1];for(const l of lobes){q-=l[3]**3;if(q<=0){L=l;break}}
+    let x,y,z;do{x=r()*2-1;y=r()*2-1;z=r()*2-1}while(x*x+y*y+z*z>1);
+    const d=Math.hypot(x,y,z)||1e-3,k=Math.pow(d,.4)/d;x=L[0]+x*k*L[3];y=L[1]+y*k*L[3]*.85;z=L[2]+z*k*L[3];
+    const oL=v3n([x-L[0],y-L[1],z-L[2]]),oC=v3n([x,y-.15,z]),nn=v3n([oL[0]*.5+oC[0]*.5+(r()-.5)*.9,oL[1]*.5+oC[1]*.5+.35+(r()-.5)*.9,oL[2]*.5+oC[2]*.5+(r()-.5)*.9]);
+    let t=v3n(v3x(nn,Math.abs(nn[1])<.9?[0,1,0]:[1,0,0])),b=v3x(nn,t);
+    const a=r()*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),tt=[t[0]*ca+b[0]*sa,t[1]*ca+b[1]*sa,t[2]*ca+b[2]*sa],bb=v3x(nn,tt),s=sz*(.7+r()*.6)*.5,s2=s/.875;
+    const f=Math.floor(r()*2)*.4375,v0=nd?0:Math.floor(r()*2)*.5,U=[[f,v0],[f+.4375,v0],[f+.4375,v0+(nd?1:.5)],[f,v0+(nd?1:.5)]];
+    const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i2,j2])=>[x+tt[0]*s*i2+bb[0]*s2*j2,y+tt[1]*s*i2+bb[1]*s2*j2,z+tt[2]*s*i2+bb[2]*s2*j2]);
+    const Nn=P.map(p=>{const o=v3n([(p[0]-L[0])*.6+p[0]*.4,(p[1]-L[1])*.6+p[1]*.4+.25,(p[2]-L[2])*.6+p[2]*.4]);return v3n([nn[0]*.35+o[0]*.65,nn[1]*.35+o[1]*.65,nn[2]*.35+o[2]*.65])});
+    const C=P.map(p=>{const dl=Math.min(1,Math.hypot(p[0]-L[0],(p[1]-L[1])/.85,p[2]-L[2])/L[3]);return Math.min(1.05,.38+.42*dl+.25*Math.min(1,Math.max(0,(p[1]+1)/2.4)))});
+    B.quad(P,U,Nn,C)}
+  return B.geo()}
+// lobes scattered round a crown of radius ~1 (y squashed by fl), plus one on top
+function lobeSet(seed,k,fl,rr){const r=prng(seed),L=[[0,.35*fl,0,.62*rr]];
+  for(let i=0;i<k;i++){const a=i/k*Math.PI*2+r()*.9,e=.42+r()*.22;L.push([Math.cos(a)*e,(-.2+r()*.55)*fl,Math.sin(a)*e,(.4+r()*.18)*rr])}return L}
+// Scots pine: a tall bare trunk with a kink, a few heavy limbs, flat-topped clumps of needles at the top (conifer frame: y -2.6 .. 1.75)
+function scotsPineGeo(seed,lq){const r=prng(seed),B=cardBuf();
+  B.limb([0,-2.6,0],[.06,-.4,.03],.1,.075,.5);B.limb([.06,-.4,.03],[-.04,.9,0],.075,.04,.55);
+  const L=[[.35,.95,.1,.5],[-.4,.8,-.2,.46],[0,1.3,0,.42],[.15,.6,-.5,.4],[-.2,.62,.45,.4]];
+  const g=crownLobes(lq?60:110,seed+3,.42,L,.2,1);
+  const B2=g.attributes;for(let i=0;i<B2.position.count;i++){B.p.push(B2.position.getX(i),B2.position.getY(i),B2.position.getZ(i));B.n.push(B2.normal.getX(i),B2.normal.getY(i),B2.normal.getZ(i));B.u.push(B2.uv.getX(i),B2.uv.getY(i));B.c.push(B2.color.getX(i),B2.color.getY(i),B2.color.getZ(i))}
+  const o=B.p.length/3-B2.position.count;for(let i=0;i<g.index.count;i++)B.i.push(g.index.getX(i)+o);g.dispose();
+  return B.geo()}
+// several tree species drawn together: each tree picks its species from a hash, each species is its own instanced mesh
+const TC_W=new THREE.Color(1,1,1),TC_B=new THREE.Color(2.3,2.25,2.1),TC_L=new THREE.Color(1.14,1.1,.78),TC_T=new THREE.Color();
+function treeSet(list){const s={ims:list,n:list.map(()=>0)};
+  s.add=(v,m,c)=>{const im=list[v],k=s.n[v];if(k>=im.instanceMatrix.count)return;im.setMatrixAt(k,m);if(c)im.setColorAt(k,c);s.n[v]=k+1};
+  s.begin=()=>s.n.fill(0);s.end=()=>list.forEach((im,i)=>{im.count=s.n[i];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true});
+  return s}
 // a weathered boulder: noisy, with a flat underside, and vertex colours (darker hollows, lighter tops, a little lichen)
 function rockGeo(seed,det){const T=THREE,g0=new T.IcosahedronGeometry(1,det),p=g0.attributes.position,map=new Map(),pos=[],col=[],idx=[],r=prng(seed);
   const W=[...Array(7)].map((_,i)=>({d:v3n([r()-.5,r()-.5,r()-.5]),f:1.2+i*1.15+r(),a:.2/(1+i*.75),p:r()*6.28}));
@@ -8208,6 +8304,10 @@ const BLDU={bN:{value:0}};
    of draw calls in total. Parking lots replace the trees and buildings where they sit (see lotAt).
    ================================================================================================== */
 let ST=null;
+function bldHit(s,z,dd){ // would a tree dd metres off the road at z stand inside a roadside building or lot? (mirrors the building layout)
+  const MK=MAPS[mapK].kind||'';if(MK)return false;if(lotAt(s,z)>=0&&dd<40)return true;
+  for(let k=Math.floor((z-30)/34);k<=Math.floor((z+16)/34);k++){const h=hash(k*3+s+50);if(h>.6)continue;const h2=hash(k*7+s*3+51),h3=hash(k*11+s*5+52),wd=10+h*14,dp=9+h2*10,c=30+h2*45,zz=k*34+h3*14;
+    if(Math.abs(dd-c)<wd/2+5&&Math.abs(z-zz)<dp/2+5)return true}return false}
 function lotAt(s,z){ // is there a parking lot on side s (1 = right, 0 = left) at z? -> the lot's start, or -1
   const MK=MAPS[mapK].kind||'';if(OFF()||!(MK===''||MK==='city')||MAPS[mapK].water)return -1;
   const q=Math.floor(z/72),z0=q*72+12;return hash(q*13.37+s*91.1+hash(q*.71+3.3)*53)<(MK==='city'?.3:.22)&&z>=z0-6&&z<=z0+54?z0:-1;
@@ -8441,12 +8541,13 @@ diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.25*rW),diffuseColor.rgb*.85,pm);diffu
       x.beginPath();x.moveTo(bx-wd,h);x.quadraticCurveTo(bx+lean*.3-wd*.6,h-ht*.55,tx,ty);x.quadraticCurveTo(bx+lean*.3+wd*.6,h-ht*.55,bx+wd,h);x.fill()};
     for(let i=0;i<150;i++){const ed=Math.abs(i/150-.5)*2,bx=w*(.06+.88*Math.random()),lean=(Math.random()-.5)*w*.16*(.6+ed),ht=h*(.3+Math.random()*.68)*(1-.35*ed),t=Math.random(),
       hu=t<.72?78+Math.random()*30:44+Math.random()*12,sa=t<.72?30+Math.random()*25:28+Math.random()*18,li=t<.72?30+Math.random()*18:52+Math.random()*16;
-      blade(bx,lean,ht,1.6+Math.random()*2.6,`hsl(${hu},${sa}%,${li*.45}%)`,`hsl(${hu-4},${sa}%,${li+8}%)`);
+      blade(bx,lean,ht,1.3+Math.random()*2.2,`hsl(${hu},${sa}%,${li*.62}%)`,`hsl(${hu-4},${sa}%,${li+8}%)`);
       if(t>.86){x.fillStyle=`hsl(${40+Math.random()*10},35%,${55+Math.random()*12}%)`;for(let k=0;k<7;k++){x.beginPath();x.ellipse(bx+lean+(Math.random()-.5)*4,h-ht+k*3.4,1.4,2.6,lean*.01,0,7);x.fill()}}}
     for(let i=0;i<5;i++){const fx=w*(.15+.7*Math.random()),fy=h*(.25+.35*Math.random()),c=['#f2f0e6','#f4d24a','#b9a2e8','#f2f0e6','#e8784a'][i];x.fillStyle=c;
       for(let k=0;k<5;k++){const a=k/5*Math.PI*2;x.beginPath();x.ellipse(fx+Math.cos(a)*3.2,fy+Math.sin(a)*3.2,2.6,1.6,a,0,7);x.fill()}x.fillStyle='#d9a826';x.beginPath();x.arc(fx,fy,1.8,0,7);x.fill()}});
   const tuftG=mergeParts([[new T.PlaneGeometry(1.3,.6).translate(0,.3,0),new T.Matrix4()],[new T.PlaneGeometry(1.3,.6).translate(0,.3,0),new T.Matrix4().makeRotationY(Math.PI/2)]]);
-  {const u0=new T.PlaneGeometry(1,1).toNonIndexed().attributes.uv.array,uv=new Float32Array(u0.length*2);uv.set(u0,0);uv.set(u0,u0.length);tuftG.setAttribute('uv',new T.BufferAttribute(uv,2))}
+  {const u0=new T.PlaneGeometry(1,1).toNonIndexed().attributes.uv.array,uv=new Float32Array(u0.length*2);uv.set(u0,0);uv.set(u0,u0.length);tuftG.setAttribute('uv',new T.BufferAttribute(uv,2));
+    const nr=tuftG.attributes.normal;for(let i=0;i<nr.count;i++){const nx=nr.getX(i)*.3,nz=nr.getZ(i)*.3,l=Math.hypot(nx,1,nz);nr.setXYZ(i,nx/l,1/l,nz/l)}} // lit like the ground they grow from, not like a wall
   const grassM=new T.MeshLambertMaterial({map:tuftT,alphaTest:.3,alphaToCoverage:true,side:T.DoubleSide});
   const grass=new T.InstancedMesh(tuftG,grassM,900);sc.add(grass);
   // coast: a beach and the sea on the right
@@ -8493,15 +8594,17 @@ diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.25*rW),diffuseColor.rgb*.85,pm);diffu
   const tier=(r,h,y,ph)=>{const g=new T.ConeGeometry(r,h,12,1,true),p=g.attributes.position;
     for(let i=0;i<p.count;i++){const py=p.getY(i);if(py<-h/2+1e-4){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),k=1+.2*Math.sin(a*7+ph)+.07*Math.sin(a*3+ph*2);p.setXYZ(i,x*k,py-.22*h*Math.max(0,k-.95),z*k)}}
     g.computeVertexNormals();return[g,M4(0,y,0,1)]};
-  const LQ=gfx.q<=1,pines=new T.InstancedMesh(coniferGeo(5,LQ),pineM,240);
+  // several species: spruce, a slim fir and a Scots pine; an oak, a lime, a poplar and a birch
+  const LQ=gfx.q<=1,pineV=[coniferGeo(5,LQ),coniferGeo(17,LQ,.66),scotsPineGeo(23,LQ)].map(g=>new T.InstancedMesh(g,pineM,240)),pines=pineV[0];
   // leafy crowns: lumpy clusters (noise pushes the surface in and out like bunches of leaves)
   const lumpy=(det,amp,seed)=>{const g0=new T.IcosahedronGeometry(1,det),p=g0.attributes.position,map=new Map(),pos=[],idx=[];
     for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),key=Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4);let k=map.get(key);
       if(k===undefined){const nz=Math.sin(x*4.1+seed)*Math.sin(y*3.7+seed*1.3)*Math.sin(z*4.4+seed*.7)+.45*Math.sin(x*8.3+y*6.1+z*5.2+seed),s=1+amp*nz;k=pos.length/3;pos.push(x*s,y*s*.9,z*s);map.set(key,k)}idx.push(k)}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g0.dispose();return g};
-  const leafs=new T.InstancedMesh(crownGeo(LQ?46:92,3,.85,.47,8),leafM,240); // more, smaller leaf clusters: a finer canopy
-  for(const im of[pines,leafs]){im.setColorAt(0,new T.Color(1,1,1));im.castShadow=true}trunks.castShadow=true;
-  const bushes=new T.InstancedMesh(crownGeo(28,9,.62,.6,0),bushM,260);sc.add(trunks,pines,leafs,bushes);
+  const nL=LQ?46:92,leafV=[crownLobes(nL+24,31,.48,lobeSet(7,5,.8,.95),-.95),crownGeo(nL,3,.85,.47,8),crownLobes(nL,41,.42,lobeSet(11,4,1.6,.8).map(l=>[l[0]*.5,l[1]+.75,l[2]*.5,l[3]]),-.9),
+    crownLobes(Math.round(nL*.75),53,.38,lobeSet(13,6,.9,.8),-.95)].map(g=>new T.InstancedMesh(g,leafM,240)),leafs=leafV[0];
+  for(const im of[...pineV,...leafV]){im.setColorAt(0,new T.Color(1,1,1));im.castShadow=true}trunks.castShadow=true;trunks.setColorAt(0,new T.Color(1,1,1));
+  const bushes=new T.InstancedMesh(crownGeo(28,9,.62,.6,0),bushM,260);sc.add(trunks,...pineV,...leafV,bushes);
   // off-road: boulders and a terrain mesh that follows the player
   const rocks=new T.InstancedMesh(rockGeo(11,3),new T.MeshLambertMaterial({color:0xb4aea4,vertexColors:true}),140);rocks.castShadow=true;rocks.receiveShadow=true;sc.add(rocks);
   const dirtT=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#6b5a3e';x.fillRect(0,0,w,h);
@@ -8638,7 +8741,7 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
   M.plates=TXR('plates').map(t=>SM(new T.MeshStandardMaterial({map:t,roughness:.4,metalness:.2})));
   M.badge=SM(new T.MeshStandardMaterial({map:TXR('badge'),roughness:.18,metalness:.8}));
   M.discM=SM(new T.MeshStandardMaterial({map:TXR('disc'),color:0xd8dadc,metalness:.85,roughness:.42}));
-  M.amber=SM(new T.MeshStandardMaterial({color:0x8a4a10,roughness:.12,metalness:.1,emissive:0xff9a30,emissiveIntensity:.3}));
+  M.amber=SM(new T.MeshStandardMaterial({color:0x8a4a10,roughness:.12,metalness:.1,emissive:0xff9a30,emissiveIntensity:.1}));
   M.cal.color.set(0xb01c16);M.cal.roughness=.3;
   // first-person car dashboard (rides with the camera)
   /* first-person cockpit (rides with the camera): soft dash with a rounded edge, a live instrument cluster
@@ -8700,7 +8803,7 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
   W4.cityGT=gTex('#3a3c41',(x,w,h)=>{x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=2;for(let i=0;i<=w;i+=32){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}
     for(let i=0;i<5000;i++){x.fillStyle=Math.random()<.5?'rgba(0,0,0,.15)':'rgba(255,255,255,.05)';x.fillRect(Math.random()*w,Math.random()*h,2,2)}});
   natPatch(groundM,{});{const f=groundM.onBeforeCompile;groundM.onBeforeCompile=function(sh){f.call(this,sh);groundDet(sh)};groundM.customProgramCacheKey=()=>'natG'}
-  for(const [m,o] of[[grassM,{wind:3.5,base:0}],[pineM,{wind:.5,base:-1.6,fade:1,card:1}],[leafM,{wind:.7,base:-1,fade:1,card:1}],[bushM,{wind:.6,base:-1,fade:1,card:1}],[trunkM,{fade:1}],[palmM,{wind:.6,base:-1.4}],[rocks.material,{}]])natPatch(m,o);
+  for(const [m,o] of[[grassM,{wind:3.5,base:0,card:1}],[pineM,{wind:.5,base:-1.6,fade:1,card:1}],[leafM,{wind:.7,base:-1,fade:1,card:1}],[bushM,{wind:.6,base:-1,fade:1,card:1}],[trunkM,{fade:1}],[palmM,{wind:.6,base:-1.4}],[rocks.material,{}]])natPatch(m,o);
   // rock texture: layered strata with cracks
   const rockT=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#8a857c';x.fillRect(0,0,w,h);for(let y=0;y<h;y+=4+Math.random()*10){x.fillStyle=`rgba(${Math.random()<.5?'60,55,48':'170,165,150'},${(.12+Math.random()*.2).toFixed(2)})`;x.fillRect(0,y,w,2+Math.random()*5)}
     for(let i=0;i<60;i++){x.strokeStyle='rgba(30,28,24,.45)';x.lineWidth=1+Math.random();x.beginPath();let cx=Math.random()*w,cy=Math.random()*h;x.moveTo(cx,cy);for(let k=0;k<5;k++){cx+=(Math.random()-.5)*20;cy+=Math.random()*14;x.lineTo(cx,cy)}x.stroke()}
@@ -8709,7 +8812,8 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
   const rockHM=natPatch(new T.MeshLambertMaterial({map:rockT,color:0xb0aa9e}),{}),rockM=rockPatch(new T.MeshLambertMaterial({map:rockTex(11),color:0xb0aa9e}),{s:.16});rockM.map.anisotropy=aniso;
   { // cliff faces beside the mountain pass: 400 m tiles of a displaced strip that repeat seamlessly
     const NX=gfx.q>=2?44:30,NZ=gfx.q>=2?200:120,DX=72,pos=[],uv=[],idx=[];
-    for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){const d=Math.pow(i/NX,1.4)*DX,zl=j/NZ*400;pos.push(d,passH(d,zl),-zl);uv.push(d/9,zl/9+passH(d,zl)/9)}
+    for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){const d=Math.pow(i/NX,1.4)*DX,zl=j/NZ*400,y=passH(d,zl),a=zl*Math.PI/200,e=Math.min(1,Math.max(0,d-1.5)/5);
+      pos.push(d+e*(1.8*Math.sin(a*41+y*.55+Math.sin(a*13)*2)*Math.sin(a*23-y*.31+1)+.5*Math.sin(a*97+y*1.3+d*.2)),y,-zl); /* buttresses and hollows in the face */uv.push(d/9,zl/9+passH(d,zl)/9)}
     for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;idx.push(a,b,c,b,d,c)}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     W4.walls=[];for(const sd of[1,-1])for(let k=0;k<3;k++){const m=new T.Mesh(g,rockM);m.scale.x=sd;m.castShadow=m.receiveShadow=true;m.visible=false;m.userData.sd=sd;sc.add(m);W4.walls.push(m)}
@@ -8751,6 +8855,8 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
     {const u0=new T.PlaneGeometry(1,1).toNonIndexed().attributes.uv.array,uv=new Float32Array(u0.length*2);uv.set(u0,0);uv.set(u0,u0.length);cg.setAttribute('uv',new T.BufferAttribute(uv,2))}
     cardT0.dispose();{const nn=cg.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,0,1,0)}cg.setAttribute('iV',new T.InstancedBufferAttribute(new Float32Array(260),1));
     W4.cards=new T.InstancedMesh(cg,natPatch(new T.MeshLambertMaterial({map:cardT,alphaTest:.35,side:T.DoubleSide}),{fade:-1,card:1,imp:1}),260);W4.cards.count=0;sc.add(W4.cards);
+    // woods: copses and tree lines far back across the fields (the same cards, always drawn)
+    {const wg=cg.clone();wg.setAttribute('iV',new T.InstancedBufferAttribute(new Float32Array(760),1));W4.woods=new T.InstancedMesh(wg,natPatch(new T.MeshLambertMaterial({map:cardT,alphaTest:.35,side:T.DoubleSide}),{card:1,imp:1}),760);W4.woods.count=0;sc.add(W4.woods)}
   }
   { // falling snow
     const N=2400,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));
@@ -8768,7 +8874,7 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
   chev.count=chevP.count=0;sc.add(chev,chevP);
   for(const o of sc.children)if(o.isInstancedMesh)o.frustumCulled=false; // instances spread far from their origin
   bendPrep(sc);
-  R={pp:makePP(rd),rails,rocks,terr,terrG,dirtT,finish,rmark,clT,hood,bshd,roadS,grass,grassM,beamM,beamCone,T,rd,sc,cam,hemi,sun,sky,bridge,blds,bldM,limS,palmT,palmC,turbines,skl,skw,sklT:{h:sklH,c:sklC,m:sklM,d:sklD},ctT,skyScene,skyRT,skyCam,skyHF:HF,mtn,stars,moon,roadW,sand,sandT,water,waveN,boats,rainL,drops,copL,wipers,road,road2,roadT,roadM,ground,groundM,grassT,posts,refl,trunks,pines,leafs,bushes,pineM,leafM,bushM,poles,arms,heads,headLM,pools,lampL,gantry,signMs,SIGNS,spot,skidM,debM,
+  R={pp:makePP(rd),rails,rocks,terr,terrG,dirtT,finish,rmark,clT,hood,bshd,roadS,grass,grassM,beamM,beamCone,T,rd,sc,cam,hemi,sun,sky,bridge,blds,bldM,limS,palmT,palmC,turbines,skl,skw,sklT:{h:sklH,c:sklC,m:sklM,d:sklD},ctT,skyScene,skyRT,skyCam,skyHF:HF,mtn,stars,moon,roadW,sand,sandT,water,waveN,boats,rainL,drops,copL,wipers,road,road2,roadT,roadM,ground,groundM,grassT,posts,refl,trunks,pines:treeSet(pineV),leafs:treeSet(leafV),bushes,pineM,leafM,bushM,poles,arms,heads,headLM,pools,lampL,gantry,signMs,SIGNS,spot,skidM,debM,
     dash,bars,sw,hoodM,glowT,beamT,puffT,M,w4:W4,rcam:new T.PerspectiveCamera(50,3,.3,450),cars:new Map(),onc:[],dummy:new T.Object3D(),camPos:new T.Vector3(0,3,8),camLook:new T.Vector3(0,1,-10),pmesh:null,pkey:'',night:1};
   R.chev=chev;R.chevP=chevP;R.verges=verges;R.vergeM=vergeM;R.vergeT=vergeT;
   applyGfx();
@@ -8788,7 +8894,7 @@ function applyMap(){
     const su=R.sky.material.uniforms,ed=m.el,lowSun=smoothstep(-2,3,ed)*(1-smoothstep(8,30,ed));
     su.sunPosition.value.copy(m.sunDir).multiplyScalar(400000);su.nightK.value=m.nightK;
     su.rayleigh.value=1+1.6*(1-smoothstep(0,25,ed));su.turbidity.value=(2.4+3*(1-smoothstep(0,20,ed)))*(1-ck)+10*ck+(MK==='desert'?2:0);su.mieCoefficient.value=.005+.015*Math.max(ck,fk);
-    su.cloudCoverage.value=(MK==='desert'?.12:.32)+.6*ck;su.cloudDensity.value=.45+.35*ck;su.overcast.value=.82*Math.max(wk,ck*.7,fk*.9,sk*.8);su.ocol.value.copy(fc).multiplyScalar(1.15);
+    su.cloudCoverage.value=(MK==='desert'?.16:.4)+.55*ck;su.cloudDensity.value=.45+.35*ck;su.overcast.value=.82*Math.max(wk,ck*.7,fk*.9,sk*.8);su.ocol.value.copy(fc).multiplyScalar(1.15);
     const sc2=new T.Color(m.sun[0]).multiplyScalar((1-Math.max(wk,ck))*(.06+lowSun*.5)*m.lk*(ed>-3?1:.15));
     su.hzCol.value.copy(fc);su.hzSun.value.set(m.sunDir.x,Math.max(m.sunDir.y,0),m.sunDir.z,1);su.hzSC.value.copy(sc2);
     FOGU.fogX.value.set(m.hf*(1+1.4*wk+6*fk+1.5*sk)*(OFF()?.6:1),OFF()?-3.4:0,6,0);FOGU.fogS.value.set(m.sunDir.x,Math.max(m.sunDir.y,0),m.sunDir.z,1);FOGU.fogSC.value.copy(sc2);
@@ -8818,7 +8924,7 @@ function applyMap(){
     if(!off){R.poles.visible=R.arms.visible=R.heads.visible=W4.lampsOK;R.turbines.visible=!MK;R.blds.visible=!MK||MK==='city'}
     for(const im of[ST.shop,ST.par,ST.roof])im.visible=!off&&(!MK||MK==='city');for(const im of[ST.lot,ST.pc,ST.pg])im.visible=!off&&(!MK||MK==='city')&&!MAPS[mapK].water;for(const w of ST.walk)w.visible=!off&&MK==='city';
     for(const w of W4.walls)w.visible=!off&&MK==='pass';W4.tunnel.visible=false;W4.cacti.visible=MK==='desert';for(const n of W4.neon)n.visible=!off&&MK==='city';
-    W4.cards.visible=!off&&MK!=='city'&&MK!=='desert';R.rocks.visible=off||MK==='desert'||MK==='pass';
+    W4.cards.visible=!off&&MK!=='city'&&MK!=='desert';W4.woods.visible=W4.cards.visible;R.rocks.visible=off||MK==='desert'||MK==='pass';
     R.bldM.color.set(MK==='city'?0x878b91:0xf4f2ee);
     for(const v of R.verges)v.visible=!off&&MK!=='city';R.vergeM.color.set(MK==='desert'?0xe2d2b2:m.water?0xdacaa4:MK==='pass'?0xd8d8d4:0xffffff)}
   R.terr.visible=off;R.terr.material.map=MK==='desert'?(R.w4.sandT||(R.w4.sandT=Object.assign(R.w4.sandGT.clone(),{repeat:new THREE.Vector2(1,1)}))):MK==='snow'?(R.w4.snowT||(R.w4.snowT=Object.assign(R.w4.snowGT.clone(),{repeat:new THREE.Vector2(1,1)}))):R.dirtT;R.ground.position.y=off?-3.4:-.22;if(off)R.groundM.color.set(m.night?0x5a5040:0xb89f78);
@@ -9129,6 +9235,9 @@ function faceSpec(s,B){
     case 'rotary':L([[.24,n-.03],[.462,n-.018],[.466,n+.026],[.26,n+.008]],{drl:'top',proj:1,pr:.02});G({k:'mouth',y0:y+.1,y1:y+.27,b:.21,t:.24,fr:0,sl:0});LO({k:'none'});TL({k:'round',n:1});break;
     case 'drift':L([[.22,hy-.03],[.468,hy-.014],[.474,hy+.042],[.24,hy+.02]]);G({k:'slot',y0:n-.08,y1:n+.01,b:.19,t:.19,fr:'trim',sl:0});LO({y0:y+.07,y1:y+.24,hw:.33});break;
   }
+  { // modern lamp units are taller than they once were here: grow each about its middle, kept below the bonnet's leading edge
+    const Lp=F.lamp;if(!Lp.round&&!Lp.rect&&!Lp.popup){const c=Lp.c,m=(c[0][1]+c[1][1]+c[2][1]+c[3][1])/4,k=s==='van'||s==='minivan'||s==='suv'?1.2:1.5;
+      for(const p of c)p[1]=Math.min(h-.018,m+(p[1]-m)*k)}}
   return F;
 }
 const KITS=new Map();
@@ -9258,6 +9367,10 @@ function bodyKit(st,w,l,o){
         else if(g==='J'){D('drl','f',hs(q,.03,.95,0,.008,.019),N,1,.0095,sd);D('drl','f',vs(q,.03,0,.85,.001,.012,sd),1,2,.0095,sd)}
         D('amber','f',q(.66,.8,.28,.66),2,1,.0075,sd);
         if(hi)D('hcov','f',q(0,1,0,1),N+2,3,.0135,sd);
+        const c1=v=>v;if(hi){ // the lamp wraps round the corner onto the wing: housing, chrome band, amber side marker, all under the clear cover
+          const y0=c1(Lp.c[1][1]),y1=c1(Lp.c[2][1]),t0=bd.depth(sd*w*.468,(y0+y1)/2,false)-.003,t1=t0+Math.min(.16,(y1-y0)*1.6)/l;
+          if(t0>0&&t0<.12){const Q=(a0,a1,b0,b1)=>[[lrp(t0,t1,a0),lrp(y0,y1,b0)],[lrp(t0,t1,a1),lrp(y0,y1,b0)+.006*(a1-a0)],[lrp(t0,t1,a1),lrp(y0,y1,b1)-.012*(a1-a0)],[lrp(t0,t1,a0),lrp(y0,y1,b1)]];
+            D('trim','s',Q(0,1,0,1),3,2,.005,sd);D('hlin','s',Q(0,.55,.62,.88),3,1,.0062,sd);D('amber','s',Q(.62,.9,.2,.46),2,1,.0068,sd)}}
       }
       if(st==='rally'){Pm('yel','cyl',[.15,.05,.15],[s(.27),yb+.25,fz(s(.27),yb+.25)-.03],[Math.PI/2,0,0]);Pm('blk','cyl',[.17,.06,.17],[s(.27),yb+.25,fz(s(.27),yb+.25)-.005],[Math.PI/2,0,0])}
     }
@@ -9820,6 +9933,13 @@ function w4Tick(dt){
       const dd=5.5+h*(MK==='pass'?40:26),x=s?ROADW+dd:-MED-ROADW-dd,z=k*12+h2*8;if(MK==='pass'&&tunNear(z))continue;
       const y=MK==='pass'?passH(dd-3,z)-.3:0,sz=3.2+h2*3.6;W4.cards.geometry.attributes.iV.array[n]=MK==='snow'||MK==='pass'||hash(k*3+s+702)<.55?0:1;put(W4.cards,n++,rx(x),y,rz(z),sz*1.1,sz*1.5,sz*1.1,h*3)}
     W4.cards.count=n;W4.cards.instanceMatrix.needsUpdate=true;W4.cards.geometry.attributes.iV.needsUpdate=true}
+  if(W4.woods.visible){let n=0;const coast=!!MAPS[mapK].water,ps=MK==='pass',iv=W4.woods.geometry.attributes.iV.array,cap=W4.woods.instanceMatrix.count-9;
+    for(let k=Math.floor((P.z-80)/30);k*30<P.z+AHEAD+(gfx.q>=2?900:520)&&n<cap;k++)for(const s of[0,1]){if(s&&coast)continue;
+      const h=hash(k*2+s+900),h2=hash(k*5+s+901);if(h>.72)continue; // a copse or a wood in this stretch
+      const big=hash(k*9+s+907)<.3,cx=ps?26+h2*30:38+h2*130,cz=k*30+h*20,nt=(big?12:5)+Math.floor(hash(k*3+s+902)*(big?10:6)),sp=big?40:20,con=MK==='snow'||ps||hash(k*7+s+903)<.4;
+      for(let i=0;i<nt&&n<cap;i++){const a=hash(k*11+s*3+i*7+904),b=hash(k*13+s*5+i*3+905),r2=Math.sqrt(hash(k*17+s+i*5+908)),dd=cx+Math.cos(a*6.28)*r2*sp*.5,x=s?ROADW+dd:-MED-ROADW-dd,z=cz+Math.sin(a*6.28)*r2*sp*.6,sz=(5+b*4.5)*(1.15-.35*r2);if(dd<20)continue;
+        if(ps&&tunNear(z)||bldHit(s,z,dd))continue;const y=ps?passH(dd-3,z)-.3:0;iv[n]=con?0:1;put(W4.woods,n++,rx(x),y,rz(z),sz*1.1,sz*1.5,sz*1.1,a*6)}}
+    W4.woods.count=n;W4.woods.instanceMatrix.needsUpdate=true;W4.woods.geometry.attributes.iV.needsUpdate=true}
   // snow flakes drift down around the camera and stream past with our speed
   if(W4.flakes.visible){const a=W4.flakes.geometry.attributes.position.array,cx=R.camPos.x,cz2=R.camPos.z,vz=P.v;
     for(let i=0;i<(W4.nFl||0);i++){const f=W4.fd[i];f.y-=dt*(1.3+(i%5)*.12);f.z+=vz*dt;f.p+=dt;const sx=Math.sin(f.p*1.3+i)*.5*dt;f.x+=sx;
@@ -9930,19 +10050,26 @@ function render3D(dt){
   if(R.water.visible){R.waveN.offset.set((time*.012)%1,(P.z/20+time*.03)%1);R.sandT.offset.y=(P.z/10)%1;
     for(const b of R.boats.children){const u=b.userData,zz=((u.z-P.z+time*1.5)%1400+1400)%1400-250;b.position.set(rx(u.x),-.1+Math.sin(time*1.1+u.ph)*.08,-zz);b.rotation.set(Math.sin(time*.9+u.ph)*.03,u.ph,Math.sin(time*.7+u.ph)*.05)}}
   const put=(im,n,x,y,z,sx,sy,sz,ry)=>{d.position.set(x,y,z);d.rotation.set(0,ry||0,0);d.scale.set(sx,sy,sz);d.updateMatrix();im.setMatrixAt(n,d.matrix)};
+  const put0=(x,y,z,sx,sy,sz,ry)=>{d.position.set(x,y,z);d.rotation.set(0,ry||0,0);d.scale.set(sx,sy,sz);d.updateMatrix()};
+  // one tree: its species from a hash (spruce, fir or Scots pine; oak, lime, poplar or birch), its trunk and its tint
+  const plant=(nt,con,hv,X0,y0,Z0,sz,ry,tcol)=>{
+    if(con){const v=hv<.5?0:hv<.8?1:2;if(v<2){R.trunks.setColorAt(nt,TC_W);put(R.trunks,nt++,X0,y0+1,Z0,sz*.6,sz*.6,sz*.6,ry)}
+      put0(X0,y0+1+sz*1.9,Z0,sz*1.1,sz*1.6*(v===1?1.12:1),sz*1.1,ry);R.pines.add(v,d.matrix,tcol)}
+    else{const v=hv<.36?0:hv<.62?1:hv<.82?2:3;R.trunks.setColorAt(nt,v===3?TC_B:TC_W);put(R.trunks,nt++,X0,y0+1,Z0,sz*(v===3?.4:.6),sz*(v===2?.8:.6),sz*(v===3?.4:.6),ry);
+      TC_T.copy(tcol);if(v===3)TC_T.multiply(TC_L);else if(v===2)TC_T.multiplyScalar(.84);else if(v===0)TC_T.multiplyScalar(.93);
+      put0(X0,y0+1.4+sz*1.6,Z0,sz*1.5*(v===2?.85:1),sz*1.3,sz*1.5*(v===2?.85:1),ry);R.leafs.add(v,d.matrix,TC_T)}
+    return nt};
   let n=0;
   if(OFF()){ // off-road: terrain under the player, trees, rocks and bushes on the hills
-    updTerr();let nt=0,np=0,nl=0,nb=0,nk=0;const tcol=new T.Color(.92,1,.86);
+    updTerr();let nt=0,np=0,nl=0,nb=0,nk=0;R.pines.begin();R.leafs.begin();const tcol=new T.Color(.92,1,.86);
     const i0=Math.floor((P.x-130)/OC),i1=Math.floor((P.x+130)/OC),k0=Math.floor((P.z-40)/OC),k1=Math.floor((P.z+320)/OC),MKo=MAPS[mapK].kind||'';let ncc=0;
     for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++){const o=obstAt(i,k);if(!o)continue;const X0=rx(o.x),Z0=rz(o.z),y0=hgt(o.x,o.z);
       if(o.t==='rock'){if(nk<140)put(R.rocks,nk++,X0,y0+o.r*.25,Z0,o.r*1.15,o.r*.8,o.r,o.s*6)}
       else if(o.t==='bush'){if(nb<256)put(R.bushes,nb++,X0,y0+.2,Z0,o.s*1.3,o.s,o.s*1.4,o.s*5)}
       else if(MKo==='desert'){if(ncc<88){const sc2=.6+o.s*.3;put(R.w4.cacti,ncc++,X0,y0-.1,Z0,sc2,sc2,sc2,o.s*4)}}
-      else if(nt<236){const sz=o.s;put(R.trunks,nt++,X0,y0+1,Z0,sz*.6,sz*.6,sz*.6);
-        if(o.t==='pine'||MKo==='snow'||MKo==='pass'){R.pines.setColorAt(np,tcol);put(R.pines,np++,X0,y0+1+sz*1.9,Z0,sz*1.1,sz*1.6,sz*1.1,sz)}
-        else{R.leafs.setColorAt(nl,tcol);put(R.leafs,nl++,X0,y0+1.4+sz*1.6,Z0,sz*1.5,sz*1.3,sz*1.5,sz)}}}
-    R.trunks.count=nt;R.pines.count=np;R.leafs.count=nl;R.bushes.count=nb;R.rocks.count=nk;R.w4.cacti.count=ncc;R.w4.cacti.instanceMatrix.needsUpdate=true;
-    for(const im of[R.trunks,R.pines,R.leafs,R.bushes,R.rocks])im.instanceMatrix.needsUpdate=true;for(const im of[R.pines,R.leafs])if(im.instanceColor)im.instanceColor.needsUpdate=true;
+      else if(nt<236)nt=plant(nt,o.t==='pine'||MKo==='snow'||MKo==='pass',hash(i*131+k*71+9),X0,y0,Z0,o.s,o.s,tcol)}
+    R.trunks.count=nt;R.pines.end();R.leafs.end();R.bushes.count=nb;R.rocks.count=nk;R.w4.cacti.count=ncc;R.w4.cacti.instanceMatrix.needsUpdate=true;
+    for(const im of[R.trunks,R.bushes,R.rocks])im.instanceMatrix.needsUpdate=true;if(R.trunks.instanceColor)R.trunks.instanceColor.needsUpdate=true;
   }else{
   // guardrail posts and reflectors
   let nr=0;for(let z=Math.floor(zMin/4)*4;z<zMax&&n<336;z+=4)for(const x of[-2.3,ROADW+2.3,-MED+2.3]){put(R.posts,n++,rx(x),.35,rz(z),1,1,1,x===-2.3?Math.PI:0);if(z%20===0&&nr<60)put(R.refl,nr++,rx(x+(x<0?.08:-.08)),.62,rz(z),1,1,1)}
@@ -9951,7 +10078,7 @@ function render3D(dt){
     const sd=k>0?-1:1,x=sd<0?-3.3:ROADW+3.3;put(R.chev,nc,rx(x),1.35,rz(z),sd<0?1:-1,1,1);put(R.chevP,nc,rx(x),.65,rz(z),1,1,1);nc++}
    R.chev.count=R.chevP.count=nc;R.chev.instanceMatrix.needsUpdate=R.chevP.instanceMatrix.needsUpdate=true}
   // trees and bushes on both outer sides, bushes in the median
-  let nt=0,np=0,nl=0,nb=0,npm=0;const tcol=new T.Color(),MK=MAPS[mapK].kind||'';
+  let nt=0,np=0,nl=0,nb=0,npm=0;const tcol=new T.Color(),MK=MAPS[mapK].kind||'';R.pines.begin();R.leafs.begin();
   for(let k=Math.floor(zMin/9)-1;k<zMax/9+1&&nt<236&&MK!=='city'&&MK!=='desert';k++)for(const s of[0,1]){
     const h=hash(k*2+s),h2=hash(k*5+s*9+3),h3=hash(k*13+s*7+1);if(h>.85)continue;
     if(MAPS[mapK].water){ // coast: palms inland and along the beach
@@ -9961,16 +10088,14 @@ function render3D(dt){
     const sz=1.3+h2*1.9,x=s?ROADW+5.5+h*16:-MED-ROADW-5.5-h*16,z=k*9+h2*6,X0=rx(x),Z0=rz(z),y0=MK==='pass'?passH(s?x-ROADW-3:-MED-ROADW-3-x,z)-.25:0;
     if(lotAt(s,z)>=0&&(s?x>ROADW+7.5:x<-MED-ROADW-7.5))continue;
     if(MK==='pass'&&tunNear(z))continue;
-    put(R.trunks,nt++,X0,1+y0,Z0,sz*.6,sz*.6,sz*.6);
     const tv=.72+h2*.42;tcol.setRGB(tv*(.88+h3*.24),tv,tv*(.82+h*.26));
-    if(h3<.55||MK==='pass'||MK==='snow'){R.pines.setColorAt(np,tcol);put(R.pines,np++,X0,y0+1+sz*1.9,Z0,sz*1.1,sz*1.6,sz*1.1,h*6)}
-    else{R.leafs.setColorAt(nl,tcol);put(R.leafs,nl++,X0,y0+1.4+sz*1.6,Z0,sz*1.5,sz*1.3,sz*1.5,h*6)}
+    nt=plant(nt,h3<.55||MK==='pass'||MK==='snow',hash(k*29+s*17+5),X0,y0,Z0,sz,h*6,tcol);
     if(nb<256&&h2<.7)put(R.bushes,nb++,rx(s?ROADW+3.6+h3*2:-MED-ROADW-3.6-h3*2),.3,rz(z+4),.7+h3,.5+h3*.4,.8+h,h3*6);
     if(nb<256&&h3>.6)put(R.bushes,nb++,rx(-MED/2+(h-.5)*3),.25,rz(z+2),.6+h2*.5,.4+h*.3,.7,h*5);
   }
   if(MK==='city'&&!OFF())for(let k=Math.floor(zMin/16)-1;k<zMax/16+1&&nt<236;k++)for(const s of[0,1]){ // street trees in pits along the sidewalks
     const h=hash(k*3+s+640),h2=hash(k*7+s+641),z=k*16+h*3;if(h2>.8||lotAt(s,z)>=0)continue;const x=s?ROADW+6.2:-MED-ROADW-6.2,sz=1.1+h*.5,X0=rx(x),Z0=rz(z);
-    put(R.trunks,nt++,X0,.95,Z0,sz*.5,sz*.75,sz*.5);tcol.setRGB(.85+h*.2,.95+h2*.1,.8+h*.15);R.leafs.setColorAt(nl,tcol);put(R.leafs,nl++,X0,1.9+sz*1.5,Z0,sz*1.25,sz*1.2,sz*1.25,h*6)}
+    R.trunks.setColorAt(nt,TC_W);put(R.trunks,nt++,X0,.95,Z0,sz*.5,sz*.75,sz*.5);tcol.setRGB(.85+h*.2,.95+h2*.1,.8+h*.15);put0(X0,1.9+sz*1.5,Z0,sz*1.25,sz*1.2,sz*1.25,h*6);R.leafs.add(h2<.45?1:0,d.matrix,tcol)}
   R.palmT.count=R.palmC.count=npm;R.palmT.instanceMatrix.needsUpdate=R.palmC.instanceMatrix.needsUpdate=true;
   // buildings beyond the trees
   {let nbd=0;const col=new T.Color(),coast=!!MAPS[mapK].water;
@@ -9996,8 +10121,8 @@ function render3D(dt){
           ST.pc.setColorAt(npc++,pcol.set(PAL[Math.floor(hash(q*31+i*11+r*5+s)*PAL.length)]))}}
       ST.lot.count=nlot;ST.pc.count=ST.pg.count=npc;for(const im of[ST.lot,ST.pc,ST.pg])im.instanceMatrix.needsUpdate=true;if(ST.pc.instanceColor)ST.pc.instanceColor.needsUpdate=true}
     R.blds.instanceMatrix.needsUpdate=true;R.blds.geometry.attributes.iSt.needsUpdate=true;if(R.blds.instanceColor)R.blds.instanceColor.needsUpdate=true}
-  for(const im of[R.trunks,R.pines,R.leafs,R.bushes])im.instanceMatrix.needsUpdate=true;
-  R.trunks.count=nt;R.bushes.count=nb;R.pines.count=np;R.leafs.count=nl;for(const im of[R.pines,R.leafs])if(im.instanceColor)im.instanceColor.needsUpdate=true;
+  for(const im of[R.trunks,R.bushes])im.instanceMatrix.needsUpdate=true;if(R.trunks.instanceColor)R.trunks.instanceColor.needsUpdate=true;
+  R.trunks.count=nt;R.bushes.count=nb;R.pines.end();R.leafs.end();
   if(R.grass.visible){ // grass tufts near the road
     let ng=0;const st=gfxEff().grass>1?.75:1.15,coast=!!MAPS[mapK].water;
     for(let k=Math.floor((P.z-25)/st);k*st<P.z+120&&ng<897;k++)for(let s=0;s<3;s++){
