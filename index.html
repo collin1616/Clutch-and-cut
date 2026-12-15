@@ -5204,8 +5204,8 @@ THREE.ShaderChunk.fog_fragment=`#ifdef USE_FOG
      tallDist, tallHeight   extra distance and height on a tall (portrait) phone screen
    ================================================================================================== */
 const CAMCFG={
-  chase:{dist:7.0,height:2.55,lookAhead:12,lookHeight:1.05,posLag:.085,yawLag:.2,lookLag:.05,fov:63,fovFast:12,distFast:1.6,driftFollow:.35,minClear:.75,tallDist:4.2,tallHeight:1.1},
-  far:  {dist:10.5,height:3.7,lookAhead:15,lookHeight:1.25,posLag:.1,yawLag:.26,lookLag:.06,fov:58,fovFast:10,distFast:2.6,driftFollow:.25,minClear:.9,tallDist:5,tallHeight:1.4},
+  chase:{dist:7.0,height:2.55,lookAhead:12,lookHeight:1.05,posLag:.06,yawLag:.13,lookLag:.035,fov:63,fovFast:12,distFast:1.6,driftFollow:.35,minClear:.75,tallDist:4.2,tallHeight:1.1},
+  far:  {dist:10.5,height:3.7,lookAhead:15,lookHeight:1.25,posLag:.075,yawLag:.17,lookLag:.045,fov:58,fovFast:10,distFast:2.6,driftFollow:.25,minClear:.9,tallDist:5,tallHeight:1.4},
   fastKmh:260
 };
 /* STEERING SETTINGS.
@@ -5217,7 +5217,7 @@ const CAMCFG={
      straightens when you let go. dragPx: pixels of finger drag for full lock. dead / padCurve: gamepad stick.
    follow / straighten: the steering assist (Settings > Steering assist: Off, Normal, Strong). follow is how much of
      each bend the car takes by itself; straighten is how quickly it lines up with the road when you let go (per s). */
-const STEER={lock:.55,vRef:17,gripUse:.9,prog:.2,rise:6.5,riseFast:5,ret:8,dragPx:80,dead:.12,padCurve:1.6,
+const STEER={lock:.6,vRef:20,gripUse:.95,prog:.06,rise:16,riseFast:12,ret:15,dragPx:80,dead:.12,padCurve:1.6,
   follow:[0,.75,1],straighten:[0,1.8,3.2]};
 /* ==================================================================================================
    CURVY ROADS: THE BENT WORLD
@@ -5867,7 +5867,7 @@ function steerTick(dt){
   let an=null;if(swp&&swp.drag)an=clamp(swp.dx/(STEER.dragPx/SET.sens),-1,1);if(GP.x)an=GP.x;
   if((dig||an&&Math.abs(an)>.2)&&P.asT>0)P.asT=0; // the driver takes over from an assisted lane change
   if(dig){const r=(STEER.rise+(STEER.riseFast-STEER.rise)*clamp(Math.abs(P.v)/40,0,1))*SET.sens+(P.si*dig<0?STEER.ret:0);P.si=clamp(P.si+dig*r*dt,-1,1)}
-  else if(an!==null)P.si+=(an-P.si)*Math.min(1,dt*22);
+  else if(an!==null)P.si+=(an-P.si)*Math.min(1,dt*48);
   else{const d=STEER.ret*dt;P.si=Math.abs(P.si)<=d?0:P.si-Math.sign(P.si)*d}
 }
 function padTick(){ // gamepad: stick steers, triggers gas/brake, A nitrous, X clutch, B horn, Y view, bumpers shift, d-pad lane change, Start menu
@@ -6507,7 +6507,7 @@ function sim(dt){
     }else{ // the driver's wheel: less lock at speed, and at speed full lock asks for about the grip the tyres have
       const si=P.si||0,siE=si*(1-STEER.prog+STEER.prog*Math.abs(si)),ayR=9.81*car.grip*1.9*lat*(car.bike?1.05:1)*(SU.mu||1)*(1-.18*WX.cur.wet-.3*WX.cur.snow);
       sT=siE*Math.min(STEER.lock*(car.bike?.8:1)/(1+(av/STEER.vRef)**2),Math.atan(STEER.gripUse*ayR*WB/Math.max(av*av,1)));P.tx=P.x+si*3}
-    const sr=6*ine*dt;
+    const sr=16*ine*dt;
     P.sa=(P.sa||0)+clamp(sT-(P.sa||0),-sr,sr)*((P.lf??1)>.05?1:.2);
     const asK=OFF()||P.asT>0?-1:SET.sa??1; // steering assist level (-1: not on a road, or the lane-change assist is driving)
     let yr=P.v*Math.tan(P.sa)/WB+(asK>0?STEER.follow[asK]*kap*P.v:0); // assist: the car takes part of each bend by itself
@@ -9036,14 +9036,15 @@ const BODY={
    dome of the bonnet; rsh shoulder radius; tt/tb tuck of the sides above and below their widest; xs where the flat top
    ends; pp plan corner squareness; fpk fender peaks; gtap glasshouse taper. Proportions are tuned per style here too. */
 {const SH={
-  sedan:{},tl:{nl:.28},euro:{nl:.32,bul:.05},vettore:{nl:.42,pN:2.4,bul:.06,crn:.06,rsh:.14,n0:.52,hf:.7},ev:{nl:.42,pN:2.3,crn:.06,rsh:.15,tt:.05},
+  sedan:{},tl:{nl:.28},euro:{nl:.32,bul:.05},vettore:{nl:.42,pN:2.4,n0:.52,hf:.7,bul:.085,crn:.075,rsh:.16,tt:.09,tb:.08,rl:.26,pT:2.6,fpk:.05,hip:.05,eR:.8,cr:.12},ev:{nl:.42,pN:2.3,crn:.06,rsh:.15,tt:.05},
   hatch:{nl:.28,rl:.1,pT:4},golf:{nl:.26,rl:.1,pT:4},rally:{nl:.26},rallyhatch:{nl:.26,rl:.1,pT:4,bul:.06},
   muscle:{nl:.16,pN:3.8,rsh:.07,bul:.035,crn:.03,pp:3.4,rl:.12,pT:4.5,tt:.03},fastback:{nl:.17,pN:3.6,rsh:.08,bul:.04,crn:.035,pp:3.2,rl:.13,pT:4.4},
-  jdmgt:{nl:.3,bul:.06,rsh:.1},jdmcoupe:{nl:.3,pN:2.5,rsh:.12},jdm86:{nl:.2,pN:3.6,rsh:.07,pp:3.4,crn:.035},rotary:{nl:.4,pN:2.2,rsh:.15,bul:.065,n0:.47,hf:.68},drift:{nl:.28,bul:.06},
-  hyper:{nl:.58,pN:2.1,nyK:.3,n0:.4,hf:.58,belt:.88,deck:.98,bul:.085,crn:.07,rsh:.17,tt:.07,tb:.05,rl:.2,tyK:.35,fpk:.03,gtap:.12},
-  mid:{nl:.5,pN:2.2,nyK:.3,n0:.42,hf:.6,belt:.86,bul:.08,crn:.065,rsh:.16,tt:.065,fpk:.03,gtap:.1},
-  gt3:{nl:.45,pN:2.3,n0:.45,hf:.64,bul:.085,crn:.06,rsh:.14,tt:.06,fpk:.03,gtap:.1},gt:{nl:.4,pN:2.4,bul:.07,crn:.06,rsh:.15,tt:.06,fpk:.025,gtap:.08,n0:.5},
-  wedge:{nl:.55,pN:1.8,nyK:.25,n0:.38,hf:.52,belt:.84,crn:.025,rsh:.08,pp:3.2,bul:.04,tt:.04},
+  jdmgt:{nl:.3,bul:.06,rsh:.1},jdmcoupe:{nl:.3,pN:2.5,rsh:.12},jdm86:{nl:.2,pN:3.6,rsh:.07,pp:3.4,crn:.035},rotary:{nl:.4,pN:2.2,n0:.47,hf:.66,tail:.9,bul:.09,crn:.08,xs:.76,rsh:.17,tt:.1,tb:.08,rl:.28,pT:2.5,fpk:.08,fh:.06,hip:.06,eR:.82,cr:.12},drift:{nl:.28,bul:.06},
+  hyper:{nl:.58,pN:2.1,nyK:.3,n0:.4,hf:.56,belt:.86,deck:.94,tail:.87,bul:.12,crn:.1,xs:.74,rsh:.21,tt:.15,tb:.12,rl:.34,pT:2.3,tyK:.35,fpk:.1,fh:.075,gtap:.2,rr:.58,scp:.055,hip:.09,eR:.8,cr:.14},
+  mid:{nl:.5,pN:2.2,nyK:.3,n0:.42,hf:.58,belt:.85,deck:.96,tail:.89,bul:.115,crn:.095,xs:.75,rsh:.2,tt:.14,tb:.11,rl:.3,pT:2.4,fpk:.1,fh:.07,gtap:.17,rr:.6,scp:.05,hip:.085,eR:.79,cr:.13},
+  gt3:{nl:.45,pN:2.3,n0:.45,hf:.62,deck:.96,tail:.91,bul:.11,crn:.09,xs:.76,rsh:.19,tt:.12,tb:.1,rl:.28,pT:2.5,fpk:.09,fh:.07,gtap:.14,rr:.62,scp:.045,hip:.1,eR:.82,cr:.11},
+  gt:{nl:.4,pN:2.4,n0:.5,tail:.92,bul:.1,crn:.085,xs:.76,rsh:.18,tt:.11,tb:.09,rl:.3,pT:2.5,fpk:.08,fh:.065,gtap:.12,hip:.07,eR:.8,cr:.13},
+  wedge:{nl:.55,pN:1.8,nyK:.25,n0:.38,hf:.52,belt:.84,tail:.93,crn:.05,xs:.78,rsh:.12,pp:3,bul:.07,tt:.1,tb:.08,rl:.22,pT:2.8,fpk:.035,fh:.045,scp:.05,hip:.06,eR:.88,cr:.08},
   suv:{nl:.22,pN:3.2,rsh:.11,bul:.05,crn:.045,rb:.18,nb:.16},pickup:{nl:.16,pN:3.8,rsh:.09,bul:.05,crn:.035,pp:3.4},classic4:{nl:.12,pN:4.5,rsh:.06,bul:.03,crn:.02,pp:4},
   van:{nl:.2,pN:3,rsh:.12,bul:.025,crn:.04,tt:.03},kei:{nl:.16,pN:3.4,rsh:.1,bul:.02,crn:.03,tt:.03},minivan:{nl:.28,pN:2.6,rsh:.13,bul:.035},
   box:{nl:.1,pN:5,rsh:.05,bul:.02,crn:.02,pp:4.5,rl:.08,pT:5,tt:.02,tb:.03}};
@@ -9109,14 +9110,22 @@ function makeBody(B,w,l,hi){
   const Gf=mono(GK);
   const Z=t=>-l/2+t*l,bz=(x,t)=>{const q=1-Math.min(1,(x/hw0)**2);return t<.14?-bow*q*(1-t/.14):t>.88?bow*.55*q*(t-.88)/.12:0};
   const sub=hi?3:2;
-  const PK=t=>sm(.02,.08,t)*(1-sm(B.tC-.03,B.tC+.03,t))+.7*sm(B.tD-.02,B.tD+.03,t)*(1-sm(tE-.03,tE,t));
+  const pkS=(B.fpk??0)>.04,pk0=pkS?nl*.55:.02,pk1=pkS?nl*1.35:.08; // tall fender ridges rise only once the nose has rounded over
+  const PK=t=>sm(pk0,pk1,t)*(1-sm(B.tC-.03,B.tC+.03,t))+.7*sm(B.tD-.02,B.tD+.03,t)*(1-sm(tE-.03,tE,t));
   const gW=t=>{let g=0;for(const tw of TW)g=Math.max(g,Math.exp(-((((t-tw)*l)/(AR*1.6))**2)));return g};
   const bul=B.bul??.05,crn=B.crn??.06,fpk=(B.fpk??.016)*(B.ng?.5:1),xsK=B.xs??.8,rshB=B.rsh??.15,pS=B.pS??2.2,tt=B.tt??.065,tbk=B.tb??.06,rsl=B.rsl??.07;
+  /* Supercar sculpting (both off unless a style asks): scp carves a scoop into each flank, starting at the door and
+     deepening back to the intake just ahead of the rear wheel, where the body steps back out; hip swells the body out
+     over the rear wheel, wider than the doors, so in plan it pinches in at the waist and flares at the hips. */
+  const scp=B.scp||0,hip=B.hip||0,sc0=B.wf+(AR+.02)/l+.1,sc2=B.wr-AR/l*.82,sc1=sc2-.07;
+  const scT=t=>scp?sm(sc0,sc1,t)*(1-sm(sc1+.012,sc2,t)):0,hpT=t=>hip?Math.exp(-((((t-B.wr)*l)/(AR*2.3))**2)):0;
   const nA=hi?9:3,nB=hi?9:3,nC=hi?13:4,nD=hi?5:2;
   const secLo=t=>{const hb=hw0*pf(t),yS=S(t),yW=Math.max(yS,yFt(t)),yB=bot(t),h=Math.max(.04,yW-yB),Hb=hb*(1-bul),g=gW(t);
     const rsh=Math.min(h*.42,rshB),rs=Math.min(h*.3,rsl),yM=yB+h*.44,y1=yW-rsh,y0=yB+rs,yF=Math.max(yM,hc+AR*.45),sF=Math.max(.08,h*.4);
+    const sk=scT(t),hk=hpT(t),yc=yB+h*.46,sY=h*.3,yH=yF+h*.08;
     const side=y=>{const pr=y>yM?1-tt*((y-yM)/Math.max(.01,y1-yM))**2:1-tbk*((yM-y)/Math.max(.01,yM-y0))**2;
-      return Hb*pr+hb*bul*(g*Math.exp(-(((y-yF)/sF)**2))+(1-g)*.3*Math.exp(-(((y-yM)/sF)**2)))};
+      return Hb*pr+hb*bul*(g*Math.exp(-(((y-yF)/sF)**2))+(1-g)*.3*Math.exp(-(((y-yM)/sF)**2)))
+        +(hk?hb*hip*hk*Math.exp(-(((y-yH)/(h*.42))**2)):0)-(sk?hw0*scp*sk*Math.exp(-(((y-yc)/sY)**2)):0)};
     const c=crn*(1-sm(B.tC-.05,B.tC,t))+crn*.7*sm(B.tD,B.tD+.05,t),xs=side(y1)*xsK,P=[];
     const top=x=>yS+c*(1-(x/xs)**2)+(yW-yS)*sm(.25,.92,x/xs)+fpk*PK(t)*Math.exp(-(((x/xs-.86)/.13)**2));
     for(let i=0;i<nA;i++){const x=xs*i/nA;P.push([x,top(x),0])}
@@ -9131,6 +9140,7 @@ function makeBody(B,w,l,hi){
   // spread (denser toward the ends) that skips spots already covered
   const N=hi?56:22,sail=B.tC+.25*dW,ks=[0,1,B.tC,B.tRF,B.tRR,B.tD,sail,B.tB-.012,B.tB+.012,B.tSG,B.tRF+.008,B.tRR-.008,re,te,B.tC+.014,B.tRF-.016,B.tRR+.016,B.tD-.014];
   if(hi){for(const p of SK)ks.push(p[0]);for(const p of GK)ks.push(p[0]);for(const p of YK)ks.push(p[0])}else ks.push(nl*.12,nl*.35,nl*.7,nb*.5,tE+(1-tE)*.35,tE+(1-tE)*.7,.004,.996);
+  if(scp)ks.push(sc0,(sc0+sc1)/2,sc1,sc1+.012,lrp(sc1+.012,sc2,.33),lrp(sc1+.012,sc2,.66),sc2); // the scoop's step back out is short
   const na=hi?26:6;for(const tw of TW){for(let i=0;i<=na;i++)ks.push(tw-Math.cos(Math.PI*i/na)*AR/l);ks.push(tw-(AR+.005)/l,tw+(AR+.005)/l)}
   const gap=hi?.007:.014,ts=ks.slice();
   for(let i=1;i<N;i++){const s=i/N,t=s-.6*Math.sin(2*Math.PI*s)/(2*Math.PI);
@@ -9189,24 +9199,54 @@ function makeBody(B,w,l,hi){
   const hwAt=(t,y)=>{const [j,f]=brk(t);scan(j,f,0,y);return _hw},topAt=(t,x)=>{const [j,f]=brk(t);scan(j,f,Math.abs(x),-99);return _tp};
   const iF=Math.max(1,SEC.findIndex(s=>s.t>B.wf-(AR+.01)/l)-1),iR=Math.min(SEC.length-2,SEC.findIndex(s=>s.t>B.wr+(AR+.01)/l));
   // how far back from the front (or forward from the rear) the body surface is at (x,y), as t
+  let _miss=0;
   const depth=(x,y,rear)=>{
-    const n=SEC.length;let i=rear?n-1:0;const d=rear?-1:1;
+    rear=!!rear;const n=SEC.length;let i=rear?n-1:0;const d=rear?-1:1;_miss=0;
     if(marg(i,0,x,y)>=0)return SEC[i].t;
     for(i+=d;rear?i>=iR:i<=iF;i+=d)if(marg(i,0,x,y)>=0){
       const j=rear?i:i-1;let a=0,b=1;
       for(let k=0;k<9;k++){const m=(a+b)/2,ins=marg(j,m,x,y)>=0;if(rear===ins)a=m;else b=m}
       return lrp(SEC[j].t,SEC[j+1].t,rear?a:b);
     }
-    return SEC[rear?iR:iF].t;
+    _miss=1;return SEC[rear?iR:iF].t;
   };
+  /* The outline of the tail at height v seen from above, as a path from the middle of the tail, round the corner
+     and forward along the flank, measured by its length. A tail lamp laid on this path ('w' mode: u = distance along
+     it, signed by side) wraps round the corner hugging the body, however round the corner is. cA: where the corner is. */
+  const WR=new Map();
+  const wrapAt=v=>{const key=Math.round(v*400);let o=WR.get(key);if(o)return o;const vq=key/400; // one path every 2.5 mm of height
+    const tA=SEC[iR].t,hm=hwAt(tA,vq),P=[];let ci=0;
+    if(hm>.02){const N=hi?30:16;
+      for(let i=0;i<=N;i++){const x=hm*.99*(1-(1-i/N)**2),t=depth(x,vq,1);if(_miss)break;P.push([x,Z(t)+bz(x,t),t])}
+      // the corner: the point of the outline furthest out on the diagonal, where it has turned half way round
+      for(let i=1;i<P.length;i++)if(P[i][0]+P[i][1]>P[ci][0]+P[ci][1])ci=i;
+      P.length=Math.min(P.length,ci+1);
+      const tc=P.length?P[P.length-1][2]:tA,M=hi?24:10; // then forward along the flank
+      for(let i=1;i<=M;i++){const t=tc-.1*i/M;if(t<tA)break;const x=hwAt(t,vq);if(x<=.01)break;P.push([x,Z(t)+bz(x,t),t])}}
+    const A=[0];for(let i=1;i<P.length;i++)A.push(A[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+    const len=A[A.length-1]||0;
+    o={P,A,len,ci,cA:A[ci]||0,cX:P.length?P[ci][0]:0};WR.set(key,o);return o};
   const surf=(mode,u,v,sd)=>{
-    if(mode==='f'||mode==='r'){const t=depth(u,v,mode==='r');return[u,v,Z(t)+bz(u,t)]}
-    if(mode==='s'){const x=sd*Math.max(0,hwAt(u,v));return[x,v,Z(u)+bz(x,u)]}
+    if(mode==='w'){const W=wrapAt(v),sg=u>0?1:u<0?-1:(sd||1);if(W.P.length<2)return surf('r',u,v,sd);
+      // across the back u is just x (as in 'r'); past the corner it is the distance on round it, along the path
+      if(Math.abs(u)<=W.cX){const t=depth(u,v,1);if(!_miss)return[u,v,Z(t)+bz(u,t)]}
+      const a=W.cA+Math.abs(u)-W.cX;let i=1;while(i<W.P.length-1&&W.A[i]<a)i++;const f=Math.max(0,Math.min(1,(a-W.A[i-1])/Math.max(1e-6,W.A[i]-W.A[i-1]))),A=W.P[i-1],C=W.P[i];
+      // the path only says where along the tail the point is; the point itself goes exactly on the surface
+      if(Math.abs(C[0]-A[0])>=Math.abs(C[1]-A[1])){const x=lrp(A[0],C[0],f),t=depth(x,v,1);if(!_miss)return[sg*x,v,Z(t)+bz(x,t)]}
+      const t=lrp(A[2],C[2],f);let x=hwAt(t,v);if(x<.01)x=lrp(A[0],C[0],f);return[sg*x,v,Z(t)+bz(x,t)]}
+    if(mode==='f'||mode==='r'){const r=mode==='r';let t=depth(u,v,r);
+      if(_miss){ // (u,v) is off the body even at the wheel: pull it in onto the body there, so a lamp never hangs in the air
+        const t0=SEC[r?iR:iF].t,h=hwAt(t0,v);if(h>.01){u=Math.sign(u)*Math.min(Math.abs(u),h-.006);t=depth(u,v,r)}
+        if(_miss){const y=topAt(t0,u);if(y>-1&&v>y){v=y-.004;t=depth(u,v,r)}}}
+      return[u,v,Z(t)+bz(u,t)]}
+    if(mode==='s'){let h=hwAt(u,v); // past the end of the body at this height: slide back along it to where the body is
+      for(let k=0;h<.01&&k<80;k++){u+=u>.5?-.003:.003;h=hwAt(u,v)}
+      const x=sd*Math.max(0,h);return[x,v,Z(u)+bz(x,u)]}
     const y=topAt(v,u);return[u,y,Z(v)+bz(u,v)]; // 't': u across, v along
   };
   // a patch laid on the surface: map(uu,vv) gives the domain point for grid fractions; normals from the surface itself
   const patch=(mode,nu,nv,map,off,sd,uvf)=>{
-    const ex=mode==='f'?[0,0,-1]:mode==='r'?[0,0,1]:mode==='s'?[sd,0,0]:[0,1,0],e=.004,n=(nu+1)*(nv+1),P3=new Float32Array(n*3),N3=new Float32Array(n*3);
+    const ex=mode==='f'?[0,0,-1]:mode==='r'||mode==='w'?[0,0,1]:mode==='s'?[sd,0,0]:[0,1,0],e=.004,n=(nu+1)*(nv+1),P3=new Float32Array(n*3),N3=new Float32Array(n*3);
     const G3=new Float32Array(n*3),UV=[];let k=0;
     for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const uv=map(i/nu,j/nv),p=surf(mode,uv[0],uv[1],sd);UV.push(uv);G3[k]=p[0];G3[k+1]=p[1];G3[k+2]=p[2];k+=3}
     const memo={};k=0;
@@ -9220,6 +9260,8 @@ function makeBody(B,w,l,hi){
         if(!memo[key]){const A=surf(mode,u+e,v,sd),Bq=surf(mode,u-e,v,sd),C=surf(mode,u,v+e,sd),Dq=surf(mode,u,v-e,sd);
           ux=A[0]-Bq[0];uy=A[1]-Bq[1];uz=A[2]-Bq[2];vx=C[0]-Dq[0];vy=C[1]-Dq[1];vz=C[2]-Dq[2];memo[key]=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx]}
         [nx,ny,nz]=memo[key];ln=Math.hypot(nx,ny,nz)}
+      if(mode==='w'){const [u,v]=UV[k/3],W=wrapAt(v); // round the tail: out is backward across the tail, sideways past the corner
+        if(Math.abs(u)<=W.cX){ex[0]=0;ex[2]=1}else{ex[0]=Math.sign(u||sd||1)*.9;ex[2]=.45}}
       if(ln<1e-12){nx=ex[0];ny=ex[1];nz=ex[2]}else{nx/=ln;ny/=ln;nz/=ln;if(nx*ex[0]+ny*ex[1]+nz*ex[2]<0){nx=-nx;ny=-ny;nz=-nz}}
       P3[k]=G3[k]+nx*off;P3[k+1]=G3[k+1]+ny*off;P3[k+2]=G3[k+2]+nz*off;N3[k]=nx;N3[k+1]=ny;N3[k+2]=nz;k+=3;
     }
@@ -9239,7 +9281,7 @@ function makeBody(B,w,l,hi){
   // q: four corners [bottom-left, bottom-right, top-right, top-left] in the mode's domain
   const decal=(mode,q,nu,nv,off,sd)=>patch(mode,nu,nv,(uu,vv)=>{const a0=lrp(q[0][0],q[1][0],uu),a1=lrp(q[0][1],q[1][1],uu),b0=lrp(q[3][0],q[2][0],uu),b1=lrp(q[3][1],q[2][1],uu);return[lrp(a0,b0,vv),lrp(a1,b1,vv)]},off,sd);
   const disc=(mode,cx,cy,r,seg,off,sd)=>patch(mode,seg,1,(uu,vv)=>[cx+r*vv*Math.cos(uu*Math.PI*2),cy+r*vv*Math.sin(uu*Math.PI*2)],off,sd,(uu,vv)=>[.5+.5*vv*Math.cos(uu*Math.PI*2),.5+.5*vv*Math.sin(uu*Math.PI*2)]);
-  return{geo,S,Gf,bot,Z,bz,AR,hc,re,ny,nyR,hwAt,topAt,depth,surf,decal,disc};
+  return{geo,S,Gf,bot,Z,bz,AR,hc,re,ny,nyR,hwAt,topAt,depth,wrapAt,surf,decal,disc};
 }
 /* Everything that makes up one car body: the loft, the patches and small parts, and where the lights go.
    Traffic bodies are cached by style and (rounded) size, so spawning a car costs almost nothing. */
@@ -9300,13 +9342,14 @@ function bodyKit(st,w,l,o){
   const tA1=B.wf+bd.AR/l,tA2=B.wr-bd.AR/l; // the stretch between the wheel arches
   if(hi&&['hyper','mid','gt3'].includes(st0))for(const sd of[-1,1]){ // mid-engine: a deep air intake carved into each flank ahead of the rear wheel
     const u1=tA2-.012,u0=u1-.13*(4.6/l),y1=B.belt-.06,y0=Math.max(bd.hc+.02,B.belt-.36);
-    D('blk','s',[[u0+.04,y0+.02],[u1,y0],[u1,y1],[u0,y1]],5,3,.003,sd);D('grille','s',[[u0+.05,y0+.05],[u1-.012,y0+.035],[u1-.012,y1-.035],[u0+.025,y1-.03]],5,3,.0045,sd)}
+    D('blk','s',[[u0+.04,y0+.02],[u1,y0],[u1,y1],[u0,y1]],12,8,.003,sd);D('grille','s',[[u0+.05,y0+.05],[u1-.012,y0+.035],[u1-.012,y1-.035],[u0+.025,y1-.03]],12,8,.0045,sd)}
   // a lamp's outline: corners [inner-bottom, outer-bottom, outer-top, inner-top] (x a fraction of the width); q(u0,u1,v0,v1) cuts a piece of it
   const qd=(c,sd)=>{const P=c.map(p=>[sd*w*p[0],p[1]]),f=(u,v)=>{const a0=lrp(P[0][0],P[1][0],u),a1=lrp(P[0][1],P[1][1],u),b0=lrp(P[3][0],P[2][0],u),b1=lrp(P[3][1],P[2][1],u);return[lrp(a0,b0,v),lrp(a1,b1,v)]};return(u0,u1,v0,v1)=>[f(u0,v0),f(u1,v0),f(u1,v1),f(u0,v1)]};
   const pt=(q,u,v)=>q(u,u,v,v)[0];
   const hs=(q,u0,u1,v,d0,d1)=>{const A=pt(q,u0,v),C=pt(q,u1,v);return[[A[0],A[1]+d0],[C[0],C[1]+d0],[C[0],C[1]+d1],[A[0],A[1]+d1]]}; // a strip d0..d1 m above the line at v
   const vs=(q,u,v0,v1,d0,d1,sd)=>{const A=pt(q,u,v0),C=pt(q,u,v1);return[[A[0]+sd*d0,A[1]],[A[0]+sd*d1,A[1]],[C[0]+sd*d1,C[1]],[C[0]+sd*d0,C[1]]]}; // a strip d0..d1 m outward of the line at u
-  a.cab={zc:Z(B.tC),zf:Z(B.tRF),zr:Z(B.tRR),zd:Z(B.tD),zb:Z(B.tB),belt:B.belt,roof:B.roof,yb:B.yb,rr:B.rr,fb:[fz(0,B.yb+.16),B.yb+.16]};
+  a.cab={zc:Z(B.tC),zf:Z(B.tRF),zr:Z(B.tRR),zd:Z(B.tD),zb:Z(B.tB),belt:B.belt,roof:B.roof,yb:B.yb,rr:B.rr,fb:[fz(0,B.yb+.16),B.yb+.16],
+    dx:Math.min(w*.4,...[0,.25,.5,.75,1].map(f=>bd.hwAt(lrp(B.tC,B.tD,f),B.belt-.05)-.035))}; // the door cards stay inside the doors, however much the sides tuck in
   // ---------------- front
   let ly=B.n0+.05,hx=w*.33;
   if(tl){
@@ -9382,8 +9425,8 @@ function bodyKit(st,w,l,o){
       const hw=Lo.hw||.16,yt=Lo.big?Lo.y1:Lo.y1+.04;
       D(hi?'grille':'blk','f',[[-w*hw,Lo.y0],[w*hw,Lo.y0],[w*(hw+.02),Lo.y1],[-w*(hw+.02),Lo.y1]],nu,2,.004);
       for(const sd of[-1,1]){const s=v=>sd*w*v;
-        D(hi?'grille':'blk','f',[[s(.27),Lo.y0+.01],[s(.395),Lo.y0+.03],[s(.405),yt],[s(.3),yt-.02]],4,2,.004,sd);
-        if(hi&&Lo.big)for(const v of[.33,.66])D(B.slim||B.ng?'carbon':'blk','f',[[s(.28),lrp(Lo.y0+.01,yt-.02,v)-.006],[s(.4),lrp(Lo.y0+.03,yt,v)-.006],[s(.4),lrp(Lo.y0+.03,yt,v)+.006],[s(.28),lrp(Lo.y0+.01,yt-.02,v)+.006]],3,1,.008,sd);
+        D(hi?'grille':'blk','f',[[s(.27),Lo.y0+.01],[s(.395),Lo.y0+.03],[s(.405),yt],[s(.3),yt-.02]],hi?12:4,hi?5:2,.004,sd);
+        if(hi&&Lo.big)for(const v of[.33,.66])D(B.slim||B.ng?'carbon':'blk','f',[[s(.28),lrp(Lo.y0+.01,yt-.02,v)-.006],[s(.4),lrp(Lo.y0+.03,yt,v)-.006],[s(.4),lrp(Lo.y0+.03,yt,v)+.006],[s(.28),lrp(Lo.y0+.01,yt-.02,v)+.006]],10,1,.008,sd);
         else if(hi){DC('trim','f',s(.35),lrp(Lo.y0,yt,.55),.026,.007,sd);DC('lens','f',s(.35),lrp(Lo.y0,yt,.55),.017,.009,sd)}}
     }else if(Lo.k==='bar'){D(Lo.m,'f',[[-w*.47,Lo.y0],[w*.47,Lo.y0],[w*.485,Lo.y1],[-w*.485,Lo.y1]],nu,2,.008);pY=(Lo.y0+Lo.y1)/2-.058;pO=.012}
     D('plate','f',[[-.26,pY],[.26,pY],[.26,pY+.115],[-.26,pY+.115]],4,2,Math.max(pO,.011));
@@ -9392,8 +9435,8 @@ function bodyKit(st,w,l,o){
     for(const sd of[-1,1]){const q=qd(Lp.c,sd),s=v=>sd*w*v;
       if(Lp.popup){ // closed pop-up lamps: a shut line round each one on the bonnet, a parking lamp in the bumper
         D('dark','f',q(0,1,0,1),3,1,.005,sd);D('lens','f',q(.05,.55,.2,.8),3,1,.008,sd);D('amber','f',q(.6,.97,.2,.8),2,1,.008,sd);
-        if(hi){const t0=.045,t1=.14;for(const [u0,u1,v0,v1] of[[.27,.44,t0,t0+.004],[.27,.44,t1,t1+.004]])D('blk','t',[[s(u0),v0],[s(u1),v0],[s(u1),v1],[s(u0),v1]],3,1,.003,sd);
-          for(const x of[.27,.44])D('blk','t',[[s(x)-.002,t0],[s(x)+.002,t0],[s(x)+.002,t1],[s(x)-.002,t1]],1,3,.003,sd)}
+        if(hi){const t0=.045,t1=.14;for(const [u0,u1,v0,v1] of[[.27,.44,t0,t0+.004],[.27,.44,t1,t1+.004]])D('blk','t',[[s(u0),v0],[s(u1),v0],[s(u1),v1],[s(u0),v1]],10,1,.004,sd);
+          for(const x of[.27,.44])D('blk','t',[[s(x)-.002,t0],[s(x)+.002,t0],[s(x)+.002,t1],[s(x)-.002,t1]],1,10,.004,sd)}
       }else if(Lp.round){ // round lamps: chrome ring, reflector bowl, lens
         for(const [u,v,r] of Lp.round){const p=pt(q,u,v);DC(hi?'chrome':'dark','f',p[0],p[1],r,.006,sd);DC(hi?'hlin':'dark','f',p[0],p[1],r*.88,.008,sd);
           if(hi){if(Lp.drl==='ring'){DC('drl','f',p[0],p[1],r*.8,.0088,sd);DC('hlin','f',p[0],p[1],r*.68,.0092,sd)}DC('proj','f',p[0],p[1],r*.4,.0096,sd);DC('hlin','f',p[0],p[1],r*.14,.0099,sd);DC('hcov','f',p[0],p[1],r*.94,.014,sd)}
@@ -9423,58 +9466,64 @@ function bodyKit(st,w,l,o){
   a.ly=ly;a.hx=hx;a.hg=[-1,1].map(sd=>[sd*hx,ly,fz(sd*hx,ly)-.1]);
   // ---------------- rear
   const tY=pk?.98:B.tail-.12;let tgx=.33,tgy=tY;
+  /* Tail lamps are laid on the path round the tail at each height ('w' mode), so they hug the body and wrap round
+     the corner by a set amount however round the corner is. wo(y,d): the outer end as a fraction of w, d metres
+     past the corner (negative: short of it). */
+  const wo=(y,d)=>{const W=bd.wrapAt(y);return Math.max(.12,Math.min(W.cX+W.len-W.cA-.012,W.cX+d))/w};
   if(pk){ // tall taillights at the corners of the tailgate, chrome rear bumper
-    for(const sd of[-1,1]){const s=v=>sd*w*v;
-      D('trim','r',[[s(.395),.74],[s(.488),.74],[s(.488),1.24],[s(.395),1.24]],2,3,.004,sd);
-      D('tail','r',[[s(.405),.79],[s(.48),.79],[s(.48),1.22],[s(.405),1.22]],2,3,.007,sd);
-      D('white','r',[[s(.405),.75],[s(.48),.75],[s(.48),.785],[s(.405),.785]],2,1,.009,sd)}
-    D('chrome','r',[[-w*.47,yb+.02],[w*.47,yb+.02],[w*.48,yb+.22],[-w*.48,yb+.22]],nu,2,.006);
+    const xo=(y,d)=>Math.min(.488,wo(y,.004))-d;
+    for(const sd of[-1,1]){const s=v=>sd*w*v,X=(y,d)=>sd*w*xo(y,d),xi=Math.min(.395,xo(1,.07));
+      D('trim','w',[[s(xi),.74],[X(.74,0),.74],[X(1.24,0),1.24],[s(xi),1.24]],2,3,.004,sd);
+      D('tail','w',[[s(xi+.01),.79],[X(.79,.008),.79],[X(1.22,.008),1.22],[s(xi+.01),1.22]],2,3,.007,sd);
+      D('white','w',[[s(xi+.01),.75],[X(.75,.008),.75],[X(.785,.008),.785],[s(xi+.01),.785]],2,1,.009,sd)}
+    {const xb=y=>w*Math.min(.48,wo(y,-.006));D('chrome','w',[[-xb(yb+.02),yb+.02],[xb(yb+.02),yb+.02],[xb(yb+.22),yb+.22],[-xb(yb+.22),yb+.22]],nu*2,2,.006)}
     D('chrome','r',[[-w*.07,1.12],[w*.07,1.12],[w*.07,1.16],[-w*.07,1.16]],2,1,.007);
-  }else if(mus){ // full-width light bar
-    D('trim','r',[[-w*.47,tY-.065],[w*.47,tY-.065],[w*.47,tY+.05],[-w*.47,tY+.05]],nu*2,2,.004);
-    for(const sd of[-1,1])D('tail','r',[[sd*w*.08,tY-.045],[sd*w*.46,tY-.045],[sd*w*.46,tY+.03],[sd*w*.08,tY+.03]],nu,2,.007,sd);
+  }else if(mus){ // full-width light bar, squared off at the corners
+    const xo=(y,d)=>w*(Math.min(.47,wo(y,-.004))-d);
+    D('trim','w',[[-xo(tY-.065,0),tY-.065],[xo(tY-.065,0),tY-.065],[xo(tY+.05,0),tY+.05],[-xo(tY+.05,0),tY+.05]],nu*3,2,.004);
+    for(const sd of[-1,1])D('tail','w',[[sd*w*.08,tY-.045],[sd*xo(tY-.045,.01),tY-.045],[sd*xo(tY+.03,.01),tY+.03],[sd*w*.08,tY+.03]],nu*2,2,.007,sd);
   }else if(tl){
-    const x0=.17,x1=.466,dy=.072,tE=bd.depth(w*x1,tY,1);
+    const x0=.17,dy=.072,x1=y=>wo(y,.07);
     for(const sd of[-1,1]){const s=v=>sd*w*v;
-      // the lamp wraps round the corner onto the flank
-      D('trim','s',[[tE-.032,tY-dy*.8],[tE+.002,tY-dy*.8],[tE+.002,tY+dy],[tE-.032,tY+dy]],3,2,.004,sd);
-      D('tail','s',[[tE-.028,tY-dy*.8+.012],[tE+.002,tY-dy*.8+.012],[tE+.002,tY+dy-.014],[tE-.028,tY+dy-.014]],3,2,.007,sd);
-      D('trim','r',[[s(x0),tY-dy],[s(x1),tY-dy*.8],[s(x1),tY+dy],[s(x0),tY+dy*.95]],hi?8:3,2,.004,sd);
-      D('tail','r',[[s(x0+.015),tY-dy+.014],[s(x1-.008),tY-dy*.8+.012],[s(x1-.008),tY+dy-.014],[s(x0+.015),tY+dy*.95-.014]],hi?8:3,2,.007,sd);
-      D('white','r',[[s(x0+.025),tY-dy+.02],[s(x0+.085),tY-dy+.02],[s(x0+.085),tY-.005],[s(x0+.025),tY-.005]],2,1,.009,sd);
-      if(hi)D('tlg','r',[[s(x0+.02),tY+dy-.03],[s(x1-.02),tY+dy-.028],[s(x1-.02),tY+dy-.02],[s(x0+.02),tY+dy-.022]],6,1,.01,sd);
+      D('trim','w',[[s(x0),tY-dy],[s(x1(tY-dy*.8)),tY-dy*.8],[s(x1(tY+dy)),tY+dy],[s(x0),tY+dy*.95]],hi?12:5,2,.004,sd);
+      D('tail','w',[[s(x0+.015),tY-dy+.014],[s(x1(tY-dy*.8)-.008),tY-dy*.8+.012],[s(x1(tY+dy)-.008),tY+dy-.014],[s(x0+.015),tY+dy*.95-.014]],hi?12:5,2,.007,sd);
+      D('white','w',[[s(x0+.025),tY-dy+.02],[s(x0+.085),tY-dy+.02],[s(x0+.085),tY-.005],[s(x0+.025),tY-.005]],2,1,.009,sd);
+      if(hi)D('tlg','w',[[s(x0+.02),tY+dy-.03],[s(x1(tY+dy)-.02),tY+dy-.028],[s(x1(tY+dy)-.02),tY+dy-.02],[s(x0+.02),tY+dy-.022]],10,1,.01,sd);
     }
     D('chrome','r',[[-w*.17,tY-.012],[w*.17,tY-.012],[w*.17,tY+.03],[-w*.17,tY+.03]],nu,1,.006);
   }else{
-    const Tl=faceSpec(st0,B).tail,N=hi?10:4,k=Tl.k,x0=Tl.x0??.2,x1=Tl.x1??.47,h=Tl.h??.13;
-    const sideW=(xo,y0,y1)=>{const tE=bd.depth(w*xo,(y0+y1)/2,1);for(const sd of[-1,1]){ // the lamp wraps round the corner onto the flank
-      D('trim','s',[[tE-.036,y0],[tE+.002,y0],[tE+.002,y1],[tE-.036,y1]],3,2,.004,sd);D('tail','s',[[tE-.032,y0+.01],[tE+.002,y0+.01],[tE+.002,y1-.01],[tE-.032,y1-.01]],3,2,.007,sd);
-      if(hi)D('tlg','s',[[tE-.03,y1-.026],[tE+.002,y1-.026],[tE+.002,y1-.016],[tE-.03,y1-.016]],3,1,.009,sd)}};
+    const Tl=faceSpec(st0,B).tail,N=hi?12:5,k=Tl.k,x0=Tl.x0??.2,x1=Tl.x1??.47,h=Tl.h??.13;
+    const wl=k==='rect'?.006:k==='vert'?.03:.075; // how far the lamp runs round the corner onto the flank
+    const xo=y=>x1>=.44?wo(y,wl):Math.min(x1,wo(y,-.02)),xi=y=>Math.min(x0,xo(y)-.1);
     if(k==='wrap'||k==='bar'){
-      const c=[[x0,tY-h*.42],[x1,tY-h*.5],[x1,tY+h*.5],[x0,tY+h*.36]];sideW(x1,tY-h*.5,tY+h*.5);
+      const c=[[xi(tY-h*.42),tY-h*.42],[xo(tY-h*.5),tY-h*.5],[xo(tY+h*.5),tY+h*.5],[xi(tY+h*.36),tY+h*.36]];
       for(const sd of[-1,1]){const q=qd(c,sd);
-        D('trim','r',q(0,1,0,1),N,2,.004,sd);D('tail','r',q(.02,.985,.08,.92),N,2,.007,sd);
-        if(hi){D('tlg','r',hs(q,.06,.99,1,-.03,-.019),N,1,.0095,sd);
-          if(Tl.g==='C'){D('tlg','r',hs(q,.3,.99,0,.018,.028),N,1,.0095,sd);D('tlg','r',vs(q,.3,.1,.9,0,.01,sd),1,2,.0095,sd)}
-          else D('tlg','r',vs(q,.06,.12,.88,0,.01,sd),1,2,.0095,sd);
-          D('hcov','r',q(-.01,1.01,-.04,1.04),N,2,.012,sd)}
-        D('white','r',q(.04,.22,.18,.52),2,1,.0088,sd)}
-      if(k==='bar'){const y=tY+h*.36-.03;D('trim','r',[[-w*x0,y-.012],[w*x0,y-.012],[w*x0,y+.02],[-w*x0,y+.02]],nu*2,1,.004);D(hi?'tlg':'tail','r',[[-w*x0,y],[w*x0,y],[w*x0,y+.009],[-w*x0,y+.009]],nu*2,1,.008)}
+        D('trim','w',q(0,1,0,1),N,2,.004,sd);D('tail','w',q(.02,.985,.08,.92),N,2,.007,sd);
+        if(hi){D('tlg','w',hs(q,.06,.99,1,-.03,-.019),N,1,.0095,sd);
+          if(Tl.g==='C'){D('tlg','w',hs(q,.3,.99,0,.018,.028),N,1,.0095,sd);D('tlg','w',vs(q,.3,.1,.9,0,.01,sd),1,2,.0095,sd)}
+          else D('tlg','w',vs(q,.06,.12,.88,0,.01,sd),1,2,.0095,sd);
+          D('hcov','w',q(-.01,1.01,-.04,1.04),N,2,.012,sd)}
+        D('white','w',q(.04,.22,.18,.52),2,1,.0088,sd)}
+      if(k==='bar'){const y=tY+h*.36-.03,xb=Math.min(x0,xi(y));D('trim','r',[[-w*xb,y-.012],[w*xb,y-.012],[w*xb,y+.02],[-w*xb,y+.02]],nu*2,1,.004);D(hi?'tlg':'tail','r',[[-w*xb,y],[w*xb,y],[w*xb,y+.009],[-w*xb,y+.009]],nu*2,1,.008)}
+      tgx=(c[0][0]+c[2][0])/2;
     }else if(k==='round'){
-      const n=Tl.n||2,r=n>1?.062:.075;sideW(.475,tY-.06,tY+.06);
-      for(const sd of[-1,1])for(let i=0;i<n;i++){const x=sd*w*(n>1?.4-i*.15:.38);DC('trim','r',x,tY,r*1.18,.004,sd);DC(hi?'tlg':'tail','r',x,tY,r,.006,sd);DC('tail','r',x,tY,r*.74,.008,sd);if(hi){DC('trim','r',x,tY,r*.2,.009,sd);DC('hcov','r',x,tY,r*1.05,.012,sd)}}
-      for(const sd of[-1,1])D('white','r',[[sd*w*.13,tY-.03],[sd*w*.19,tY-.03],[sd*w*.19,tY+.02],[sd*w*.13,tY+.02]],1,1,.008,sd);
+      const n=Tl.n||2,r=n>1?.062:.075,xm=wo(tY,-r*1.3-.01);
+      for(const sd of[-1,1])for(let i=0;i<n;i++){const x=sd*w*Math.min(n>1?.4-i*.15:.38,xm-i*.15);DC('trim','w',x,tY,r*1.18,.004,sd);DC(hi?'tlg':'tail','w',x,tY,r,.006,sd);DC('tail','w',x,tY,r*.74,.008,sd);if(hi){DC('trim','w',x,tY,r*.2,.009,sd);DC('hcov','w',x,tY,r*1.05,.012,sd)}}
+      const xn=n>1?Math.min(.4-(n-1)*.15,xm-(n-1)*.15):Math.min(.38,xm),w1=Math.min(.19,xn-r*1.25/w-.012),w0=w1-.06; // reversing lamps, clear of the inner lamp
+      for(const sd of[-1,1])D('white','r',[[sd*w*w0,tY-.03],[sd*w*w1,tY-.03],[sd*w*w1,tY+.02],[sd*w*w0,tY+.02]],1,1,.008,sd);
+      tgx=Math.min(.38,xm);
     }else if(k==='vert'){ // tall lamps up the corners of the tailgate
-      const v0=yb+(Tl.y0??.62),v1=Math.min(yb+(Tl.y1??.98),B.tail-.13),xo=Math.min(...[0,.5,1].map(f=>bd.hwAt(.992,lrp(v0,v1,f))))/w-.008,c=[[x0,v0],[xo,v0],[xo,v1],[x0,v1]];sideW(xo,v0,v1);tgy=(v0+v1)/2; // as far out as the body goes at that height
-      for(const sd of[-1,1]){const q=qd(c,sd);D('trim','r',q(0,1,0,1),2,N,.004,sd);D('tail','r',q(.08,.96,.03,.97),2,N,.007,sd);D('white','r',q(.1,.94,.03,.17),2,1,.0088,sd);
-        if(hi){D('tlg','r',vs(q,.1,.2,.95,0,.01,sd),1,N,.0095,sd);D('tlg','r',hs(q,.1,.94,.97,-.02,-.01),2,1,.0095,sd);D('hcov','r',q(-.02,1.02,-.01,1.01),2,N,.012,sd)}}
+      const v0=yb+(Tl.y0??.62),v1=Math.min(yb+(Tl.y1??.98),B.tail-.13),c=[[xi(v0),v0],[xo(v0),v0],[xo(v1),v1],[xi(v1),v1]];tgy=(v0+v1)/2;
+      for(const sd of[-1,1]){const q=qd(c,sd);D('trim','w',q(0,1,0,1),3,N,.004,sd);D('tail','w',q(.08,.96,.03,.97),3,N,.007,sd);D('white','w',q(.1,.94,.03,.17),3,1,.0088,sd);
+        if(hi){D('tlg','w',vs(q,.1,.2,.95,0,.01,sd),1,N,.0095,sd);D('tlg','w',hs(q,.1,.94,.97,-.02,-.01),3,1,.0095,sd);D('hcov','w',q(-.02,1.02,-.01,1.01),3,N,.012,sd)}}
+      tgx=Math.min(.45,(c[0][0]+c[2][0])/2);
     }else{ // rect: big squared-off lamps with a ribbed lens: red, amber and white bands
-      const c=[[x0,tY-h/2],[x1,tY-h/2],[x1,tY+h/2],[x0,tY+h/2]];sideW(x1,tY-h/2,tY+h/2);
-      for(const sd of[-1,1]){const q=qd(c,sd);D(hi?'chrome':'trim','r',q(0,1,0,1),N,2,.004,sd);D('tail','r',q(.015,.985,.38,.95),N,2,.007,sd);
-        D('amber','r',q(.5,.985,.05,.36),N,1,.007,sd);D('white','r',q(.015,.48,.05,.36),N,1,.007,sd);
-        if(hi)for(let i=1;i<5;i++)D('trim','r',hs(q,.015,.985,.05+i*.18,-.002,.002),N,1,.0085,sd)}
+      const c=[[xi(tY-h/2),tY-h/2],[xo(tY-h/2),tY-h/2],[xo(tY+h/2),tY+h/2],[xi(tY+h/2),tY+h/2]];
+      for(const sd of[-1,1]){const q=qd(c,sd);D(hi?'chrome':'trim','w',q(0,1,0,1),N,2,.004,sd);D('tail','w',q(.015,.985,.38,.95),N,2,.007,sd);
+        D('amber','w',q(.5,.985,.05,.36),N,1,.007,sd);D('white','w',q(.015,.48,.05,.36),N,1,.007,sd);
+        if(hi)for(let i=1;i<5;i++)D('trim','w',hs(q,.015,.985,.05+i*.18,-.002,.002),N,1,.0085,sd)}
+      tgx=(c[0][0]+c[2][0])/2;
     }
-    tgx=k==='vert'?.45:k==='round'?.38:(x0+x1)/2;
   }
   D('plate','r',pk?[[-.26,.83],[.26,.83],[.26,.945],[-.26,.945]]:[[-.26,tY-.34],[.26,tY-.34],[.26,tY-.225],[-.26,tY-.225]],2,1,.007);
   if(hi)DC('badge','r',0,pk?1.02:tY-.1,pk?.045:.03,.009);
@@ -9482,7 +9531,7 @@ function bodyKit(st,w,l,o){
    D(hi&&sp?'carbon':'blk','r',[[-w*.44,yb+(pk?.05:.03)],[w*.44,yb+(pk?.05:.03)],[w*.46,yb+dh],[-w*.46,yb+dh]],nu,2,.004);
    if(!pk)for(const sd of[-1,1])D('cal','r',[[sd*w*.355,yb+dh-.05],[sd*w*.43,yb+dh-.05],[sd*w*.43,yb+dh-.025],[sd*w*.355,yb+dh-.025]],2,1,.007,sd);
    if(hi&&sp)for(const fx of[-.2,-.1,0,.1,.2]){const x=w*fx,y=yb+.1;Pm('blk','box',[.014,.13,.15],[x,y,rz2(x,y)-.035])}}
-  a.tY=tY;a.tg=[-1,1].map(sd=>pk?[sd*w*.44,1.02,rz2(sd*w*.44,1.02)+.14]:[sd*w*tgx,tgy,rz2(sd*w*tgx,tgy)+.14]);
+  a.tY=tY;a.tg=[-1,1].map(sd=>{if(pk)return[sd*w*.44,1.02,rz2(sd*w*.44,1.02)+.14];const p=bd.surf('w',sd*w*tgx,tgy,sd);return[p[0],tgy,p[2]+.14]});
   const exY=yb+.11,ez=l/2-.07;a.exY=exY;
   a.exT=[];const tip=(x,r)=>{a.exT.push([x,exY,ez+.1,r]);Pm('chrome','cyl',[r*2,.2,r*2],[x,exY,ez],[Math.PI/2,0,0]);Pm('blk','cyl',[r*1.7,.012,r*1.7],[x,exY,ez+.1],[Math.PI/2,0,0])};
   if(st==='sedan'){for(const sd of[-1,1])for(const d of[-.06,.06])tip(sd*w*.3+d,.035)}
@@ -9514,7 +9563,7 @@ function bodyKit(st,w,l,o){
     if(cop)D('white','s',[[tA1+.015,yb+.06],[tA2-.015,yb+.06],[tA2-.015,S(tA2-.015)-.025],[tA1+.015,S(tA1+.015)-.025]],hi?10:5,4,.003,sd);
     // wheel tubs, so you cannot see through the arches
   }
-  for(const tw of[B.wf,B.wr]){const y0=bd.hc-bd.AR*.45,y1=Math.min(bd.hc+bd.AR*.975,bd.S(tw)-.03);Pm('blk','box',[w*.84,y1-y0,bd.AR*1.9],[0,(y0+y1)/2,Z(tw)])} // wheel-well liners, kept under the bonnet
+  for(const tw of[B.wf,B.wr]){const y0=bd.hc-bd.AR*.45,y1=Math.min(bd.hc+bd.AR*.975,bd.S(tw)-.03);const hx=Math.min(w*.42,...[-1.3,-1,-.6,.6,1,1.3].map(k=>bd.hwAt(tw+k*bd.AR/l,y1)).filter(v=>v>w*.3))-.015;Pm('blk','box',[Math.min(w*.84,2*hx),y1-y0,bd.AR*1.9],[0,(y0+y1)/2,Z(tw)])} // wheel-well liners, kept under the bonnet and inside the wings
   a.sg=[[-w/2,tY,l/2],[w/2,tY,l/2],[-w/2,ly,-l/2],[w/2,ly,-l/2]];
   // ---------------- top
   const tm=(B.tRF+B.tRR)/2,yT=bd.topAt(tm,0);
@@ -9689,9 +9738,9 @@ function letterGeo(){
 function addInterior(gp,c,w,M,box){
   const T=THREE,yb=c.yb,zc=c.zc,zd=c.zd,zb=c.zb,belt=c.belt,mid=(zc+zd)/2,L=Math.max(.6,zd-zc);
   box(M.int,w*.8,.04,L,0,yb+.26,mid);
-  for(const sd of[-1,1])box(M.int,.04,Math.max(.2,belt-yb-.34),L*.94,sd*w*.4,(belt+yb+.3)/2,mid);
+  for(const sd of[-1,1])box(M.int,.04,Math.max(.2,belt-yb-.34),L*.94,sd*(c.dx||w*.4),(belt+yb+.3)/2,mid);
   const H=c.roof-yb,k=Math.min(1,H/1.25);
-  box(M.dash,w*.8,.16,.42,0,belt-.1,zc+.36);box(M.dash,w*.78,.1,.06,0,belt-.2,zc+.6);
+  const dw=Math.min(w*.8,2*(c.dx||w)+.02);box(M.dash,dw,.16,.42,0,belt-.1,zc+.36);box(M.dash,dw*.975,.1,.06,0,belt-.2,zc+.6);
   box(M.dash,.2,.22,Math.min(.8,L*.5),0,yb+.42,zc+.75); // centre console
   const sw=new T.Group();sw.position.set(-w*.22,belt-.02,zc+.66);sw.rotation.x=.5;
   const ring=new T.Mesh(geo().torus,M.dash);ring.rotation.y=Math.PI/2;ring.scale.set(.85,.85,.85);sw.add(ring);

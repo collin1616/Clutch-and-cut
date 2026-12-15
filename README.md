@@ -73,6 +73,12 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Car paint reflects the real surroundings (the mountains, a tree line, the dark road under the car) in a sharper reflection map; the lower body darkens toward the sills like a real car; smoother wheel arches and body on the detailed models.
 - Wild grass clumps with thin blades, seed heads and wildflowers; lusher and drier patches in the meadows; softer leaf edges on trees.
 
+**Quicker steering, sculpted supercars**
+- Steering answers far faster: the wheel winds on about two and a half times quicker from the keys and buttons, swipe steering follows your finger twice as fast, the front wheels turn in almost three times quicker, there is a little more lock at speed, and the chase camera follows the car's heading more tightly.
+- Tail lamps follow the body round the tail and wrap a set distance round the corner, so they no longer stick out of the sides or past the back of the car (most visible on the showroom turntable).
+- Supercars are no longer flat slabs: a scoop carved into each flank leading back to the intake, wide hips that flare out over the rear wheels, tall wing ridges with a valley between them over the bonnet, sides that curve in toward the top and bottom, and rounder tails that taper in plan. The mid-engine cars, the GT3 racer, the V12 GT, the wedge, the rotary coupe and the four-door coupe all get their own version.
+- Fixed the door panels, dashboard and wheel-well liners poking through the bodywork where a car's sides tuck in.
+
 **Car rebuild**
 - New body shells built the way cars are drawn. In side view the nose and tail are rounded: the bumper's leading edge sits low, the face rakes back into the bonnet and tucks under to the chin. In plan the ends taper and the wings swell over each wheel, with the doors pulled in between. In section the sides curve, widest just above the wheels and tucking in to the shoulder and under to the sill. The shoulder is a soft radius, and the bonnet and boot lid are domed.
 - Low cars get wings that rise above the bonnet over each wheel, so the bonnet runs down into a valley between them.
