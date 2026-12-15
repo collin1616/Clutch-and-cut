@@ -103,14 +103,15 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 10px;color:var(--a
 @keyframes pulse2{to{background:rgba(255,200,40,.95)}}
 #pad.hid{display:none}
 @media (orientation:landscape){#pad{justify-content:flex-start}#pad>.grp:last-child{margin-left:auto}} /* steering next to the gears, the middle of the screen stays clear */
-.lane{width:clamp(50px,15vw,92px);height:clamp(62px,17vw,96px);font-size:30px}
+.lane{width:clamp(72px,17vw,132px);height:clamp(88px,24vw,124px);font-size:40px;border-radius:18px}
+@media (orientation:portrait){#pad>.mid{flex:1 1 0;min-width:0}.lanes .lane{flex:1 1 0;width:auto;max-width:150px}} /* portrait: the steering buttons take all the room between the gears and the pedals */
 #side #eng{display:none}#side #eng.on{display:flex}
 #side #menuB{width:44px;padding:0;font-size:20px;background:rgba(16,20,28,.5)}
 #menuP{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-wrap:wrap;justify-content:center;gap:8px;width:min(330px,calc(100vw - 24px));background:rgba(10,13,16,.9);border:1px solid #2c3a34;border-radius:16px;padding:12px;z-index:5}
 #side.open #menuP{display:flex}#menuP button{flex:1 1 40%}#menuP #exitB{flex-basis:100%;background:rgba(255,77,46,.85);border-color:#ff4d2e;color:#fff}
 .goals{margin:0 0 12px;font-size:14px;color:#cfd6df}.goals .gl{color:#8f98a6;font-size:12px;margin:0 0 3px}.goals .gi{padding:2px 0}
 @media (orientation:landscape) and (max-height:500px){
-  .lane{height:clamp(54px,18vh,96px)}.ped{height:clamp(64px,24vh,110px)}#gas{height:clamp(74px,28vh,128px)}
+  .lane{height:clamp(70px,28vh,124px)}.ped{height:clamp(64px,24vh,110px)}#gas{height:clamp(74px,28vh,128px)}
   .gear{height:clamp(32px,12vh,48px)}.mini button{height:34px}
   #side button{height:34px;padding:0 10px;font-size:12px}
   #buddy{bottom:calc(min(120px,32vh) + env(safe-area-inset-bottom))}
@@ -5602,7 +5603,7 @@ tapBtn('spl',()=>split());tapBtn('hrn',()=>horn());tapBtn('up',()=>shift(1));tap
 $('mute').addEventListener('pointerdown',e=>{e.preventDefault();toggleMute()});
 tapBtn('race',()=>acceptRace());
 // off-road: the arrow buttons steer for as long as they are held
-for(const id of['ll','lr']){const b=$(id),off=()=>{hold[id]=false};b.addEventListener('pointerdown',()=>{hold[id]=true});b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('pointerleave',off)}
+holdBtn('ll','ll');holdBtn('lr','lr'); // pointer capture keeps the wheel turned if the thumb slides off the button
 // the menu: one small button that opens sound, gearbox, camera and the on-screen buttons toggle
 $('menuB').addEventListener('pointerdown',e=>{e.preventDefault();$('side').classList.toggle('open')});$('menuX').addEventListener('pointerdown',e=>{e.preventDefault();$('side').classList.remove('open')});
 const noTouch=!('ontouchstart' in window)&&!(navigator.maxTouchPoints>0);
