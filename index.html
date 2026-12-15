@@ -5111,7 +5111,7 @@ const CAMCFG={
      straightens when you let go. dragPx: pixels of finger drag for full lock. dead / padCurve: gamepad stick.
    follow / straighten: the steering assist (Settings > Steering assist: Off, Normal, Strong). follow is how much of
      each bend the car takes by itself; straighten is how quickly it lines up with the road when you let go (per s). */
-const STEER={lock:.55,vRef:15,gripUse:.72,prog:.45,rise:2.6,riseFast:1.6,ret:5,dragPx:95,dead:.12,padCurve:1.6,
+const STEER={lock:.55,vRef:17,gripUse:.9,prog:.2,rise:6.5,riseFast:5,ret:8,dragPx:80,dead:.12,padCurve:1.6,
   follow:[0,.75,1],straighten:[0,1.8,3.2]};
 /* ==================================================================================================
    CURVY ROADS: THE BENT WORLD
@@ -5753,7 +5753,7 @@ function steerTick(dt){
   let an=null;if(swp&&swp.drag)an=clamp(swp.dx/(STEER.dragPx/SET.sens),-1,1);if(GP.x)an=GP.x;
   if((dig||an&&Math.abs(an)>.2)&&P.asT>0)P.asT=0; // the driver takes over from an assisted lane change
   if(dig){const r=(STEER.rise+(STEER.riseFast-STEER.rise)*clamp(Math.abs(P.v)/40,0,1))*SET.sens+(P.si*dig<0?STEER.ret:0);P.si=clamp(P.si+dig*r*dt,-1,1)}
-  else if(an!==null)P.si+=(an-P.si)*Math.min(1,dt*14);
+  else if(an!==null)P.si+=(an-P.si)*Math.min(1,dt*22);
   else{const d=STEER.ret*dt;P.si=Math.abs(P.si)<=d?0:P.si-Math.sign(P.si)*d}
 }
 function padTick(){ // gamepad: stick steers, triggers gas/brake, A nitrous, X clutch, B horn, Y view, bumpers shift, d-pad lane change, Start menu
@@ -6406,7 +6406,7 @@ const u=clamp(Math.abs(fx)/Math.max(mu,1),0,1),bu=clamp(P.brk*BD/(9.81*car.grip)
     /* The car turns at its yaw rate and the road turns under it by its curvature, so in a bend you steer just to
        stay in your lane; let go and the car runs wide. hd = the car's heading relative to the road. */
     P.hd=clamp(hd+(yr-kap*P.v*Math.cos(hd))*dt,-1.3,1.3);
-    if(asK>0){const k=STEER.straighten[asK]*Math.max(0,1-Math.abs(P.si||0)*2.5)*clamp(av/6,0,1);P.hd-=P.hd*Math.min(1,k*dt)} // let go: line up with the road
+    if(asK>0){const k=STEER.straighten[asK]*Math.max(0,1-Math.abs(P.si||0)*12)*clamp(av/6,0,1);P.hd-=P.hd*Math.min(1,k*dt)} // let go: line up with the road
     P.lvx=(P.lvx||0)*Math.exp(-dt*5);P.lv=P.v*Math.sin(P.hd)+P.lvx;P.lvC=P.lv;
     P.x+=P.lv*dt;
     // right at the grip limit the tires squeal (and smoke a little if it is a big slide)

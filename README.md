@@ -33,8 +33,8 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Wet roads with puddles, snow on the lines, trees and grass that sway in the wind, and rain on the windshield with working wipers.
 
 **Driving**
-- Free steering: the car turns where you point it and drives the way it faces. The wheel turns less the faster you go, steering is smoothed so it never snaps left or right, and full lock always uses about the same share of the tyres' grip, so a tap is a small correction at any speed.
-- Steering assist (Settings: Off, Normal, Strong): on Normal the car takes most of each bend by itself and lines up with the road when you let go, so a lane change is "hold, then release". Off is pure physics.
+- Free steering: the car turns where you point it and drives the way it faces. The car reacts right away: a tap is a quick small correction, and holding a key reaches full steering in under a quarter of a second. The wheel turns less the faster you go, and full lock always uses about the same share of the tyres' grip, so a tap is a small correction at any speed.
+- Steering assist (Settings: Off, Normal, Strong): on Normal the car takes most of each bend by itself and lines up with the road when you let go (it never pulls against you while you steer), so a lane change is "hold, then release". Off is pure physics.
 - Curvy roads: sweepers, tight corners on the mountain pass, S-bends and hills, with banking on the bigger corners and chevron signs on the outside of sharp ones. The road is endless and the same for each map every time.
 - The edge of the road has less grip, and the guardrails scrape speed off instead of letting you through.
 - Exhaust flames on the rev limiter, lift-off crackles and nitrous (blue), and flames from a badly damaged engine.
