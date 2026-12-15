@@ -5121,8 +5121,8 @@ const STEER={lock:.55,vRef:17,gripUse:.9,prog:.2,rise:6.5,riseFast:5,ret:8,dragP
    follow the curves and hills without knowing about them. The road itself is endless and seeded per map
    (see ROAD further down), so a map always has the same corners.
    ================================================================================================== */
-const BEND={N:512,DS:3,S0:-300,a:new Float32Array(512*2*4),live:false,gpu:false};
-const BU={bendT:{value:new THREE.DataTexture(BEND.a,512,2,THREE.RGBAFormat,THREE.FloatType)},bendP:{value:new THREE.Vector4(-300,1/3,512,0)}},BU0={value:new THREE.Vector4(0,1,2,0)};
+const BEND={N:512,DS:3,S0:-300,a:new Float32Array(512*3*4),live:false,gpu:false};
+const BU={bendT:{value:new THREE.DataTexture(BEND.a,512,3,THREE.RGBAFormat,THREE.FloatType)},bendP:{value:new THREE.Vector4(-300,1/3,512,0)}},BU0={value:new THREE.Vector4(0,1,2,0)};
 BU.bendT.value.minFilter=BU.bendT.value.magFilter=THREE.NearestFilter;BU.bendT.value.generateMipmaps=false;BU.bendT.value.needsUpdate=true;
 THREE.ShaderChunk.common+=`
 uniform highp sampler2D bendT;uniform highp vec4 bendP;
@@ -5134,7 +5134,10 @@ vec3 bendW(vec3 p){
  vec4 a=bendR(u,0),b=bendR(u,1);float X=p.x;
  if(X*b.y>0.){float Rr=1./abs(b.y),A=.5*Rr,D=.4*Rr,q=abs(X);if(q>A)X=sign(X)*(A+D*(1.-exp(-(q-A)/D)));} // inside of a bend: squeeze far things so nothing folds over
  vec2 F=vec2(sin(a.z),-cos(a.z)),q2=a.xy+F*ex+vec2(-F.y,F.x)*X;
- return vec3(q2.x,p.y+a.w+b.x*clamp(p.x,-12.,12.),q2.y);
+ float dy=-.5*abs(ex),q=abs(X); // past the ends of the table (over 1.2 km ahead, all fog): sink, so nothing out there lies over the road
+ if(q>10.){vec4 c=bendR(u,2);float ic=X<0.?c.x:c.z; // where the road comes back past itself (see bendClear); never on the road itself
+  if(ic>0.){float C=1./ic;dy+=.5*((X<0.?c.y:c.w)-a.w)*smoothstep(max(.35*C,X<0.?32.:10.),C,q)-3.*max(q-C-4.,0.);}}
+ return vec3(q2.x,p.y+a.w+dy+b.x*clamp(p.x,-12.,12.),q2.y);
 }`;
 THREE.ShaderChunk.project_vertex=`vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
@@ -5162,8 +5165,9 @@ function bendV(v){
   const N=BEND.N,A=BEND.a,u=(-v.z-BEND.S0)/BEND.DS,uc=Math.min(Math.max(u,0),N-1.001),i=uc|0,f=uc-i,ex=(u-uc)*BEND.DS,j=i*4,o=N*4+j;
   const L=(k)=>A[k]+(A[k+4]-A[k])*f,dx=L(j),dz=L(j+1),ph=L(j+2),h=L(j+3),bk=L(o),kp=L(o+1);
   let X=v.x;if(X*kp>0){const Rr=1/Math.abs(kp),a=.5*Rr,D=.4*Rr,q=Math.abs(X);if(q>a)X=Math.sign(X)*(a+D*(1-Math.exp(-(q-a)/D)))}
-  const Fx=Math.sin(ph),Fz=-Math.cos(ph);
-  return v.set(dx+Fx*ex-Fz*X,v.y+h+bk*Math.min(Math.max(v.x,-12),12),dz+Fz*ex+Fx*X);
+  const Fx=Math.sin(ph),Fz=-Math.cos(ph),o2=N*8+j,q=Math.abs(X),ic=q>10?L(o2+(X<0?0:2)):0;let dy=-.5*Math.abs(ex);
+  if(ic>0){const C=1/ic;dy+=.5*(L(o2+(X<0?1:3))-h)*smoothstep(Math.max(.35*C,X<0?32:10),C,q)-3*Math.max(q-C-4,0)}
+  return v.set(dx+Fx*ex-Fz*X,v.y+h+dy+bk*Math.min(Math.max(v.x,-12),12),dz+Fz*ex+Fx*X);
 }
 function bendAt(sr){ // the road at s (metres from the player): centre x/z, heading, height (all render space)
   const N=BEND.N,A=BEND.a,u=(sr-BEND.S0)/BEND.DS,uc=Math.min(Math.max(u,0),N-1.001),i=uc|0,f=uc-i,j=i*4,L=(k)=>A[k]+(A[k+4]-A[k])*f,ph=L(j+2),ex=(u-uc)*BEND.DS;
@@ -7135,7 +7139,28 @@ function bendTick(){
   a[i0*4]=0;a[i0*4+1]=0;
   for(let i=i0;i<N-1;i++){const j=i*4,p1=a[j+2],p2=a[j+6];a[j+4]=a[j]+DS*(Math.sin(p1)+Math.sin(p2))/2;a[j+5]=a[j+1]-DS*(Math.cos(p1)+Math.cos(p2))/2}
   for(let i=i0;i>0;i--){const j=i*4,p1=a[j+2],p2=a[j-2];a[j-4]=a[j]-DS*(Math.sin(p1)+Math.sin(p2))/2;a[j-3]=a[j+1]+DS*(Math.cos(p1)+Math.cos(p2))/2}
+  bendClear(a,N);
   BU.bendT.value.needsUpdate=true;
+}
+/* Where the road winds back past itself (hairpins and switchbacks on the hilly maps), the grass and scenery of one
+   part used to reach right across the other part, at its own height: a sheet of grass hanging over the road or
+   cutting through the car. So for every point of the road and each side, find the halfway line to the rest of the
+   road (on the inside of a plain corner that is the corner's centre, which the squeeze above already keeps to).
+   The ground of each part slopes to the average of the two heights there, so both meet in one hillside, and
+   anything beyond the line sinks steeply under the other part's ground. The road, its shoulders and the oncoming
+   carriageway are never moved (at least 16 m kept on the right, 36 m on the left). Stored as row 2 of the bend table:
+   (1/distance, other height) for the left side, then the right; 0 = nothing there. Every 2nd point is checked
+   against every 3rd (about 44k cheap tests a frame) and the points between take the nearer of their neighbours. */
+function bendClear(a,N){
+  const o2=N*8,M=1500;
+  for(let i=0;i<N;i+=2){const xi=a[i*4],zi=a[i*4+1],ph=a[i*4+2],nx=Math.cos(ph),nz=Math.sin(ph),h=a[i*4+3],o=o2+i*4;
+    let cl=M,cr=M,wl=0,hl=0,wr=0,hr=0;
+    for(let j=0;j<N;j+=3){const dx=a[j*4]-xi,dz=a[j*4+1]-zi,L=dx*nx+dz*nz;if(L>-.01&&L<.01)continue;const C=(dx*dx+dz*dz)/(2*Math.abs(L));if(L<0){if(C<cl)cl=C}else if(C<cr)cr=C}
+    if(cl<M||cr<M)for(let j=0;j<N;j+=3){const dx=a[j*4]-xi,dz=a[j*4+1]-zi,L=dx*nx+dz*nz;if(L>-.01&&L<.01)continue;const C=(dx*dx+dz*dz)/(2*Math.abs(L));if(C>=M)continue;
+      let w=(L<0?cl:cr)/C;w*=w;w*=w;w*=w;if(L<0){wl+=w;hl+=w*a[j*4+3]}else{wr+=w;hr+=w*a[j*4+3]}}
+    a[o]=cl<M?1/Math.max(cl,36):0;a[o+1]=wl?hl/wl:h;a[o+2]=cr<M?1/Math.max(cr,16):0;a[o+3]=wr?hr/wr:h}
+  for(let i=1;i<N;i+=2){const o=o2+i*4,A=o-4,B=i+1<N?o+4:o-4,h=a[i*4+3];
+    for(let k=0;k<4;k+=2){const pk=a[A+k]>=a[B+k]?A:B;a[o+k]=a[pk+k];a[o+k+1]=a[pk+k]>0?a[pk+k+1]:h}}
 }
 /* Long meshes (the road, rails, tunnels, cliffs, sand, sea) are cut into short pieces so the bend can curve them:
    every triangle longer than the step is clipped into slabs along the road, and very wide ones also across it. */
