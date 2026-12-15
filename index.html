@@ -9031,6 +9031,23 @@ const BODY={
   gt3:{yb:.13,n0:0.55,hf:0.79,belt:0.92,roof:1.28,deck:1.0,tail:.97,tC:.34,tRF:.5,tRR:.64,tD:.86,tB:.6,tSG:.72,wf:.16,wr:.82,r:0.35,rr:.66,eF:.82,eR:.92,cf:.09,cr:.05,bow:.08,slim:1},
   wedge:{yb:.13,n0:0.5,hf:0.73,belt:0.84,roof:1.11,deck:.98,tail:.99,tC:.3,tRF:.43,tRR:.53,tD:.7,tB:.5,tSG:.62,wf:.16,wr:.8,r:0.32,rr:.62,eF:.86,eR:.96,cf:.04,cr:.03,bow:.02,ng:1,slim:1}
 };
+/* sculpting per style (merged into BODY): nl/nb nose depth above/below its leading edge (m), nyK its height, pN its
+   squareness (2 round, 4 boxy); rl/rb/tyK/pT the same for the tail; bul how far the wings swell past the doors; crn the
+   dome of the bonnet; rsh shoulder radius; tt/tb tuck of the sides above and below their widest; xs where the flat top
+   ends; pp plan corner squareness; fpk fender peaks; gtap glasshouse taper. Proportions are tuned per style here too. */
+{const SH={
+  sedan:{},tl:{nl:.28},euro:{nl:.32,bul:.05},vettore:{nl:.42,pN:2.4,bul:.06,crn:.06,rsh:.14,n0:.52,hf:.7},ev:{nl:.42,pN:2.3,crn:.06,rsh:.15,tt:.05},
+  hatch:{nl:.28,rl:.1,pT:4},golf:{nl:.26,rl:.1,pT:4},rally:{nl:.26},rallyhatch:{nl:.26,rl:.1,pT:4,bul:.06},
+  muscle:{nl:.16,pN:3.8,rsh:.07,bul:.035,crn:.03,pp:3.4,rl:.12,pT:4.5,tt:.03},fastback:{nl:.17,pN:3.6,rsh:.08,bul:.04,crn:.035,pp:3.2,rl:.13,pT:4.4},
+  jdmgt:{nl:.3,bul:.06,rsh:.1},jdmcoupe:{nl:.3,pN:2.5,rsh:.12},jdm86:{nl:.2,pN:3.6,rsh:.07,pp:3.4,crn:.035},rotary:{nl:.4,pN:2.2,rsh:.15,bul:.065,n0:.47,hf:.68},drift:{nl:.28,bul:.06},
+  hyper:{nl:.58,pN:2.1,nyK:.3,n0:.4,hf:.58,belt:.88,deck:.98,bul:.085,crn:.07,rsh:.17,tt:.07,tb:.05,rl:.2,tyK:.35,fpk:.03,gtap:.12},
+  mid:{nl:.5,pN:2.2,nyK:.3,n0:.42,hf:.6,belt:.86,bul:.08,crn:.065,rsh:.16,tt:.065,fpk:.03,gtap:.1},
+  gt3:{nl:.45,pN:2.3,n0:.45,hf:.64,bul:.085,crn:.06,rsh:.14,tt:.06,fpk:.03,gtap:.1},gt:{nl:.4,pN:2.4,bul:.07,crn:.06,rsh:.15,tt:.06,fpk:.025,gtap:.08,n0:.5},
+  wedge:{nl:.55,pN:1.8,nyK:.25,n0:.38,hf:.52,belt:.84,crn:.025,rsh:.08,pp:3.2,bul:.04,tt:.04},
+  suv:{nl:.22,pN:3.2,rsh:.11,bul:.05,crn:.045,rb:.18,nb:.16},pickup:{nl:.16,pN:3.8,rsh:.09,bul:.05,crn:.035,pp:3.4},classic4:{nl:.12,pN:4.5,rsh:.06,bul:.03,crn:.02,pp:4},
+  van:{nl:.2,pN:3,rsh:.12,bul:.025,crn:.04,tt:.03},kei:{nl:.16,pN:3.4,rsh:.1,bul:.02,crn:.03,tt:.03},minivan:{nl:.28,pN:2.6,rsh:.13,bul:.035},
+  box:{nl:.1,pN:5,rsh:.05,bul:.02,crn:.02,pp:4.5,rl:.08,pT:5,tt:.02,tb:.03}};
+ for(const k in SH)if(BODY[k])Object.assign(BODY[k],SH[k])}
 const lrp=(a,b,k)=>a+(b-a)*k;
 // a smooth curve through [t,v] key points that never overshoots them (monotone cubic)
 function mono(P){
@@ -9062,32 +9079,57 @@ function crSpl(P,sub,m0,m1){
 }
 // the body loft, plus queries that find points on its surface and lay patches (decals) onto it
 function makeBody(B,w,l,hi){
-  const T=THREE,hw0=w/2,bow=B.bow||.08,re=Math.max(B.tD+.012,.955),te=Math.max(re+.008,.986);
-  const SK=[[0,B.n0],[.011,B.n0+(B.hf-B.n0)*.62],[.03,B.hf-.02],[.062,B.hf-.004],[.1,B.hf],[B.tC,B.belt],[B.tD,B.deck],[re,B.deck-.012],[te,B.tail],[1,B.tail-.1]];
-  if(B.deck-B.belt>.15)SK.splice(5,0,[B.tD-.05,B.belt+(B.deck-B.belt)*.1]);
-  const S=mono(SK),YB=mono([[0,B.yb+.07],[.04,B.yb+.01],[.08,B.yb],[.92,B.yb],[.965,B.yb+.03],[1,B.yb+.1]]);
-  const AR=B.r*1.04+.045,hc=B.r*1.04-.005,TW=[B.wf,B.wr]; // arches round the wheel with a real-car gap (about 4 cm), not a toy's
-  const bot=t=>{let y=YB(t);for(const tw of TW){const dz=(t-tw)*l;if(Math.abs(dz)<=AR+1e-6)y=Math.max(y,hc+Math.sqrt(Math.max(0,AR*AR-dz*dz)))}return Math.min(y,S(t)-.08)};
-  const pf=t=>t<B.cf?B.eF+(1-B.eF)*Math.pow(Math.max(0,1-(1-t/B.cf)**2.7),1/2.7):t>1-B.cr?B.eR+(1-B.eR)*Math.pow(Math.max(0,1-((t-1+B.cr)/B.cr)**2.7),1/2.7):1;
+  /* The body shell, sculpted as a real car is drawn: in side view the nose and the tail are rounded (the bumper's
+     leading edge about half way up, the face raking back into the bonnet and tucking under to the chin); in plan the
+     ends taper and the wings swell out over each wheel, with the doors pulled in between; in section the sides are
+     curved (widest just above the wheel centres, tucking in to the shoulder and under to the sill), the shoulder is
+     a soft radius and the bonnet and boot lid are domed. Every section has the same layout of points, so the shell
+     is one smooth surface: the light runs across it in long highlights that show its shape. */
+  const T=THREE,hw0=w/2,bow=B.bow||.08,yb=B.yb,sm=(a,b,x)=>{const k=Math.max(0,Math.min(1,(x-a)/(b-a)));return k*k*(3-2*k)};
+  const AR=B.r*1.04+.045,hc=B.r*1.04-.005,TW=[B.wf,B.wr];
+  const nl=(B.nl??.3)/l,nb=(B.nb??.11)/l,ny=yb+(B.n0-yb)*(B.nyK??.36),pN=B.pN??2.8;
+  const tE=Math.max(B.tD+.012,1-(B.rl??.17)/l),rbE=1-(B.rb??.1)/l,nyR=yb+(B.tail-yb)*(B.tyK??.26),pT=B.pT??3.4;
+  const re=tE,te=Math.min(.997,tE+(1-tE)*.5);
+  // superellipse quarter arcs in side view: 'in' starts vertical and ends level, 'out' starts level and ends vertical
+  const arcIn=(t0,t1,y0,y1,p,n)=>{const o=[];for(let i=0;i<=n;i++){const q=i/n*Math.PI/2;o.push([t0+(t1-t0)*(1-Math.pow(Math.cos(q),2/p)),y0+(y1-y0)*Math.pow(Math.sin(q),2/p)])}return o};
+  const arcOut=(t0,t1,y0,y1,p,n)=>{const o=[];for(let i=0;i<=n;i++){const q=i/n*Math.PI/2;o.push([t0+(t1-t0)*Math.pow(Math.sin(q),2/p),y0+(y1-y0)*(1-Math.pow(Math.cos(q),2/p))])}return o};
+  const SK=[...arcIn(0,nl,ny+.035,B.hf,pN,8),[lrp(nl,B.tC,.5),lrp(B.hf,B.belt,.42)],[B.tC,B.belt]];
+  if(B.deck-B.belt>.15)SK.push([B.tD-.05,B.belt+(B.deck-B.belt)*.1]);
+  SK.push([B.tD,B.deck]);if(tE-B.tD>.03)SK.push([lrp(B.tD,tE,.5),lrp(B.deck,B.tail,.6)]);SK.push(...arcOut(tE,1,B.tail,nyR+.035,pT,7));
+  const S=mono(SK),YK=[...arcIn(0,nb,ny-.035,yb+.012,2.2,6),[.5,yb],...arcOut(rbE,1,yb+.02,nyR-.035,2.4,5)],YB=mono(YK);
+  // the wings rise over the wheels: where the bonnet or the tail is lower than the top of a wheel arch, the fender crown
+  // stands above it (soft maximum, so the bonnet runs down into a valley between two muscular wings)
+  const fhk=.25/(1.9*AR*AR),fT=t=>{let y=-9;TW.forEach((tw,i)=>{const dz=(t-tw)*l,k=(i?dz>0:dz<0)?.45:1;y=Math.max(y,hc+AR+(B.fh??.055)-fhk*k*dz*dz)});return y}; // the wing line runs on to the nose and the tail
+  const yFt=t=>{const a=S(t),b=fT(t),k=.07,m=(a+b+Math.sqrt((a-b)*(a-b)+k*k))/2-k/2*(1-Math.min(1,Math.abs(a-b)/.3));return a+(m-a)*sm(0,Math.max(nl*1.6,B.wf-AR/l*.5),t)*sm(0,Math.max((1-tE)*1.6,(1-B.wr)-AR/l*.5),1-t)}; // fading out into the nose and the tail
+  const bot=t=>{let y=YB(t);for(const tw of TW){const dz=(t-tw)*l;if(Math.abs(dz)<=AR+1e-6)y=Math.max(y,hc+Math.sqrt(Math.max(0,AR*AR-dz*dz)))}return Math.min(y,yFt(t)-.07)};
+  const pp=B.pp??2.6,pf=t=>t<B.cf?B.eF+(1-B.eF)*Math.pow(Math.max(0,1-(1-t/B.cf)**pp),1/pp):t>1-B.cr?B.eR+(1-B.eR)*Math.pow(Math.max(0,1-((t-1+B.cr)/B.cr)**pp),1/pp):1;
   const yC=S(B.tC),yD=S(B.tD),rf=B.roof,dW=B.tRF-B.tC,dR=B.tD-B.tRR;
   const GK=[[B.tC,yC],[B.tC+dW*.5,yC+(rf-yC)*.6],[B.tRF-dW*.06,rf-.012],[B.tRF+.03,rf],[(B.tRF+B.tRR)/2,rf+.008],[B.tRR-.03,rf-.004],[B.tRR+dR*.08,rf-.02],[B.tRR+dR*.5,yD+(rf-yD)*.52],[B.tD,yD]];
   const Gf=mono(GK);
   const Z=t=>-l/2+t*l,bz=(x,t)=>{const q=1-Math.min(1,(x/hw0)**2);return t<.14?-bow*q*(1-t/.14):t>.88?bow*.55*q*(t-.88)/.12:0};
-  const cw=.035,sub=hi?3:2,subL=hi?[2,2,2,2,2,2,3,1,1,1,3,3,2,2,1]:[1,1,1,1,1,1,2,1,1,1,2,1,1,1,1];
-  // fender peaks: over the hood and the boot lid the middle sits a little low between two creases, the wings rise to a peak over each wheel
-  const sm=(a,b,x)=>{const k=Math.max(0,Math.min(1,(x-a)/(b-a)));return k*k*(3-2*k)},PK=t=>sm(.018,.07,t)*(1-sm(B.tC-.03,B.tC+.03,t))+.7*sm(B.tD-.02,B.tD+.03,t)*(1-sm(re-.025,re,t));
-  const fl=t=>{let g=0;for(const tw of TW)g=Math.max(g,Math.exp(-((((t-tw)*l)/(AR*1.4))**2)));return .955+.047*g}; // the fenders swell out over the wheels; the doors tuck in under the shoulder
-  const secLo=t=>{const hw=hw0*pf(t),yS=S(t),yb=bot(t),H=Math.max(.05,yS-yb),sk=Math.min(1,H/.4),hf2=hw*fl(t),yK=yb+H*.6,yR=yb+H*(B.clad?.24:.17);
-    const pk=PK(t)*(B.ng?.6:B.cf<.05?.45:1); // boxy old cars get softer peaks
-    return crSpl([[0,yS+cw-.014*pk],[hw*.36,yS+cw*.93-.011*pk],[hw*.66,yS+cw*.72-.002*pk],[hw*.8,yS+cw*.45+.017*pk],[hw*.9,yS+.006*pk],[hw*.965,yS-.022*sk],[hw*.99,yS-.06*sk],[lrp(hw*.995,hf2,.55),lrp(yS-.06*sk,yK,.5)],
-      [hf2*.998,yK+.01*sk],[hf2,yK],[hf2*.99,yK-.013*sk],[hf2*.962,lrp(yK,yR,.52)],[hf2*.986,yR],[hf2*.95,yb+.025*sk],[hf2*.7,yb],[0,yb]],subL,1,1)};
-  const secGh=t=>{const hw=hw0*pf(t),yS=S(t),h=Math.max(0,Gf(t)-yS),k=Math.min(1,h/.2),th=lrp(hw*.88,hw*B.rr,k);
-    return crSpl([[hw*.9,yS],[lrp(hw*.9,th,.5)+.012*k,yS+h*.5],[th+.008*k,yS+h-.055*k],[th,yS+h-.012*k],[th*.9,yS+h+.012*k],[th*.82,yS+h+.017*k],[0,yS+h+.032*k]],sub,0,1)};
+  const sub=hi?3:2;
+  const PK=t=>sm(.02,.08,t)*(1-sm(B.tC-.03,B.tC+.03,t))+.7*sm(B.tD-.02,B.tD+.03,t)*(1-sm(tE-.03,tE,t));
+  const gW=t=>{let g=0;for(const tw of TW)g=Math.max(g,Math.exp(-((((t-tw)*l)/(AR*1.6))**2)));return g};
+  const bul=B.bul??.045,crn=B.crn??.05,fpk=(B.fpk??.016)*(B.ng?.5:1),xsK=B.xs??.8,rshB=B.rsh??.12,pS=B.pS??2.3,tt=B.tt??.04,tbk=B.tb??.06,rsl=B.rsl??.07;
+  const nA=hi?9:3,nB=hi?9:3,nC=hi?13:4,nD=hi?5:2;
+  const secLo=t=>{const hb=hw0*pf(t),yS=S(t),yW=Math.max(yS,yFt(t)),yB=bot(t),h=Math.max(.04,yW-yB),Hb=hb*(1-bul),g=gW(t);
+    const rsh=Math.min(h*.42,rshB),rs=Math.min(h*.3,rsl),yM=yB+h*.44,y1=yW-rsh,y0=yB+rs,yF=Math.max(yM,hc+AR*.45),sF=Math.max(.08,h*.4);
+    const side=y=>{const pr=y>yM?1-tt*((y-yM)/Math.max(.01,y1-yM))**2:1-tbk*((yM-y)/Math.max(.01,yM-y0))**2;
+      return Hb*pr+hb*bul*(g*Math.exp(-(((y-yF)/sF)**2))+(1-g)*.3*Math.exp(-(((y-yM)/sF)**2)))};
+    const c=crn*(1-sm(B.tC-.05,B.tC,t))+crn*.7*sm(B.tD,B.tD+.05,t),xs=side(y1)*xsK,P=[];
+    const top=x=>yS+c*(1-(x/xs)**2)+(yW-yS)*sm(.25,.92,x/xs)+fpk*PK(t)*Math.exp(-(((x/xs-.86)/.13)**2));
+    for(let i=0;i<nA;i++){const x=xs*i/nA;P.push([x,top(x),0])}
+    const xa=side(y1),ya=top(xs);for(let i=0;i<nB;i++){const q=i/nB*Math.PI/2;P.push([xs+(xa-xs)*Math.pow(Math.sin(q),2/pS),y1+(ya-y1)*Math.pow(Math.cos(q),2/pS),0])}
+    for(let i=0;i<nC;i++){const y=y1+(y0-y1)*i/nC;P.push([side(y),y,0])}
+    const xd=side(y0),xe=xd-rs*.85;for(let i=0;i<nD;i++){const q=i/nD*Math.PI/2;P.push([xe+(xd-xe)*Math.pow(Math.cos(q),2/2.2),yB+(y0-yB)*(1-Math.pow(Math.sin(q),2/2.2)),B.clad?3:0])}
+    P.push([xe,yB,3],[0,yB,3]);return P};
+  const secGh=t=>{const lo=secLo(t),xg=lo[nA][0]*.99,yS=lo[nA][1],h=Math.max(0,Gf(t)-yS),k=Math.min(1,h/.2),hb=hw0*pf(t),gt=1-(B.gtap??.05)*((t-(B.tC+B.tD)/2)/((B.tD-B.tC)/2))**2,th=lrp(xg*.985,hb*B.rr*gt,k);
+    return crSpl([[xg,yS],[lrp(xg,th,.5)+.012*k,yS+h*.5],[th+.008*k,yS+h-.055*k],[th,yS+h-.012*k],[th*.9,yS+h+.012*k],[th*.82,yS+h+.017*k],[0,yS+h+.032*k]],sub,0,1)};
   // stations: a little denser toward the ends, plus every key point and a fan of stations round each wheel arch
   // stations: key points (and, close up, the curve points of the profiles), a fan round each wheel arch, then an even
   // spread (denser toward the ends) that skips spots already covered
   const N=hi?56:22,sail=B.tC+.25*dW,ks=[0,1,B.tC,B.tRF,B.tRR,B.tD,sail,B.tB-.012,B.tB+.012,B.tSG,B.tRF+.008,B.tRR-.008,re,te,B.tC+.014,B.tRF-.016,B.tRR+.016,B.tD-.014];
-  if(hi){for(const p of SK)ks.push(p[0]);for(const p of GK)ks.push(p[0])}
+  if(hi){for(const p of SK)ks.push(p[0]);for(const p of GK)ks.push(p[0]);for(const p of YK)ks.push(p[0])}else ks.push(nl*.12,nl*.35,nl*.7,nb*.5,tE+(1-tE)*.35,tE+(1-tE)*.7,.004,.996);
   const na=hi?26:6;for(const tw of TW){for(let i=0;i<=na;i++)ks.push(tw-Math.cos(Math.PI*i/na)*AR/l);ks.push(tw-(AR+.005)/l,tw+(AR+.005)/l)}
   const gap=hi?.007:.014,ts=ks.slice();
   for(let i=1;i<N;i++){const s=i/N,t=s-.6*Math.sin(2*Math.PI*s)/(2*Math.PI);
@@ -9103,7 +9145,7 @@ function makeBody(B,w,l,hi){
     if(s.gh){const g=[],n2=s.gh.length;for(const p of s.gh)g.push(put(p[0],p[1],s.t));for(let j=n2-2;j>=0;j--)g.push(put(-s.gh[j][0],s.gh[j][1],s.t));ghs.push(g)}else ghs.push(null);
   }
   const lo0=SEC[0].lo,segLo=q=>q<nL-1?lo0[q][2]:lo0[L-q-1][2];
-  const mLo=sg=>sg<=11?0:sg===12?(B.clad?3:0):3; // 0 paint 1 glass 2 trim 3 black
+  const mLo=sg=>sg; // 0 paint 3 black (and the cladding on the off-roaders)
   const fr=tm=>tm<B.tC+.014||(tm>B.tRF-.016&&tm<B.tRF+.008)||(tm>B.tRR-.008&&tm<B.tRR+.016)||tm>B.tD-.014;
   const mGh=(sg,tm)=>{const rf=tm>B.tRF+.008&&tm<B.tRR-.008;return sg<=1?(tm<sail||Math.abs(tm-B.tB)<.012?2:tm>B.tSG?0:1):sg===2?(tm>sail&&tm<B.tSG?2:0):sg===3?0:sg===4?(rf?0:2):(rf?0:fr(tm)?2:1)};
   for(let i=0;i<SEC.length-1;i++){
@@ -9255,6 +9297,9 @@ function bodyKit(st,w,l,o){
   const Z=bd.Z,S=bd.S,Gf=bd.Gf,yb=B.yb,tl=st==='tl',cop=st==='cop',mus=st==='muscle',pk=st==='pickup',nu=hi?6:3;
   const zF=t=>Z(t)+bd.bz(0,t),fz=(x,y)=>{const t=bd.depth(x,y,0);return Z(t)+bd.bz(x,t)},rz2=(x,y)=>{const t=bd.depth(x,y,1);return Z(t)+bd.bz(x,t)};
   const tA1=B.wf+bd.AR/l,tA2=B.wr-bd.AR/l; // the stretch between the wheel arches
+  if(hi&&['hyper','mid','gt3'].includes(st0))for(const sd of[-1,1]){ // mid-engine: a deep air intake carved into each flank ahead of the rear wheel
+    const u1=tA2-.012,u0=u1-.13*(4.6/l),y1=B.belt-.06,y0=Math.max(bd.hc+.02,B.belt-.36);
+    D('blk','s',[[u0+.04,y0+.02],[u1,y0],[u1,y1],[u0,y1]],5,3,.003,sd);D('grille','s',[[u0+.05,y0+.05],[u1-.012,y0+.035],[u1-.012,y1-.035],[u0+.025,y1-.03]],5,3,.0045,sd)}
   // a lamp's outline: corners [inner-bottom, outer-bottom, outer-top, inner-top] (x a fraction of the width); q(u0,u1,v0,v1) cuts a piece of it
   const qd=(c,sd)=>{const P=c.map(p=>[sd*w*p[0],p[1]]),f=(u,v)=>{const a0=lrp(P[0][0],P[1][0],u),a1=lrp(P[0][1],P[1][1],u),b0=lrp(P[3][0],P[2][0],u),b1=lrp(P[3][1],P[2][1],u);return[lrp(a0,b0,v),lrp(a1,b1,v)]};return(u0,u1,v0,v1)=>[f(u0,v0),f(u1,v0),f(u1,v1),f(u0,v1)]};
   const pt=(q,u,v)=>q(u,u,v,v)[0];
@@ -9367,10 +9412,6 @@ function bodyKit(st,w,l,o){
         else if(g==='J'){D('drl','f',hs(q,.03,.95,0,.008,.019),N,1,.0095,sd);D('drl','f',vs(q,.03,0,.85,.001,.012,sd),1,2,.0095,sd)}
         D('amber','f',q(.66,.8,.28,.66),2,1,.0075,sd);
         if(hi)D('hcov','f',q(0,1,0,1),N+2,3,.0135,sd);
-        const c1=v=>v;if(hi){ // the lamp wraps round the corner onto the wing: housing, chrome band, amber side marker, all under the clear cover
-          const y0=c1(Lp.c[1][1]),y1=c1(Lp.c[2][1]),t0=bd.depth(sd*w*.468,(y0+y1)/2,false)-.003,t1=t0+Math.min(.16,(y1-y0)*1.6)/l;
-          if(t0>0&&t0<.12){const Q=(a0,a1,b0,b1)=>[[lrp(t0,t1,a0),lrp(y0,y1,b0)],[lrp(t0,t1,a1),lrp(y0,y1,b0)+.006*(a1-a0)],[lrp(t0,t1,a1),lrp(y0,y1,b1)-.012*(a1-a0)],[lrp(t0,t1,a0),lrp(y0,y1,b1)]];
-            D('trim','s',Q(0,1,0,1),3,2,.005,sd);D('hlin','s',Q(0,.55,.62,.88),3,1,.0062,sd);D('amber','s',Q(.62,.9,.2,.46),2,1,.0068,sd)}}
       }
       if(st==='rally'){Pm('yel','cyl',[.15,.05,.15],[s(.27),yb+.25,fz(s(.27),yb+.25)-.03],[Math.PI/2,0,0]);Pm('blk','cyl',[.17,.06,.17],[s(.27),yb+.25,fz(s(.27),yb+.25)-.005],[Math.PI/2,0,0])}
     }
@@ -9472,7 +9513,7 @@ function bodyKit(st,w,l,o){
     if(cop)D('white','s',[[tA1+.015,yb+.06],[tA2-.015,yb+.06],[tA2-.015,S(tA2-.015)-.025],[tA1+.015,S(tA1+.015)-.025]],hi?10:5,4,.003,sd);
     // wheel tubs, so you cannot see through the arches
   }
-  for(const tw of[B.wf,B.wr])Pm('blk','box',[w*.84,bd.AR*.95,bd.AR*1.9],[0,bd.hc+bd.AR*.5,Z(tw)]);
+  for(const tw of[B.wf,B.wr]){const y0=bd.hc-bd.AR*.45,y1=Math.min(bd.hc+bd.AR*.975,bd.S(tw)-.03);Pm('blk','box',[w*.84,y1-y0,bd.AR*1.9],[0,(y0+y1)/2,Z(tw)])} // wheel-well liners, kept under the bonnet
   a.sg=[[-w/2,tY,l/2],[w/2,tY,l/2],[-w/2,ly,-l/2],[w/2,ly,-l/2]];
   // ---------------- top
   const tm=(B.tRF+B.tRR)/2,yT=bd.topAt(tm,0);
@@ -9654,11 +9695,13 @@ function addInterior(gp,c,w,M,box){
   const sw=new T.Group();sw.position.set(-w*.22,belt-.02,zc+.66);sw.rotation.x=.5;
   const ring=new T.Mesh(geo().torus,M.dash);ring.rotation.y=Math.PI/2;ring.scale.set(.85,.85,.85);sw.add(ring);
   const hub=new T.Mesh(G_HUB(),M.dash);sw.add(hub);sw.userData.keep=1;gp.add(sw);
-  const seat=(x,z,wd,k)=>{const cy=yb+.08+.27*k;box(M.seat,wd,.13,.5,x,cy,z);const b=box(M.seat,wd*.95,.6*k,.12,x,cy+.34*k,z+.27);b.rotation.x=.22;box(M.seat,wd*.5,.15*k,.1,x,cy+.72*k,z+.35)};
+  const rb=(m,sx,sy,sz,x,y,z)=>{const b=box(m,sx,sy,sz,x,y,z);b.geometry=G_RB();return b}; // padded, rounded cushions
+  const seat=(x,z,wd,k)=>{const cy=yb+.08+.27*k;rb(M.seat,wd,.13,.5,x,cy,z);const b=rb(M.seat,wd*.95,.6*k,.14,x,cy+.34*k,z+.27);b.rotation.x=.22;rb(M.seat,wd*.46,.17*k,.11,x,cy+.73*k,z+.36)};
   const fz=Math.min(zb-.05,zc+1.05);for(const sd of[-1,1])seat(sd*w*.22,fz,.5,k);
   if(zd-fz>1.15&&c.zr-fz>.8)seat(0,Math.min(fz+.95,zd-.55),w*.66,k*.9);
   box(M.int,w*c.rr*.82,.03,Math.max(.3,c.zr-c.zf),0,c.roof-.07,(c.zf+c.zr)/2); // headliner
 }
+let _rb=null;function G_RB(){if(!_rb){const g=new THREE.BoxGeometry(1,1,1,6,6,6),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)*2,y=p.getY(i)*2,z=p.getZ(i)*2,n=3.2,m=Math.max(Math.abs(x),Math.abs(y),Math.abs(z)),q=Math.pow(Math.abs(x)**n+Math.abs(y)**n+Math.abs(z)**n,1/n)||1;p.setXYZ(i,x/q*m/2,y/q*m/2,z/q*m/2)}g.computeVertexNormals();g.userData.shared=1;_rb=g}return _rb}
 let _hub=null;function G_HUB(){if(!_hub){_hub=new THREE.CylinderGeometry(.06,.07,.08,10).rotateX(Math.PI/2);_hub.userData.shared=1}return _hub}
 // a hit pushes a dent into the player's body where it landed (car-local metres)
 function addDent(lx,lz,k){

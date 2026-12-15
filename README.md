@@ -73,6 +73,12 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Car paint reflects the real surroundings (the mountains, a tree line, the dark road under the car) in a sharper reflection map; the lower body darkens toward the sills like a real car; smoother wheel arches and body on the detailed models.
 - Wild grass clumps with thin blades, seed heads and wildflowers; lusher and drier patches in the meadows; softer leaf edges on trees.
 
+**Car rebuild**
+- New body shells built the way cars are drawn. In side view the nose and tail are rounded: the bumper's leading edge sits low, the face rakes back into the bonnet and tucks under to the chin. In plan the ends taper and the wings swell over each wheel, with the doors pulled in between. In section the sides curve, widest just above the wheels and tucking in to the shoulder and under to the sill. The shoulder is a soft radius, and the bonnet and boot lid are domed.
+- Low cars get wings that rise above the bonnet over each wheel, so the bonnet runs down into a valley between them.
+- Each style has its own sculpting: round, low noses on the supercars; square, upright fronts on the muscle cars, pickups and 80s classics; boxy vans; high, short tails on the hatches. Mid-engined cars get air intakes carved into their flanks.
+- Rounded, padded seats and headrests behind the glass.
+
 **Car and world redesign**
 - Car bodies re-sculpted: real wheel gaps, swollen fenders with the doors tucked in, a sharp shoulder crease, a scooped door section and rocker, a raked nose.
 - Every car has its own face: lamp shape and size, projector lenses, LED running-light signatures (L, J, bar, ring), grille type and slats, intakes, bumpers, splitters, and its own tail lamps (wrap-round, full-width bar, round, vertical, ribbed), with glowing light guides.
