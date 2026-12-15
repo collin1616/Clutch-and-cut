@@ -15,6 +15,17 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - Clear-coat car paint in seven finishes, see-through glass with interiors, five rim styles and glowing brakes. Damage dents the body where you hit, and dirt builds up off-road.
 - 33 vehicles, from a kei car to a hypercar, including two motorbikes.
 
+**Realistic graphics update**
+- Car bodies: sharper shoulders, a feature line along each flank and a rocker crease, fenders that swell over the wheels, panel gaps and shut lines on the paint, black window seals and frit bands round the screens, orange-peel clear coat.
+- Car details: modelled tyres with tread and sidewall lettering, multi-spoke rims with lug nuts, drilled brake discs and calipers sized to the car, flush wheel fitment, squarer mirror housings, recessed door handles, projector headlights under clear covers, LED tail-light textures (light bars on modern cars), rear diffusers with fins (carbon fibre on sporty cars, with carbon wings), mesh grilles, a paw badge and a number plate on every car.
+- Every texture is generated in code: asphalt with stones and wear, gravel verges, meadow grass, bark, leaves, pine needles, palm fronds, tyre tread, brake discs, grilles and building facades.
+- Roads: detailed asphalt close up, slow light and dark patches so the surface never repeats, and gravel verges that slope down to the grass.
+- Nature: pines built from layered needle branches, broadleaf trees and bushes made of leaf cards that let light through, ribbed cacti, weathered boulders with lichen, and far trees drawn as baked look-alikes of the near ones. Colours are natural, with less saturation.
+- Buildings: four facade styles (glass offices, concrete flats, brick, ribbon windows) at real floor heights, with reflective glass, parapets, gravel roofs and windows that light up one by one at night in warm and cool tones.
+- Roadside: steel guardrail posts with spacer blocks, street lamps with real heads and lenses.
+- Sharper image: no constant lens fringing.
+- Lighter versions of the trees on Low and Medium, so phones keep their frame rate.
+
 **World**
 - 7 maps: Night, Day, Coast sunset, Neon city, Mountain pass (with tunnels), Desert and Snowy forest.
 - 7 weathers: Clear, Cloudy, Rain, Storm, Fog, Snow, and Changing, which blends from one weather to the next.
