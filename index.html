@@ -6658,10 +6658,20 @@ function update(dt){
     for(const sd of(car.bike?[0]:[-1,1]))smoke.push({x:P.x+sd*P.w*.45,z:P.z-P.l*.42,vx:rnd(-.8,.8)+sd*.5,vz:P.v*.5+rnd(-1,1),life:0,max:rnd(.7,1.4),r:rnd(.4,.8),du:1});
   if(smoke.length>300)smoke.splice(0,smoke.length-300);
   if(auto&&P.on&&P.gi>=2&&P.shT<=0){
-    const w=Math.abs(P.wc),up=P.thr>.85?car.lim-350:Math.min(car.lim-600,2600+P.thr*4600),dn=1400+P.thr*(car.lim*.3);
+    /* Floored, the box always picks the gear that makes the most power at this speed: it kicks straight down
+       (several gears at once if need be) and shifts up where the next gear pulls harder, or just before the limiter.
+       Lifting off holds the gear (no upshift the moment you let go); a part-throttle upshift to a cruising gear
+       only comes after 2.5 s off full throttle. */
+    const w=Math.abs(P.wc),wot=P.thr>.85||gasV()>.85,G=car.rat.length-1;if(wot)P.wotT=time;
+    const pw=r=>r*Math.max(car.min,car.pk-((r-car.rpk)/1000)**2*car.k)*(car.vtec&&r>car.vtec?1.12:1)*fiMult(car,r,P.boost||0),rg=g=>w*car.rat[g]/car.rat[P.gi];
     if((P.man>time||mHold)){if(P.gi>2&&w<1000)autoShift(P.gi-1)} // holding your gear: only drop one if the engine would lug
-    else if(P.gi<7&&w>up&&P.ae>.9&&P.thr>.6&&P.thr>=P.pthr-.001)autoShift(P.gi+1);
-    else if(P.gi>2&&w<dn&&w*car.rat[P.gi-1]/car.rat[P.gi]<car.lim-1200)autoShift(P.gi-1);
+    else if(wot){
+      const p0=pw(w);let bg=P.gi,bp=p0;
+      for(let g=2;g<=G;g++){if(g===P.gi)continue;const r=rg(g);if(r>Math.min(car.lim-450,car.lim*.9))continue;const p=pw(r);if(p>bp){bp=p;bg=g}}
+      if(bg<P.gi&&bp>p0*1.04&&time-(P.upT??-99)>1.2)autoShift(bg); // kickdown to the power gear (not straight after an upshift: wheelspin would make it hunt)
+      else if(P.gi<G&&P.ae>.9&&(w>car.lim-350||bg>P.gi&&bp>p0*1.03)){autoShift(P.gi+1);P.upT=time}}
+    else if(P.gi<G&&P.ae>.9&&(w>car.lim-150&&P.thr>.2||w>Math.min(car.lim-600,2600+P.thr*4600)&&P.thr>.6&&P.thr>=P.pthr-.001&&time-(P.wotT??-99)>2.5))autoShift(P.gi+1);
+    else if(P.gi>2&&w<1400+P.thr*(car.lim*.3)&&w*car.rat[P.gi-1]/car.rat[P.gi]<car.lim-1200)autoShift(P.gi-1);
   }
   if(P.thr>.7&&P.rpm>car.lim*.55)P.hiT=time;
   const vOn=!!car.vtec&&P.on&&P.thr>.6&&!P.launch&&P.rpm>(P.vtec?car.vtec-250:car.vtec);
