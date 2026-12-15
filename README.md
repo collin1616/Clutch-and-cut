@@ -58,6 +58,14 @@ The whole game was rebuilt to look and play like a console racing game, running 
 - **Instant replay**: the last 12 seconds, shown with cinematic cameras.
 - **Photo mode**: available from the in-game menu and from the showroom.
 
+**Visual upgrade**
+- Menus redesigned: a top bar with the paw logo and pill tabs, frosted-glass panels, new fonts (Chakra Petch for headings, Inter for text), glowing selection chips, car cards that lift on hover, a shining Drive button, and smooth entrance animations for every page, panel and results card.
+- Showroom turned into a photo studio: a dark cyclorama, softbox lighting, a polished concrete floor that reflects the car, a glossy turntable with an LED ring, standing light bars and drifting dust. The camera swoops in when the menu opens and eases between cars.
+- Driving screen: glass panels with a soft edge highlight, an accented score card, a bezel around the rear-view mirror, and score pop-ups that glow and bounce.
+- Fades between the menu and a run.
+- Streetscape: shopfronts on the ground floor of buildings (lit at night), cornices and rooftop air-con units, stair housings and water tanks, raised sidewalks with granite curbs in the city, street trees, and parking lots full of parked cars.
+- Car paint: crisper metallic reflections and a cleaner reflection of the horizon on the body.
+
 **Menus and settings**
 - 3D showroom, plus Garage, Tuning, Paint, Goals and Settings pages.
 - Settings cover per-effect switches, resolution, frame-rate cap, FPS counter, field of view, km/h or mph, separate volumes, steering sensitivity and button layout.
