@@ -406,7 +406,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <b>↓</b><span>Brake</span>
     <b>← →</b><span>Steer (hold). The road bends, so steer through the corners. The faster you go, the gentler the steering</span>
     <b>▲ ▼</b><span>Shift gears yourself, even in automatic (no clutch needed)</span>
-    <b>V</b><span>Camera: chase, far chase or cockpit</span>
+    <b>V</b><span>Camera: chase, far chase, hood, bumper or cockpit</span>
     <b>Esc</b><span>Menu (☰). Exit to menu leaves the run</span>
     <b>Drag</b><span>On a phone: touch the road and drag left or right to steer (or hold ◀ ▶); let go and the wheel straightens</span>\n    <b>Edge</b><span>Run wide onto the gravel and you lose grip and speed; hit the guardrail and you scrape along it</span>\n    <b>Pad</b><span>Gamepad: stick steers, triggers are gas and brake, bumpers shift, A nitrous, X clutch, Y camera, d-pad changes lane for you</span>\n    <b>F</b><span>Frame-rate counter on or off</span>
     <b>Slide</b><span>Spin the tires, then ← → steers the drift</span>
@@ -5563,7 +5563,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const FONT='"Chakra Petch",system-ui,sans-serif';
 
 let W,H,ppm=20,roadL=0,pY=0,tr;
-let R=null,view=['fp','far'].includes(store('cc-view'))?store('cc-view'):'chase';
+let R=null,view=['fp','far','hood','bump'].includes(store('cc-view'))?store('cc-view'):'chase';
 const AHEAD=190,BEHIND=30;
 let P,traffic=[],score=0,combo=1,comboT=0,pops=[],state='title',shake=0,time=0,overT=0,revT=0;
 let carI=+(store('cc-car')??(store('cc-career')?0:1));if(!CARS[carI])carI=0;car=build(carI);
@@ -5935,7 +5935,7 @@ function setMode(a){
 $('again').addEventListener('click',begin);
 addEventListener('contextmenu',e=>e.preventDefault());
 
-function begin(){if(!owns(carI)){needBuy();return}clearTimeout(thumbT);car=build(carI);if(thumbR){try{thumbR.r.dispose();thumbR.r.forceContextLoss()}catch(e){}thumbR=null}if(R){R.intro=view==='fp'?0:2.2;R.camW=undefined}clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';document.body.classList.remove('intitle');$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
+function begin(){if(!owns(carI)){needBuy();return}clearTimeout(thumbT);car=build(carI);if(thumbR){try{thumbR.r.dispose();thumbR.r.forceContextLoss()}catch(e){}thumbR=null}if(R){R.intro=view==='chase'||view==='far'?2.2:0;R.camW=undefined}clearOnc();applyMap();audioInit();setEngine();if(el){el.pause();el=null}fbInit();reset();state='play';document.body.classList.remove('intitle');$('title').hidden=true;$('over').hidden=true;$('buddy').hidden=false;
   mur={t:0,next:0,cd:{},spd100:false,vt:false};if(OFF()){say("Off-road! Hold ← → (or the arrow buttons) to steer anywhere. Dodge the rocks and trees!",1,true);return}say((car.bike?"Helmet on! I'm in your backpack. Tap Split (C) to ride between cars!":"Let's go! Hold ↑ for gas and ← → to steer. The road bends, so steer through the corners!")+(rain?' Rain makes it slippery, so brake early!':mapK==='coast'?' Ocean views!':''),1,true)}
 /* ---------- Murphy, corgi co-pilot ---------- */
 let mur={t:0,next:0,cd:{}},sayT=null;
@@ -11303,7 +11303,7 @@ function poseCar(m,c,isP,dt){
   const fl2=!isP&&c.flash>0&&Math.floor(time*8)%2; // the player's flash field is the exhaust-pop glow, not a headlight flash
   u.pool.visible=!!R.night;u.pool.material.opacity=fl2?.75:(isP?.5:.36);
   for(const s of u.hg){const kk=R.night?(fl2?2.2:1.1):.45;s.scale.set(kk,kk,1);s.material.opacity=R.night?.9:.5}
-  if(u.beams)for(const b of u.beams)b.visible=!!R.night&&gfxEff().pp>0&&view!=='fp';
+  if(u.beams)for(const b of u.beams)b.visible=!!R.night&&gfxEff().pp>0&&!['fp','hood','bump'].includes(view);
   if(!isP&&(c.dF||c.dR)&&!u.dented){u.dented=1;u.paint.color.multiplyScalar(.7);u.paint.roughness=.8}
 }
 // 3D picker thumbnails, rendered once per look
@@ -11690,12 +11690,12 @@ function render3D(dt){
     const ck=CKu.ck,cg=CKu.cabin;R.pmesh.updateMatrixWorld(true);
     R.hdX=(R.hdX||0)+(clamp(-(P.la||0)*.0016,-.022,.022)-(R.hdX||0))*Math.min(1,dt*5);R.hdZ=(R.hdZ||0)+(clamp(-(P.ax||0)*.0015,-.02,.02)-(R.hdZ||0))*Math.min(1,dt*5);
     const lt=keys.has('b')?Math.PI*.92:keys.has('z')?1.25:keys.has('x')?-1.25:0;R.lookA=(R.lookA||0)+(lt-(R.lookA||0))*Math.min(1,dt*7);
-    pos=cg.localToWorld(ck.eye.clone().add(new T.Vector3(R.hdX-Math.sin(R.lookA)*.05,0,R.hdZ)));
-    const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.07),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
+    pos=cg.localToWorld(ck.eye.clone().add(new T.Vector3(R.hdX-Math.sin(R.lookA)*.05-Math.sign(ck.eye.x)*.13,.15,R.hdZ-.1)));
+    const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.035),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
     /* the GPU bends the whole world, the car's own cabin included, along the road's hills and banking: bend the eye
        the same way, so it stays put in the seat (unbent, the dash rose into view on climbs and dropped on descents) */
     if(BEND.live){const a=pos.clone().addScaledVector(d,.5);bendV(pos);bendV(a);d.subVectors(a,pos).normalize()}
-    look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?80:62)+v*.04+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
+    look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?88:74)+v*.05+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
     if(ck.mir&&R.mir&&!ck.mirOn){ck.mirOn=1;const uv=ck.mir.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));ck.mir.material=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xd8dde2});
       /* the door mirrors show the same rear view, each its own side of it, mirrored (they were a flat black chrome from in here) */
       const gm=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xc8ced4}),pm=R.pmesh,inv=new T.Matrix4().copy(pm.matrixWorld).invert(),v=new T.Vector3();ck.sideM=[];
@@ -11703,6 +11703,20 @@ function render3D(dt){
         for(let i=0;i<ps.count;i++){v.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);lp.push(v.x,v.y);const b=bb[v.x<0?0:1];b[0]=Math.min(b[0],v.x);b[1]=Math.max(b[1],v.x);b[2]=Math.min(b[2],v.y);b[3]=Math.max(b[3],v.y)}
         const uva=[];for(let i=0;i<lp.length;i+=2){const L=lp[i]<0,b=bb[L?0:1],cx=(b[0]+b[1])/2,cy=(b[2]+b[3])/2;uva.push((L?.7:.3)-(lp[i]-cx)/Math.max(.01,b[1]-b[0])*.5,.55+(lp[i+1]-cy)/Math.max(.01,b[3]-b[2])*.6)}
         g.setAttribute('uv',new T.Float32BufferAttribute(uva,2));g.userData.shared=0;m.geometry=g;ck.sideM.push({m,orig:m.material,mat:gm})})}
+  }else if((view==='hood'||view==='bump')&&R.pmesh){ /* hood cam sits on the bonnet just ahead of the windscreen, bumper cam low on the nose; both ride in the car's own frame */
+    const pm=R.pmesh;pm.updateMatrixWorld(true);
+    if(pm.userData.hcK!==pm.uuid){ // measure this car once: length and how high the bonnet is
+      const inv=new T.Matrix4().copy(pm.matrixWorld).invert(),q=new T.Vector3();let zmin=1e9,zmax=-1e9,ymin=1e9;const pts=[];
+      pm.traverse(m=>{if(!m.isMesh||!m.geometry||!m.geometry.attributes.position)return;const ps=m.geometry.attributes.position,st=Math.max(1,Math.floor(ps.count/400));
+        for(let i=0;i<ps.count;i+=st){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);if(Math.abs(q.x)>3||Math.abs(q.z)>8)continue;pts.push(q.x,q.y,q.z);zmin=Math.min(zmin,q.z);zmax=Math.max(zmax,q.z);ymin=Math.min(ymin,q.y)}});
+      const L=Math.max(1,zmax-zmin);let hy=ymin+.9;for(let i=0;i<pts.length;i+=3)if(pts[i+2]<zmin+L*.32&&pts[i+2]>zmin+L*.06&&Math.abs(pts[i])<.6)hy=Math.max(hy,pts[i+1]);
+      pm.userData.hc={zf:zmin,L,hy:Math.min(hy,ymin+1.6),y0:ymin};pm.userData.hcK=pm.uuid}
+    const hc=pm.userData.hc,hd=view==='hood';
+    const e=hd?new T.Vector3(0,hc.hy+(bike?.5:.38),hc.zf+hc.L*(bike?.5:.36)):new T.Vector3(0,hc.y0+(bike?.7:.42),hc.zf-.12);
+    pos=pm.localToWorld(e.clone());const a=pm.localToWorld(e.clone().add(new T.Vector3(0,hd?-.025:-.005,-1)));
+    if(BEND.live){bendV(pos);bendV(a)}
+    const d=a.sub(pos).normalize();look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?82:hd?68:72)+v*.06+SET.fov*.6;
+    R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
   }else if(view==='fp'){
     const ue=bike&&R.pmesh.userData.eye,yaw=(P.yaw||0)+(P.hd||0),c=Math.cos(yaw),s=Math.sin(yaw),sx=bike?0:-.36*P.w,sz=ue?ue[1]:bike?-.22:.05*P.l,seat=((car.cls||car.draw)==='pickup'?1.72:(car.cls||car.draw)==='suv'?1.48:1.14)+(car.lift||0);
     const hy=(bike?(ue?ue[0]:1.46)+Math.max(0,Math.sin(R.pmesh.userData.pitch))*1.2:seat)+P.y+(car.ride||0);
@@ -11751,8 +11765,9 @@ function render3D(dt){
   cam.lookAt(R.camLook);
   if(view==='fp'&&bike)cam.rotateZ(R.pmesh.userData.roll);
   else if(view==='fp')cam.rotateZ(R.pmesh.userData.roll*(CKu?1:.6));
+  else if(view==='hood'||view==='bump'){}
   else cam.rotateZ(clamp(-(P.la||0)*.0022,-.035,.035));
-  {const nr=view==='fp'&&state!=='replay'&&state!=='photo'?.03:.22; // in the cockpit the pillars, wheel and headrest are within a hand's width of the eye: a short near plane so they are never clipped open
+  {const nr=view==='fp'&&state!=='replay'&&state!=='photo'?.03:(view==='hood'||view==='bump')?.08:.22; // in the cockpit the pillars, wheel and headrest are within a hand's width of the eye: a short near plane so they are never clipped open
    if(cam.near!==nr){cam.near=nr;cam.updateProjectionMatrix()}}
   if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix()}
   if(R.spot.castShadow)R.rd.shadowMap.needsUpdate=true;
@@ -11805,8 +11820,8 @@ function drawCluster(){ // the cockpit instruments: speedometer, tachometer, gea
   t.needsUpdate=true;
 }
 function clearOnc(){if(!R)return;for(const o of R.onc)freeMesh(o.m);R.onc.length=0}
-function setView(v){view=v;store('cc-view',v);$('view').firstChild.textContent=v==='fp'?'Cockpit ':v==='far'?'Far ':'Chase ';if(R){R.camW=undefined;if(v==='fp')R.camPos.set(0,1.1,0)}}
-function cycleView(){setView(view==='chase'?'far':view==='far'?'fp':'chase')} // V: chase, far chase, cockpit
+function setView(v){view=v;store('cc-view',v);$('view').firstChild.textContent=v==='fp'?'Cockpit ':v==='far'?'Far ':v==='hood'?'Hood ':v==='bump'?'Bumper ':'Chase ';if(R){R.camW=undefined;if(v==='fp')R.camPos.set(0,1.1,0)}}
+function cycleView(){setView(view==='chase'?'far':view==='far'?'hood':view==='hood'?'bump':view==='bump'?'fp':'chase')} // V: chase, far chase, hood, bumper, cockpit
 
 let lastF=performance.now();
 function frame(){
