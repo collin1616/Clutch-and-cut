@@ -29,7 +29,7 @@ button.on small{color:#fff}
 .lanes{display:flex;gap:8px}
 .gear{width:clamp(38px,11vw,60px);height:clamp(40px,10vw,48px);font-size:18px}
 #side{position:fixed;right:14px;display:flex;gap:6px}
-#side button{height:44px;padding:0 12px;font-size:13px;flex-direction:row}
+#side button{height:34px;padding:0 10px;font-size:12px;flex-direction:row}
 #eng.on{animation:pulse .8s infinite alternate}
 @keyframes pulse{to{background:#7a1d10}}
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,7,.7);padding:16px;overflow:auto}
@@ -106,7 +106,7 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 10px;color:var(--a
 .lane{width:clamp(72px,17vw,132px);height:clamp(88px,24vw,124px);font-size:40px;border-radius:18px}
 @media (orientation:portrait){#pad>.mid{flex:1 1 0;min-width:0}.lanes .lane{flex:1 1 0;width:auto;max-width:150px}} /* portrait: the steering buttons take all the room between the gears and the pedals */
 #side #eng{display:none}#side #eng.on{display:flex}
-#side #menuB{width:44px;padding:0;font-size:20px;background:rgba(16,20,28,.5)}
+#side #menuB{width:34px;padding:0;font-size:16px;background:rgba(16,20,28,.5)}
 #menuP{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-wrap:wrap;justify-content:center;gap:8px;width:min(330px,calc(100vw - 24px));background:rgba(10,13,16,.9);border:1px solid #2c3a34;border-radius:16px;padding:12px;z-index:5}
 #side.open #menuP{display:flex}#menuP button{flex:1 1 40%}#menuP #exitB{flex-basis:100%;background:rgba(255,77,46,.85);border-color:#ff4d2e;color:#fff}
 .goals{margin:0 0 12px;font-size:14px;color:#cfd6df}.goals .gl{color:#8f98a6;font-size:12px;margin:0 0 3px}.goals .gi{padding:2px 0}
@@ -279,7 +279,7 @@ h1{font-family:var(--disp);font-style:italic;letter-spacing:.02em;background:lin
 #side button{background:linear-gradient(180deg,rgba(34,40,50,.6),rgba(10,13,18,.66));border:1px solid rgba(255,255,255,.15);border-radius:13px;box-shadow:0 6px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.1)}
 #menuP{background:linear-gradient(180deg,rgba(28,33,42,.94),rgba(10,13,18,.96));border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--sh),inset 0 1px 0 rgba(255,255,255,.07)}
 #side.open #menuP{animation:popIn .3s var(--ease)}@keyframes popIn{from{opacity:0;transform:translate(-50%,-46%) scale(.95)}}
-#side #menuP button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-size:13.5px;box-shadow:none}
+#side #menuP button{height:38px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-size:13.5px;box-shadow:none}
 #side #menuP #exitB{background:linear-gradient(180deg,#ff6c46,#e3341c);border-color:rgba(255,150,120,.6)}
 #say{background:linear-gradient(180deg,#fff,#eef1f5);box-shadow:0 8px 20px rgba(0,0,0,.35);font-family:var(--ui)}
 #fps{font-family:var(--ui)}
@@ -319,7 +319,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas><div id="fade"></div>
 
-<div id="side"><button id="holdB" tabindex="-1" aria-label="Gear hold">D</button><button id="eng" tabindex="-1">Engine <small>I</small></button><button id="menuB" tabindex="-1" aria-label="Menu">☰</button><div id="menuP"><button id="mute" tabindex="-1">Sound <small>M</small></button><button id="mode" tabindex="-1">Manual <small>T</small></button><button id="view" tabindex="-1">Chase <small>V</small></button><button id="padB" tabindex="-1">Buttons</button><button id="photoB" tabindex="-1">Photo mode <small>P</small></button><button id="exitB" tabindex="-1">Exit to menu <small>Esc</small></button><button id="menuX" tabindex="-1">Close</button></div></div>
+<div id="side"><button id="holdB" tabindex="-1" aria-label="Gear hold">D</button><button id="eng" tabindex="-1">Engine <small>I</small></button><button id="menuB" tabindex="-1" aria-label="Menu">☰</button><div id="menuP"><button id="mute" tabindex="-1">Sound <small>M</small></button><button id="mode" tabindex="-1">Manual <small>T</small></button><button id="tcB" tabindex="-1">Traction <small>Y</small></button><button id="view" tabindex="-1">Chase <small>V</small></button><button id="padB" tabindex="-1">Buttons</button><button id="photoB" tabindex="-1">Photo mode <small>P</small></button><button id="exitB" tabindex="-1">Exit to menu <small>Esc</small></button><button id="menuX" tabindex="-1">Close</button></div></div>
 
 <div id="pad">
   <div class="grp">
@@ -5664,6 +5664,7 @@ addEventListener('keydown',e=>{
   else if(k==='p')photoOn();
   else if(k==='m')toggleMute();
   else if(k==='t')setMode(!auto);
+  else if(k==='y')toggleTC();
   else if(k==='c')split();
   else if(k==='h')horn();
   else if(k==='v')cycleView();
@@ -5814,7 +5815,7 @@ function buildOpts(){
   $('aids').innerHTML=[['abs',AS.abs,'ABS',AS.abs?'on':'off'],['tc',AS.tc!=='off','Traction',AS.tc==='auto'?'auto gearbox':AS.tc],['esc',AS.esc,'Stability',AS.esc?'on':'off']]
     .map(([k,on,n,sm])=>`<button class="chip${on?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${sm}</small></button>`).join('');
   for(const b of $('aids').children)b.onclick=()=>{const k=b.dataset.k;if(k==='abs'){AS.abs=!AS.abs;store('cc-abs',AS.abs?'1':'0')}
-    else if(k==='esc'){AS.esc=!AS.esc;store('cc-esc',AS.esc?'1':'0')}else{AS.tc=AS.tc==='auto'?'on':AS.tc==='on'?'off':'auto';store('cc-tc',AS.tc)}buildOpts()};
+    else if(k==='esc'){AS.esc=!AS.esc;store('cc-esc',AS.esc?'1':'0')}else{AS.tc=AS.tc==='auto'?'on':AS.tc==='on'?'off':'auto';store('cc-tc',AS.tc)}buildOpts();tcLbl()};
   $('todc').innerHTML=[['map','Map default'],['cycle','Day & night'],['real','Real time']].map(([k,n])=>`<button class="chip${k===TOD.mode?' sel':''}" data-k="${k}" tabindex="-1">${n}</button>`).join('');
   for(const b of $('todc').children)b.onclick=()=>{TOD.h=todHour();TOD.mode=b.dataset.k;store('cc-todm',TOD.mode);applyMap();buildOpts()};
   $('todr').value=todHour();$('todv').textContent=hhmm(todHour());
@@ -5925,10 +5926,13 @@ $('tdone').addEventListener('click',()=>page('garage'));$('tdone2').addEventList
 $('treset').addEventListener('click',()=>{tPend=null;store('cc-tune-'+carI,JSON.stringify({paint:getTune(carI).paint}));car=build(carI);drawTune();buildPicks()});
 $('mode').addEventListener('pointerdown',e=>{e.preventDefault();setMode(!auto)});
 $('tmode').addEventListener('click',()=>setMode(!auto));
+function toggleTC(){AS.tc=tcOn()?'off':'on';store('cc-tc',AS.tc);tcLbl();if(typeof buildOpts==='function')buildOpts();if(typeof pop==='function'&&state==='play')pop('Traction control '+(tcOn()?'ON':'OFF'),tcOn()?'#7cf0a0':'#ffd23a')}
+function tcLbl(){const b=$('tcB');try{tcOn()}catch(e){return}if(b)b.firstChild.textContent='Traction: '+(tcOn()?'on ':'off ')}
+$('tcB').addEventListener('pointerdown',e=>{e.preventDefault();toggleTC()});
 function setMode(a){
   auto=a;store('cc-auto',a?'1':'0');
   $('mode').firstChild.textContent=a?'Auto ':'Manual ';$('tmode').textContent='Gearbox: '+(a?'automatic':'manual');
-  $('clutch').classList.toggle('dim',a);document.body.classList.toggle('man',!a);placeBuddy();
+  $('clutch').classList.toggle('dim',a);tcLbl();document.body.classList.toggle('man',!a);placeBuddy();
   if(P){P.shT=0;P.shTo=0;P.clutch=0;if(a&&!P.on&&P.gi>=2)P.gi=1}
   if(state==='play')pop(a?'Automatic':'Manual','#fff');
 }
@@ -6206,9 +6210,15 @@ function upTraffic(dt){
       }else{
         if(jump&&!race.jmp){race.jmp=1;say(pick(['They jumped the start! Cheaters!','Hey! They went early!']),1,true,'rjmp',5)}
         const lead=c.z>P.z,pl=laneOf(P.x),behindP=!lead&&Math.abs(c.x-P.x)<1.6&&P.z-c.z>4&&P.z-c.z<35;
-        let band=1+clamp((P.z-c.z)/250,-.02,.15)+(behindP?.06:0); // a little rubber band, plus your slipstream
-        const wnt=Math.min(c.rTop*band,cornerV(c.z,c.v,15+c.rG*.4,10)); // carries real speed through bends, braking late for them
+        // they watch what YOUR car really does (mods, NOS, everything) and their car is always at least that fast
+        const pv=Math.max(0,P.v);race.pa=(race.pa||0)+(((pv-(race.pv0??pv))/Math.max(dt,1e-3))-(race.pa||0))*Math.min(1,dt*4);race.pv0=pv;
+        race.pk=Math.max(race.pk||0,pv);c.rTop=Math.max(c.rTop,race.pk*1.07,pv*1.08);
+        const gapB=P.z-c.z; // > 0: you're ahead of them
+        let band=1+clamp(gapB/150,-.02,.35)+(behindP?.08:0); // a strong rubber band, plus your slipstream
+        let wnt=Math.min(c.rTop*band,cornerV(c.z,c.v,22+c.rG*.5,14)); // carries real speed through bends, braking late for them
+        if(gapB>0)wnt=Math.max(wnt,pv*(1.04+clamp(gapB/200,0,.3))); // if you can take this bit that fast, so can they
         a=Math.min(c.rG,c.rP/(car.mass*Math.max(c.v,4)))*band-(car.cd||.42)*c.v*c.v/car.mass;
+        if(gapB>-5)a=Math.max(a,race.pa*1.1+clamp(gapB*.15,0,8)); // they pull at least as hard as you do, more when you're ahead
         a*=1+B.form; // some days they're just quicker
         // nitrous: they hit it when they're behind or on a long straight, once or twice a race
         if(B.nos>0&&!(B.nosT>0)&&time>race.goT+2&&(!lead||Math.random()<dt*.15)&&Math.random()<dt*.6){B.nosT=rnd(2,3.5);B.nos--;if(Math.abs(c.z-P.z)<120)say(pick(['They just hit the nitrous!','Whoa, they have NOS!']),1,true,'rnos',6)}
@@ -6217,11 +6227,12 @@ function upTraffic(dt){
         B.push-=dt;if(B.push<-rnd(6,14)){B.push=rnd(2,4);B.pm=Math.random()<.8+.15*B.agg?rnd(1.05,1.15):rnd(.95,.99)}
         if(B.push>0)a*=B.pm;
         if(c.v>wnt*(B.nosT>0?1.12:1))a=Math.min(a,(wnt*(B.nosT>0?1.12:1)-c.v)*1.5);
+        if(gapB>0&&c.v<pv*1.02)a=Math.max(a,(pv*1.05-c.v)*2); // never let you simply drive away
         // a person shifts gears (and now and then fluffs one), and sometimes lifts for no good reason
         if(c.gr<5&&c.v>c.rTop*[.3,.45,.6,.74,.87][c.gr]){c.gr++;const miss=Math.random()<B.miss*.5;c.shT=B.shift*(miss?2:.4);if(miss&&Math.abs(c.z-P.z)<80)say(pick(['They missed a shift!','Ha, they fumbled a gear!']),0,true,'rmiss',8)}
         c.nxL-=dt;if(c.nxL<=0){c.nxL=rnd(9,20);if(Math.random()<B.nerve*.25)c.lf=rnd(.15,.35);if(Math.random()<B.risk*2)c.late=rnd(.3,.8)} // a look at the mirror at the wrong moment
-        if(c.shT>0){c.shT-=dt;a=Math.min(a,.3)}
-        if(c.lf>0){c.lf-=dt;a=Math.min(a,a*.4)} // a brief lift off the gas, not a brake
+        if(c.shT>0){c.shT-=dt;if(gapB<0)a=Math.min(a,.3)}
+        if(c.lf>0){c.lf-=dt;if(gapB<0)a=Math.min(a,a*.4)} // a brief lift off the gas, not a brake
         // pick a lane the way a player does: look for the most room, cut through gaps, block you, draft you
         if(c.cd<=0&&Math.abs(c.x-c.tx)<.5){
           c.cd=rnd(.2,.5)*(1.3-B.agg);
@@ -6249,7 +6260,7 @@ function upTraffic(dt){
         if(!(c.late>0)&&need>2.5+2.5*B.agg)a=Math.min(a,-need*1.1); // brakes late, only as much as it takes
         if(gap<(c.late>0?.6:1.4)+c.v*(c.late>0?.03:.06))a=Math.min(a,cl>0?-9:0); // too close: hard brake only while still closing in
       }
-      a=clamp(a,-10,10);c.ra=(c.ra||0)+clamp(a-(c.ra||0),-(c.late>0?30:160)*dt,30*dt);a=c.ra; // no instant jumps in acceleration
+      a=clamp(a,-10,go?40:10);c.ra=(c.ra||0)+clamp(a-(c.ra||0),-(c.late>0?30:160)*dt,(go?80:30)*dt);a=c.ra; // no instant jumps in acceleration
       c.v=Math.max(0,c.v+a*dt);c.brake=a<-1;c.z+=c.v*dt;c.flash=Math.max(0,c.flash-dt);c.sig=0;
       {const w0=3.2+.9*B.agg,al=clamp(w0*w0*(c.tx-c.x)-2*w0*(c.lv||0),-9-4*B.agg,9+4*B.agg);c.lv=clamp((c.lv||0)+al*dt,-5-1.5*B.agg,5+1.5*B.agg);c.x+=c.lv*dt}
       continue;
@@ -6363,7 +6374,7 @@ function rivalBuild(st){
   const hp=s0.hp*rl*rnd(.9,1.1),pf=hp/st.hp,mods=[];
   if(rl>1.15)mods.push(Math.random()<.5?'turbo':'supercharger');if(rl>1.05)mods.push('ECU tune');if(rl>1.5)mods.push('built engine');
   const susp=Math.random()<.3+.25*(lvl-1);if(susp)mods.push('coilovers');const nos=Math.random()<.1+.2*(lvl-1)+(D.n==='Hothead'?.2:0);if(nos)mods.push('nitrous');
-  const top=clamp(st.top/3.6*Math.cbrt(pf)*rnd(1.06,1.15),38,118),p=hp*745.7*1.05,g=car.grip*9.81*(car.drive==='A'?.82:.72)*(susp?rnd(1.05,1.15):rnd(1,1.08));
+  const top=clamp(st.top/3.6*Math.cbrt(pf)*rnd(1.06,1.15),38,250),p=hp*745.7*1.05,g=car.grip*9.81*(car.drive==='A'?.82:.72)*(susp?rnd(1.05,1.15):rnd(1,1.08));
   const desc=(mods.length?'with '+mods.join(', '):'in a bone-stock car')+' (~'+Math.round(hp)+' hp)';
   return {name:RNAMES[Math.floor(Math.random()*RNAMES.length)],d:D,top,p,g,nos,hp,desc};
 }
@@ -6523,7 +6534,7 @@ const pac=(s,S)=>Math.sign(s)*pacR(Math.min(Math.abs(s),3),S)/S.pk;   // normali
 function surfNow(){if(!OFF())return P&&P.sh?SURF.verge:SURF.asphalt;const k=MAPS[mapK].kind;return k==='desert'?SURF.sand:k==='snow'?SURF.snow:SURF.dirt}
 // driver aids (saved): ABS on/off, traction control auto (only with the automatic gearbox) / on / off, stability on/off
 const AS={abs:store('cc-abs')!=='0',tc:['auto','on','off'].includes(store('cc-tc'))?store('cc-tc'):'auto',esc:store('cc-esc')==='1'};
-const tcOn=()=>AS.tc==='on'||(AS.tc==='auto'&&auto);
+const tcOn=()=>AS.tc==='on'||(AS.tc==='auto'&&auto);tcLbl();
 // tyre compounds: [cold below, hot above] in C, and how fast they wear (drift, street, sport, slick)
 const TCMP=[[35,95,.6],[40,100,1],[50,105,1.3],[70,115,1.8]];
 function ambT(){const m=MAPS[mapK];return (m.kind==='desert'?36:m.snowy?-4:m.night?14:22)-12*WX.cur.wet-22*WX.cur.snow}
@@ -9083,12 +9094,12 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
 function applyMap(){
   if(!R)return;wxSync();const G0=gfxEff(),m=mapEff(),T=THREE,Wc=WX.cur,wk=Wc.wet,ck=Math.max(Wc.cloud,wk),fk=Wc.fog,sk=Wc.snow,wet=wk>.5,MK=m.kind||'',snowC=Math.max(m.snowy?1:0,sk);R.wxK={wk,ck,fk,sk,snowC,MK};
   R.night=m.night;R.nightK=m.nightK;R.tod=m;R.todSun=m.sunDir;
-  const fc=new T.Color(m.fog[0]);fc.lerp(new T.Color(m.night?0x0c1016:0x7d8794),.72*Math.max(wk,ck*.55,sk*.7));if(fk>0)fc.lerp(new T.Color(m.night?0x12161c:0xaab1b9),fk*.8);if(MK==='city'&&m.nightK>.5)fc.lerp(new T.Color(0x1c1230),.45);if(MK==='desert')fc.lerp(new T.Color(0xd9c7a4),.35*(1-m.nightK));
+  const fc=new T.Color(m.fog[0]);fc.lerp(new T.Color(0x03050a),.6*m.nightK);fc.lerp(new T.Color(m.night?0x0c1016:0x7d8794),.72*Math.max(wk,ck*.55,sk*.7));if(fk>0)fc.lerp(new T.Color(m.night?0x12161c:0xaab1b9),fk*.8);if(MK==='city'&&m.nightK>.5)fc.lerp(new T.Color(0x1c1230),.45);if(MK==='desert')fc.lerp(new T.Color(0xd9c7a4),.35*(1-m.nightK));
   R.sc.background=R.skyRT.texture;R.skyFull=1;R.sc.fog.color.copy(fc);{const vk=G0.view||1;R.sc.fog.near=m.fog[1]*vk*(1-.5*Math.max(wk,sk*.7))*(1-.85*fk);R.sc.fog.far=Math.min(1380,m.fog[2]*vk*(1-.45*Math.max(wk,sk*.6))*(1-.78*fk)*(MK==='desert'?1.25:1))}
-  R.hemi.color.set(m.hemi[0]);R.hemi.groundColor.set(m.hemi[1]);R.hemiC=R.hemi.color.clone();R.hemiG=R.hemi.groundColor.clone();R.hemi.intensity=R.hemiI=Math.PI*m.hemi[2]**1.6*(1-.25*Math.max(wk,ck*.6))*(1+.25*snowC*(1-m.nightK))*(m.night?2:1.05);
+  R.hemi.color.set(m.hemi[0]);R.hemi.groundColor.set(m.hemi[1]);R.hemiC=R.hemi.color.clone();R.hemiG=R.hemi.groundColor.clone();R.hemi.intensity=R.hemiI=Math.PI*m.hemi[2]**1.6*(1-.25*Math.max(wk,ck*.6))*(1+.25*snowC*(1-m.nightK))*(m.night?2:1.05)*(1-.65*m.nightK); // real night: the ambient light falls away, headlights and lamps do the work
   R.sun.color.set(m.sun[0]);R.sun.intensity=R.sunI=Math.PI*m.sun[1]**1.8*(1-.75*Math.max(wk,ck*.85,fk*.6))*m.lk;R.sun.position.set(...m.sunPos);R.sunDir=new T.Vector3(...m.sunPos).normalize();
   const G=gfxEff();R.sun.castShadow=G.sh>0&&m.el>1.5&&ck<.7&&fk<.6;R.bshd.visible=!R.sun.castShadow;R.M.shadow.opacity=R.sun.castShadow?.6:.8;
-  R.rd.toneMappingExposure=R.pp.exp=R.expI=m.exp*(1-.05*wk)*(1-.14*snowC*(1-m.nightK));R.skl.rotation.y=R.skw.rotation.y=m.skyR||0;
+  R.rd.toneMappingExposure=R.pp.exp=R.expI=m.exp*(1-.05*wk)*(1-.35*m.nightK)*(1-.14*snowC*(1-m.nightK));R.skl.rotation.y=R.skw.rotation.y=m.skyR||0;
   // bloom threshold and strength in HDR, colour grade from the time-of-day LUTs
   Object.assign(R.pp.set,{th:.55+m.bl[0]*.6-.05*wk,bs:m.bl[1]*.11*(1+.25*wk)*(MK==='city'?1.5:1),sat:.9*(1-.08*Math.max(wk,ck*.5,fk))*(MK==='city'?1.1:1),con:1,tint:[1,1,1],vig:G.pp>1?.42:.35});R.pp.lut=m.lut;
   { // sky, haze and sun shafts
