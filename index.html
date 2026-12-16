@@ -5982,7 +5982,7 @@ function steerTick(dt){
   if(!P)return;
   const kL=keys.has('a')||keys.has('arrowleft')||hold.ll,kR=keys.has('d')||keys.has('arrowright')||hold.lr,dig=(kR?1:0)-(kL?1:0);
   let an=null;if(swp&&swp.drag)an=clamp(swp.dx/(STEER.dragPx/SET.sens),-1,1);if(GP.x)an=GP.x;
-  if((dig||an&&Math.abs(an)>.2)&&P.asT>0)P.asT=0; // the driver takes over from an assisted lane change
+  if((dig||an&&Math.abs(an)>.2)&&P.asT>0&&!P.spl)P.asT=0; // the driver takes over from an assisted lane change
   if(dig){const r=(STEER.rise+(STEER.riseFast-STEER.rise)*clamp(Math.abs(P.v)/40,0,1))*SET.sens+(P.si*dig<0?STEER.ret:0);P.si=clamp(P.si+dig*r*dt,-1,1)}
   else if(an!==null)P.si+=(an-P.si)*Math.min(1,dt*48);
   else{const d=STEER.ret*dt;P.si=Math.abs(P.si)<=d?0:P.si-Math.sign(P.si)*d}
@@ -6004,7 +6004,7 @@ function lane(d){
   if(OFF())return;
   // the bike's lane index counts half lanes: ← → still jump a whole lane (from the line, to the next lane)
   const n=P.lane+(car.split&&P.lane%2===0?2*d:d);if(n<0||n>laneMax())return;
-  P.lane=n;P.tx=laneX(n);P.lcPend=true;P.lastD=d;P.asT=2.2;if(P.drift>.2)P.dDir=d;
+  P.lane=n;P.tx=laneX(n);P.lcPend=true;P.lastD=d;P.asT=2.2;P.spl=0;if(P.drift>.2)P.dDir=d;
 }
 let hornT=0;
 function horn(){ // honk: the car ahead in our lane usually moves over. Some drivers get mad instead.
@@ -6020,7 +6020,7 @@ function split(){ // bike: hop onto the line between lanes, or back off it
   if(!car.split)return;let n;
   if(P.lane%2===0){const d=P.lastD||-1;n=P.lane+d;if(n<0||n>laneMax())n=P.lane-d}
   else n=P.lane-(P.lastD||1);
-  if(n<0||n>laneMax())return;P.lane=n;P.tx=laneX(n);P.lcPend=true;P.asT=2.2;
+  if(n<0||n>laneMax())return;P.lane=n;P.tx=laneX(n);P.lcPend=true;P.asT=3;P.spl=1;
 }
 function canShift(to){
   if(to===0&&P.v>1.5){pop('Too fast for reverse','#ff4d2e');grind();return false}
@@ -6663,7 +6663,7 @@ function sim(dt){
     if(P.asT>0){ // assisted lane change (gamepad d-pad): steer to the lane, plus what the bend needs
       const kp=(4+Math.min(av,35)*.055)*lat,vmL=Math.min(av*.85,4.5+av*.26),lvD=clamp((P.tx-P.x-(P.lv||0)*.08)*kp,-vmL,vmL),hdD=Math.asin(clamp(lvD/va,-.9,.9));
       sT=clamp(Math.atan((hdD-hd)*(6.6+lat)*ine*WB/Math.max(av,1.5))+Math.atan(kap*WB),-sMax,sMax);
-      P.asT-=dt;if(Math.abs(P.x-P.tx)<.2&&Math.abs(hd)<.03)P.asT=0;
+      P.asT-=dt;if(Math.abs(P.x-P.tx)<.2&&Math.abs(hd)<.03)P.asT=0;if(!(P.asT>0))P.spl=0;
     }else{ // the driver's wheel: less lock at speed, and at speed full lock asks for about the grip the tyres have
       const si=P.si||0,siE=si*(1-STEER.prog+STEER.prog*Math.abs(si)),ayR=9.81*car.grip*1.9*lat*(car.bike?1.05:1)*(SU.mu||1)*(1-.18*WX.cur.wet-.3*WX.cur.snow);
       sT=siE*Math.min(STEER.lock*(car.bike?.8:1)/(1+(av/STEER.vRef)**2),Math.atan(STEER.gripUse*ayR*WB/Math.max(av*av,1)));P.tx=P.x+si*3}
@@ -11774,7 +11774,7 @@ function render3D(dt){
   if(shake){cam.position.x+=(Math.random()-.5)*shake*.025;cam.position.y+=(Math.random()-.5)*shake*.02}
   cam.position.y+=Math.sin(time*41)*.0035*Math.min(1,v/45)+Math.sin(time*23)*.002*Math.min(1,v/45); // road vibration
   cam.lookAt(R.camLook);
-  if(view==='fp'&&bike)cam.rotateZ(R.pmesh.userData.roll);
+  if(view==='fp'&&bike)cam.rotateZ(R.pmesh.userData.roll*.35); // a rider keeps their head far more level than the bike leans
   else if(view==='fp')cam.rotateZ(R.pmesh.userData.roll*(CKu?1:.6));
   else if(view==='hood'||view==='bump'){}
   else cam.rotateZ(clamp(-(P.la||0)*.0022,-.035,.035));
