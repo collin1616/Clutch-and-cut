@@ -11947,55 +11947,108 @@ function engineNorm(sr,cfg){
   for(let b=0;b<N;b++){const f=b/N,rpm=900+(lim-900)*Math.min(1,f*1.3);e.render(o,rpm,1,true,false);if(b>6)for(let i=0;i<512;i++){const v=Math.abs(o[i]);if(v>pk)pk=v}}
   return .42*(cfg.loud||1)/pk;
 }
+/* Real-recording V8 (the author's own car): an idle recording and a rev recording, each cut into its exhaust
+   pulses. To play rpm r, pulses are taken in recorded order from the part of a recording that was at r and laid
+   down at r's firing times (keeping the engine's real uneven rhythm), so at the recording's own rpm it plays back
+   unchanged. Idle recording near idle, rev recording from ~2600 rpm; coasting uses the idle burble sped up. */
+function makeSampEngine(sr,D){
+  const mkB=b=>({x:b.x,m:b.m.map(s=>s*b.sr),rpm:b.rpm,rms:b.rms,k:b.sr/sr,j:2,c:0});
+  const IB=mkB(D.idle),RB=mkB(D.rev),N=16384,MK=N-1,acc=new Float32Array(N),wac=new Float32Array(N),gb=new Float32Array(4096);
+  const ka=a=>1-Math.pow(1-a,44100/sr); // a smoothing step tuned at 44.1 kHz, at this rate
+  let pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,dcy=0;
+  function seek(B,r){
+    if(++B.c%8)return; // finish the engine cycle first, so the cylinder pattern never breaks
+    if(Math.abs(B.rpm[B.j]-r)<=Math.max(120,r*.06))return;
+    const tol=Math.max(150,r*.05);let best=-1,bd=1e9,nn=2,nd=1e9;
+    for(let i=2;i<B.m.length-3;i++){const dr=Math.abs(B.rpm[i]-r);if(dr<tol){const d=Math.abs(i-B.j);if(d<bd){bd=d;best=i}}if(dr<nd){nd=dr;nn=i}}
+    B.j=best>=0?best:nn; // the nearest moment in the recording at this rpm
+  }
+  function grain(B,Pt,wgt,lv,dark,st0){ // overlap-add one pulse at nextT; returns its half-length and rhythm step
+    const j=B.j,mc=B.m[j],PsS=(B.m[j+1]-B.m[j-1])/2,Ps=PsS/B.k,L=Math.max(8,Math.min(1600,Math.floor(Math.min(Ps,Pt)))),n=2*L,x=B.x,g=wgt*lv/Math.max(B.rms[j],1e-4);
+    for(let q=0;q<n;q++){const s=mc+(q-L)*B.k,i0=Math.floor(s),f=s-i0,v=i0>=0&&i0+1<x.length?x[i0]+(x[i0+1]-x[i0])*f:0;gb[q]=v*(.5-.5*Math.cos(6.283185307*q/(n-1)))*g}
+    if(dark>0){let y=0;for(let q=0;q<n;q++){y+=(gb[q]-y)*dark;gb[q]=y}y=0;for(let q=n-1;q>=0;q--){y+=(gb[q]-y)*dark;gb[q]=y*1.6}} // coasting: soft and dark
+    const s0=Math.round(nextT)-L;for(let q=0;q<n;q++)acc[(s0+q)&MK]+=gb[q];
+    const step=(B.m[j+1]-B.m[j])/PsS;B.j++;if(B.j>=B.m.length-2)B.j=2;return [L,step];
+  }
+  return{
+    pop(){},
+    render(o,rpmTo,thr,fuel){
+      const n=o.length,r=Math.max(rpmTo,1),run=rpmTo>250;
+      if(!run)nextT=Math.max(nextT,pos+n+1700);
+      while(run&&nextT<pos+n+1700){
+        const Pt=sr/(r/15),th=fuel?thr:0;thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
+        const wr=Math.min(1,Math.max(0,(r-1500)/1300))*(.3+.7*thrS),wI=Math.sqrt(1-wr),wR=Math.sqrt(wr);
+        const lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
+        let L=0,step=1;
+        if(wI>=.02){const a=grain(IB,Pt,wI,lv,0);L=a[0];if(wI>=.7)step=a[1]}
+        if(wR>=.02){seek(RB,r);const a=grain(RB,Pt,wR,lv,thrS<.9?ka(.08+.6*thrS):0);L=Math.max(L,a[0]);if(wR>=.7)step=a[1]}
+        const s0=Math.round(nextT)-L,n2=2*L;for(let q=0;q<n2;q++)wac[(s0+q)&MK]+=.5-.5*Math.cos(6.283185307*q/(n2-1));
+        nextT+=Pt*step;
+      }
+      const aw=1/200;
+      for(let i=0;i<n;i++){
+        const k=(pos+i)&MK;wsS+=(Math.max(wac[k],.5)-wsS)*aw;let y=acc[k]/wsS;acc[k]=0;wac[k]=0;
+        gOn+=((run?1:0)-gOn)*.002;y*=gOn;
+        hp=.9985*(hp+y-hpx);hpx=y;o[i]=hp;
+      }
+      pos+=n;
+    }
+  };
+}
+const SAMP_G=.094; // matches the synth engines' loudness
 // the engine runs on the audio thread, so heavy 3D frames can never make it stutter or crackle
 const ENG_WORKLET=()=>`const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 ${makeEngine.toString()}
 ${engineNorm.toString()}
+${makeSampEngine.toString()}
+const SAMP_G=${SAMP_G};
 class EngP extends AudioWorkletProcessor{
-  constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;
-    this.port.onmessage=m=>{const d=m.data;if(d.cfg){this.e=makeEngine(sampleRate,d.cfg);this.g=engineNorm(sampleRate,d.cfg)}
+  constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;this.sd=null;this.cfg=null;
+    this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.cfg)this.cfg=d.cfg;
+      if(d.cfg||d.samp&&this.cfg){const c=this.cfg;if(c.samp&&this.sd){this.e=makeSampEngine(sampleRate,this.sd);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
       if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1])}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
     this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
 }
 registerProcessor('eng',EngP);`;
 let mstG=null,ambG=null,engN=null,engG=1,engIn=null,bus=null,cab=null,rvS=null,noiseB=null;
-/* ten V8 voices to choose from in Tuning (one for every V8 in the game); 0 is the original sound */
-const V8S=[{n:'Original',p:{}},
-  {n:'Deep muscle',p:{lope:1.4,lp:.7,rumF:50,rumG:1.15,tau:1.2,intk:.7}},
-  {n:'Big-block lope',p:{lope:2.2,lp:.8,rumF:55,rumG:1.05,pipeB:1.15,tau:1.15}},
-  {n:'Straight pipes',p:{lope:1.2,lp:1.9,rf:.75,rasp:.55,rumG:.6,intk:.6}},
-  {n:'Raspy LS',p:{lope:1,lp:1.35,rasp:.35,rumG:.7,tau:.85}},
-  {n:'Quiet luxury',p:{lope:.45,lp:.5,rumG:.45,rf:.45,ex:.75,intk:1.4}},
-  {n:'Stock car',p:{lope:.8,lp:1.55,rasp:.25,tau:.72,rf:.7,rumG:.6}},
-  {n:'Flat-plane scream',p:{flat:1,lope:.3,lp:1.7,tau:.6,rumG:.3,rasp:.18,split:.15,intk:1.3}},
-  {n:'Hot-rod cam',p:{lope:2.9,lp:1,rumG:1.2,rasp:.15,tau:1.1}},
-  {n:'Supercharged',p:{lope:1.1,lp:1.1,rumG:.85,whine:1,rasp:.1}}];
-let v8sI=clamp(+(store('cc-v8s')||0)||0,0,V8S.length-1);
-const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8&&!c.dsl)c.v8p=V8S[v8sI].p;return c};
+const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8&&!c.dsl)c.samp=1;return c};
+/* the V8 sound is the author's own car: an idle and a rev recording plus a map of every exhaust pulse in them.
+   Loaded once; until then (or when the files can't load, e.g. opened from disk) V8s use the synth. */
+let SAMP=null,sampLd=0,revWant=0;
+function loadV8(){
+  if(sampLd||!ac)return;sampLd=1;
+  const get=f=>fetch('audio/'+f).then(r=>{if(!r.ok)throw 0;return r});
+  Promise.all([get('v8-idle.wav').then(r=>r.arrayBuffer()),get('v8-rev.wav').then(r=>r.arrayBuffer()),get('v8.json').then(r=>r.json())])
+    .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b)]).then(([I,R])=>{
+      const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms});
+      SAMP={idle:bk(I,m.idle),rev:bk(R,m.rev)};
+      if(engN)engN.port.postMessage({samp:SAMP});else if(sp)setEngine();
+      if(revWant){revWant=0;revEngine()}
+    })).catch(()=>{sampLd=0;if(revWant){revWant=0;revEngine()}});
+}
+const useSamp=c=>!!(c.samp&&SAMP);
 /* Tuning's Rev button: render a short blip (idle, floor it to near the limiter, lift, settle) and play it */
 let revSrc=null;
 function revEngine(){
   audioInit();if(!ac)return;try{ac.resume&&ac.resume()}catch(e){}
-  const sr=ac.sampleRate,cfg=sndCfg(),e=makeEngine(sr,cfg),g=engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
-  const idle=cfg.dsl?700:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
+  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,SAMP):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
+  const idle=cfg.dsl?700:sm?912:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
   for(let i=0;i<N;i+=B){const t=i/sr,on=t>.7&&t<1.55;
     rpm+=on?(top-rpm)*Math.min(1,B/sr*(rpm<top*.6?3.2:2.4)):(idle-rpm)*Math.min(1,B/sr*1.6);
     if(!on&&t>1.55&&!popd){popd=1;if(!cfg.ev)e.pop(.55,2)}
-    e.render(o,rpm,on?1:.04,on||rpm<idle*1.15,false);for(let k=0;k<B&&i+k<N;k++)d[i+k]=o[k]*g*Math.min(1,(N-i-k)/(sr*.15))}
+    e.render(o,rpm,on?1:sm?0:.04,on||rpm<idle*1.15,false);for(let k=0;k<B&&i+k<N;k++)d[i+k]=o[k]*g*Math.min(1,(N-i-k)/(sr*.15))}
   if(revSrc)try{revSrc.stop()}catch(e){}
   const s=ac.createBufferSource(),gn=ac.createGain();gn.gain.value=1.1;s.buffer=buf;s.connect(gn);gn.connect(bus);s.start();revSrc=s;
 }
 function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd&&b.snd.v8&&!b.snd.dsl;
-  el.innerHTML=`<div class="tcard"><h3>Engine sound</h3><div class="trow"><div class="lbl">${b.es?b.es.lay:'Engine'} · hear it</div><div class="chips"><button class="chip sel" id="revB" tabindex="-1">🔊 Rev it</button></div></div>`+
-    (v8?`<div class="trow"><div class="lbl">V8 sound <small style="color:#8f98a6;font-weight:500">· tap to hear, applies to every V8</small></div><div class="chips">${V8S.map((v,j)=>`<button class="chip${j===v8sI?' sel':''}" data-v8="${j}" tabindex="-1">${j+1}. ${v.n}</button>`).join('')}</div></div>`:'')+`</div>`;
-  $('revB').onclick=revEngine;
-  for(const x of el.querySelectorAll('[data-v8]'))x.onclick=()=>{v8sI=+x.dataset.v8;store('cc-v8s',String(v8sI));setEngine();drawSnd();revEngine()};
+  el.innerHTML=`<div class="tcard"><h3>Engine sound</h3><div class="trow"><div class="lbl">${b.es?b.es.lay:'Engine'}${v8?' · real recorded V8':''} · hear it</div><div class="chips"><button class="chip sel" id="revB" tabindex="-1">🔊 Rev it</button></div></div></div>`;
+  $('revB').onclick=()=>{if(v8&&!SAMP){audioInit();loadV8();if(sampLd){revWant=1;return}}revEngine()}; // first time: wait for the recordings
 }
 function setEngine(){
   if(!ac)return;
   if(engN)engN.port.postMessage({cfg:sndCfg()});
-  else{eng6=makeEngine(ac.sampleRate,sndCfg());engG=engineNorm(ac.sampleRate,sndCfg())}
+  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,SAMP);engG=SAMP_G}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
 }
 function engPop(a,n){if(engN)engN.port.postMessage({pop:[a,n]});else if(eng6)eng6.pop(a,n)}
 function startEngineNode(){
@@ -12007,7 +12060,7 @@ function startEngineNode(){
   };
   try{
     if(!ac.audioWorklet||typeof AudioWorkletNode==='undefined'){fallback();return}
-    const src=ENG_WORKLET(),ok=()=>{engN=new AudioWorkletNode(ac,'eng',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});engN.connect(engIn);setEngine()};
+    const src=ENG_WORKLET(),ok=()=>{engN=new AudioWorkletNode(ac,'eng',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});engN.connect(engIn);if(SAMP)engN.port.postMessage({samp:SAMP});setEngine()};
     // load the worklet from a blob URL; if the page's origin blocks that, try a data: URL, then fall back
     ac.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'application/javascript'}))).then(ok)
       .catch(()=>ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(src)).then(ok)).catch(fallback);
@@ -12034,7 +12087,7 @@ function audioInit(){
     const ir=ac.createBuffer(2,Math.round(ac.sampleRate*1.1),ac.sampleRate);
     for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;for(let i=0;i<d.length;i++){const t=i/ac.sampleRate;lp+=((Math.random()*2-1)-lp)*.25;d[i]=lp*Math.exp(-t*5.5)*(t<.012?0:1)*(1+(Math.abs(t-.045)<.004?3:0))}}
     const conv=ac.createConvolver();conv.buffer=ir;rvS=ac.createGain();rvS.gain.value=.12;vol.connect(rvS);rvS.connect(conv);conv.connect(bus);
-    startEngineNode();
+    startEngineNode();loadV8();
     // tire squeal: noise through narrow resonances, which is where the tonal scream of a sliding tire lives
     const nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
     noiseB=nb;const ns=ac.createBufferSource();ns.buffer=nb;ns.loop=true;
