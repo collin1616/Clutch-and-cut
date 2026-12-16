@@ -313,7 +313,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .tadj{margin:6px 0 4px;padding-top:6px;border-top:1px dashed var(--line)}
 .adj{display:grid;grid-template-columns:118px 1fr 62px;gap:6px;align-items:center;font-size:11px;color:#c3cad6;margin:0 0 3px}
 .adj input{width:100%;accent-color:#ff5a36;margin:0;height:18px}.adj output{text-align:right;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
-.adj.lock{color:#6f7886}.adj.lock .lk{grid-column:2/-1;font-size:10.5px;color:#8f98a6}
+.adj.lock{color:#6f7886}
+.adj .rng{display:flex;flex-direction:column;min-width:0}.adj .ends{display:flex;justify-content:space-between;gap:4px;font-size:9.5px;line-height:1.1;color:#8f98a6;margin-top:1px;white-space:nowrap}.adj.lock .lk{grid-column:2/-1;font-size:10.5px;color:#8f98a6}
 @media (prefers-reduced-motion:reduce){.go::after,.menu:not([hidden]) .mtop,.menu:not([hidden]) .mhero,.menu:not([hidden]) .mfoot,.pg.on,.ov:not([hidden]) .card,#side.open #menuP,#fade.on,.menu:not([data-p=home]) .mpanel{animation:none}}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas><div id="fade"></div>
@@ -5411,14 +5412,14 @@ const TUNE=[
   {s:'Engine',k:'hdr',n:'Headers',o:['Stock manifold','Long-tube','Equal-length'],v:[0,1,2],d:0,c:1000,note:'Equal-length headers also smooth out a flat-4 burble.'},
   {s:'Engine',k:'disp',n:'Displacement',o:['Stock','Stroker','Big stroker'],v:[0,1,2],d:0,c:3000,note:'More torque everywhere, but the longer stroke lowers the safe rev limit.'},
   {s:'Engine',k:'fuel',n:'Compression and fuel',o:['91 pump','93 pump','E85','Race fuel'],v:[0,1,2,3],d:0,c:400,note:'Higher octane allows more compression and timing. E85 loves boost.'},
-  {s:'Power adders & ECU',k:'fi',n:'Forced induction',o:['Stock','Small turbo','Big turbo','Supercharger'],v:[0,1,2,3],d:0,$:[0,5000,9000,8000],note:'Small turbo spools fast. Big turbo has lag, then hits hard. Supercharger: instant boost and a whine.'},
+  {s:'Power adders & ECU',k:'fi',n:'Turbo',o:['Stock','Small turbo','Big turbo'],v:[0,1,2],d:0,$:[0,5000,9000],note:'Small turbo spools fast. Big turbo has lag, then hits hard. Fit a supercharger too (in Engine extras) to twincharge it.'},
   {s:'Power adders & ECU',k:'boost',n:'Boost level',o:['Stock','+5 psi','+10 psi'],v:[1,1.3,1.6],d:0,c:600,note:'Only does something on a turbo or supercharged build.'},
-  {s:'Power adders & ECU',k:'ecu',n:'ECU map',o:['Stock','Pops & bangs','Race map'],v:[0,1,2],d:0,c:700,note:'Pops & bangs crackles on every lift. Race map: +6% power and sharper throttle.'},
+  {s:'Power adders & ECU',k:'ecu',n:'ECU map',multi:1,o:['Pops & bangs','Race map'],$:[700,1700],note:'Pops & bangs crackles on every lift. Race map: +6% power and sharper throttle.'},
   {s:'Power adders & ECU',k:'nos',n:'Nitrous',o:['None','50 shot','100 shot','150 shot'],v:[0,50,100,150],d:0,c:900,note:'Hold NOS (or X) for extra horsepower until the bottle runs dry.'},
   {s:'Engine',k:'rev',n:'Rev limit',o:['Stock','+500','+1,000'],v:[0,500,1000],d:0,c:500},
   {s:'Engine',k:'fly',n:'Flywheel',o:['Stock','Lightweight','Ultralight'],v:[1,1.25,1.55],d:0,c:600,note:'The engine revs up and drops faster.'},
   {s:'Engine',k:'exh',n:'Exhaust',o:['Quiet','Stock','Straight pipe'],v:[.55,1,1.5],d:1,c:500},
-  {s:'Power adders & ECU',k:'enx',n:'Engine extras',multi:1,o:['Boost controller','Standalone ECU','Intercooler','Oil cooler'],$:[900,2500,1400,600],note:'Boost controller unlocks boost tuning, standalone ECU unlocks rev and launch tuning.'},
+  {s:'Power adders & ECU',k:'enx',n:'Engine extras',multi:1,o:['Boost controller','Standalone ECU','Intercooler','Oil cooler','Supercharger'],$:[900,2500,1400,600,8000],note:'Boost controller unlocks boost tuning, standalone ECU unlocks rev and launch tuning. Supercharger: instant boost and a whine; with a turbo it twincharges.'},
   // drivetrain
   {s:'Drivetrain',k:'gear',n:'Final drive',o:['Short','Stock','Long'],v:[1.14,1,.88],d:1,c:600,note:'Short = faster acceleration, lower top speed.'},
   {s:'Drivetrain',k:'spc',n:'Gear spacing',o:['Close-ratio','Stock','Wide'],v:[[.88,.93,.98,1.02,1.05,1.08],[1,1,1,1,1,1],[1.1,1.05,1,.98,.95,.92]],d:1,c:1200,note:'Close-ratio keeps the engine near its peak between shifts.'},
@@ -5428,7 +5429,8 @@ const TUNE=[
   {s:'Drivetrain',k:'dtx',n:'Drivetrain parts',multi:1,o:['Adjustable final drive','Carbon driveshaft'],$:[2200,1500],note:'Adjustable final drive unlocks a gear ratio slider.'},
   // suspension
   {s:'Suspension',k:'susp',n:'Suspension',o:['Soft','Stock','Sport','Coilovers'],v:[0,1,2,3],d:1,$:[400,0,1200,3000],note:'Coilovers unlock ride height, springs and damping.'},
-  {s:'Suspension',k:'arb',n:'Anti-roll bars',o:['Soft','Stock','Stiff front','Stiff rear'],v:[0,1,2,3],d:1,bike:0,c:500,note:'Stiff front: safe, pushes wide at the limit. Stiff rear: turns in sharply, the tail can step out.'},
+  {s:'Suspension',k:'arbFr',n:'Front sway bar',o:['Soft','Stock','Stiff'],v:[0,1,2],d:1,bike:0,c:500,note:'Stiff front: safe, pushes wide at the limit.'},
+  {s:'Suspension',k:'arbRr',n:'Rear sway bar',o:['Soft','Stock','Stiff'],v:[0,1,2],d:1,bike:0,c:500,note:'Stiff rear: turns in sharply, the tail can step out. Stiff front and rear together: flat and sharp.'},
   {s:'Suspension',k:'spx',n:'Suspension parts',multi:1,bike:0,o:['Camber kit','Toe & caster arms','Adjustable sway bars','Strut braces','Poly bushings'],$:[1200,1000,900,400,500],note:'Each kit unlocks its own alignment settings below.'},
   // brakes
   {s:'Brakes',k:'brkx',n:'Brake parts',multi:1,o:['Performance pads','Braided lines','Slotted rotors','Big rotors','6-piston calipers','Bias valve'],bd:[.6,.3,.6,1.4,1.1,0],$:[400,250,700,1800,2200,500],note:'Stack them. The bias valve unlocks brake bias tuning.'},
@@ -5439,7 +5441,8 @@ const TUNE=[
   {s:'Tires & weight',k:'wtx',n:'Weight reduction',multi:1,bike:0,o:['Carbon hood','Carbon trunk','Lexan windows','Light seats','Strip interior','Carbon roof'],w:[.02,.015,.02,.02,.08,.015],$:[1500,1000,1200,900,500,2000]},
   {s:'Tires & weight',k:'wt',n:'Weight',o:['Stock','Light','Stripped'],v:[1,.9,.8],d:0,only:'bike',c:800},
   // looks
-  {s:'Looks',k:'fin',n:'Paint finish',o:['Gloss','Metallic','Pearl','Matte','Chrome','Race stripes','Camo wrap'],v:[0,1,2,3,4,5,6],d:1,note:'Metallic flakes sparkle in the sun, pearl shifts colour with the angle, matte has no clear coat. Wraps lay a pattern over the paint.'},
+  {s:'Looks',k:'fin',n:'Paint finish',o:['Gloss','Metallic','Pearl','Matte','Chrome'],v:[0,1,2,3,4],d:1,note:'Metallic flakes sparkle in the sun, pearl shifts colour with the angle, matte has no clear coat.'},
+  {s:'Looks',k:'wrap',n:'Stripes & wraps',o:['None','Race stripes','Camo wrap'],v:[0,1,2],d:0,note:'Laid over whichever paint finish you pick.'},
   {s:'Looks',k:'rs',n:'Wheel style',o:['Stock','5-spoke','Split 10-spoke','Mesh','6-spoke','Deep dish','Y-spoke','Twin-spoke','Turbine'],v:[0,5,10,16,6,8,15,14,20],d:0,bike:0},
   {s:'Looks',k:'tnt',n:'Window tint',o:['Light','Dark','Limo'],v:[0,1,2],d:1,bike:0},
   {s:'Looks',k:'rim',n:'Wheels',o:['Stock','Silver','Black','Gold','Bronze'],v:[0,0xb9c1ca,0x1a1b1f,0xc9a43a,0x8a5a2b],d:0},
@@ -5470,6 +5473,11 @@ const ADJ=[
   {s:'Aero',k:'wa',n:'Wing angle',min:0,max:16,st:1,d:6,u:'°',bike:0,nd:'GT wing',need:t=>hasP(t,'aerx',5)},
   {s:'Tires & weight',k:'tpF',n:'Tire pressure front',min:24,max:42,st:.5,d:32,u:' psi',nd:'Upgraded tires',need:t=>t.tire!==1},
   {s:'Tires & weight',k:'tpR',n:'Tire pressure rear',min:24,max:42,st:.5,d:32,u:' psi',nd:'Upgraded tires',need:t=>t.tire!==1}];
+// what each end of a slider means: left (min) and right (max)
+const ADJE={bst:['Low','High'],rvx:['Lower','Higher'],lcx:['Lower','Higher'],fdx:['Top speed','Acceleration'],lk:['Open','Locked'],
+  camF:['Tilted in','Flat'],camR:['Tilted in','Flat'],toeF:['Out · sharp','In · calm'],toeR:['Out · loose','In · stable'],cas:['Light','Heavy · grippy'],
+  rhF:['Lower','Higher'],rhR:['Lower','Higher'],spF:['Soft','Stiff'],spR:['Soft','Stiff'],dmp:['Soft','Stiff'],arF:['Soft','Stiff'],arR:['Soft','Stiff'],
+  bb:['More rear','More front'],spl:['Less grip','More grip'],wa:['Top speed','Downforce'],tpF:['Low','High'],tpR:['Low','High']};
 const adjV=(r,t)=>r.need(t)&&typeof t[r.k]==='number'?t[r.k]:r.d;
 const partPrice=(r,j)=>r.multi?r.$[j]:j===r.d?0:r.$?r.$[j]:Math.round((r.c||0)*Math.pow(Math.abs(j-r.d),1.3)/50)*50;
 const okRow=(r,b)=>!(r.bike===0&&b.bike)&&!(r.only==='bike'&&!b.bike);
@@ -5477,15 +5485,18 @@ const PAINT=['#8e949b','#eef0f3','#16181c','#c8102e','#1f4fb8','#1c2846','#f2c23
 const DENS=[{n:'Sunday drive',c:6,gap:32,sp:1.06,m:.8,onc:3},{n:'Commute',c:13,gap:22,sp:1,m:1,onc:6},{n:'Rush hour',c:22,gap:14,sp:.9,m:1.3,onc:9},{n:'Total chaos',c:34,gap:9,sp:.82,m:1.7,onc:12}];
 function getTune(i){let t={};try{t=JSON.parse(store('cc-tune-'+i)||'{}')||{}}catch(e){t={}}
   if(t.aerx===undefined&&typeof t.aero==='number')t.aerx=[0,1,33][t.aero]||0;if(t.brkx===undefined&&typeof t.brk==='number')t.brkx=[0,7,31][t.brk]||0;if(t.wtx===undefined&&typeof t.wt==='number'&&!CARS[i].bike)t.wtx=[0,11,63][t.wt]||0;
+  if(typeof t.arb==='number'&&t.arbFr===undefined){t.arbFr=[0,1,2,1][t.arb]??1;t.arbRr=[0,1,1,2][t.arb]??1;delete t.arb}
+  if(t.fi===3){t.fi=0;t.enx=(t.enx|0)|16}
+  if(t.fin>4&&t.wrap===undefined){t.wrap=t.fin-4;t.fin=t.fin===5?0:3}
   for(const r of TUNE){const n=r.multi?1<<r.o.length:r.o.length;if(typeof t[r.k]!=='number'||t[r.k]<0||t[r.k]>=n||t[r.k]%1)t[r.k]=r.multi?0:r.d}
   for(const r of ADJ)if(typeof t[r.k]==='number')t[r.k]=clamp(t[r.k],r.min,r.max);if(!t.paint)t.paint=CARS[i].col;return t}
 function stockTune(i){const t={paint:CARS[i].col};for(const r of TUNE)t[r.k]=r.multi?0:r.d;return t}
 function build(i,tt){
   const b=CARS[i],t=tt||getTune(i),ok=k=>okRow(TUNE.find(r=>r.k===k),b),v=k=>{const r=TUNE.find(r=>r.k===k);return okRow(r,b)?r.v[t[k]]:r.v[r.d]},ix=k=>ok(k)?t[k]:TUNE.find(r=>r.k===k).d;
-  const fiI=v('fi'),ecu=v('ecu'),susp=v('susp'),diff=v('diff'),M=k=>{const r=TUNE.find(r=>r.k===k);return okRow(r,b)?t[k]|0:0},sum=(k,f)=>{const r=TUNE.find(r=>r.k===k),m=M(k);let a=0;r.o.forEach((_,j)=>{if(m&(1<<j))a+=r[f][j]});return a},aer=M('aerx'),A=k=>{const r=ADJ.find(r=>r.k===k);return okRow(r,b)?adjV(r,t):r.d};
-  const sw=SWAP[v('swap')],E=sw||b,cam=ix('cam'),itk=ix('intk'),hdr=ix('hdr'),dsp=ix('disp'),fu=ix('fuel'),bst=!!E.turbo||fiI>0;
+  const fiI=v('fi'),ecu=t.ecu|0,sc=hasP(t,'enx',4),susp=v('susp'),diff=v('diff'),M=k=>{const r=TUNE.find(r=>r.k===k);return okRow(r,b)?t[k]|0:0},sum=(k,f)=>{const r=TUNE.find(r=>r.k===k),m=M(k);let a=0;r.o.forEach((_,j)=>{if(m&(1<<j))a+=r[f][j]});return a},aer=M('aerx'),A=k=>{const r=ADJ.find(r=>r.k===k);return okRow(r,b)?adjV(r,t):r.d};
+  const sw=SWAP[v('swap')],E=sw||b,cam=ix('cam'),itk=ix('intk'),hdr=ix('hdr'),dsp=ix('disp'),fu=ix('fuel'),bst=!!E.turbo||fiI>0||sc;
   // every part multiplies the torque curve; cams also move the peak higher and thin out the bottom end
-  const pm=v('eng')*(ecu===2?1.06:1)*[1,1.05,1.1][cam]*[1,1.02,1.05][itk]*[1,1.03,1.04][hdr]*[1,1.1,1.2][dsp]*[1,1.03,bst?1.12:1.07,1.1][fu]*(bst&&hasP(t,'enx',2)?1.03:1)*(hasP(t,'enx',3)?1.01:1);
+  const pm=v('eng')*(ecu&2?1.06:1)*[1,1.05,1.1][cam]*[1,1.02,1.05][itk]*[1,1.03,1.04][hdr]*[1,1.1,1.2][dsp]*[1,1.03,bst?1.12:1.07,1.1][fu]*(bst&&hasP(t,'enx',2)?1.03:1)*(hasP(t,'enx',3)?1.01:1);
   const lim=E.lim+v('rev')+A('rvx')-[0,1,2][dsp]*(b.bike?500:300);
   const snd=Object.assign({},E.snd,{exh:E.snd.exh*v('exh')*[1,1.08,1.05][hdr]*[1,1.04,1.08][dsp],intk:E.snd.intk*[1,1.25,1.7][itk],loud:[.8,1,1.18][t.exh]??1});
   if(hdr===2)snd.boxer=0;
@@ -5496,18 +5507,18 @@ function build(i,tt){
     mass:Math.round((b.mass+(sw?sw.dm:0))*(b.bike?1-(1-v('wt'))*.4:1-sum('wtx','w'))),lim,col:t.paint,
     inr:(b.inr||1)*v('fly')*(hasP(t,'dtx',1)?1.06:1),cap:Math.max(460,E.pk*v('clu')),bl:v('boost'),
     es:Object.assign({},E.es,{d:E.es.d+[0,b.bike?.1:.3,b.bike?.2:.6][dsp],cr:E.es.cr+[0,.3,1,1.5][fu]}),cam,itk,fu,swapN:sw?sw.n:'',
-    popM:(E.dsl||E.snd.ev?0:1)*[.3,1,2.2][t.exh]*(ecu===1?2.6:1),thrR:ecu===2||itk===2?16:10,
+    popM:(E.dsl||E.snd.ev?0:1)*[.3,1,2.2][t.exh]*(ecu&1?2.6:1),thrR:ecu&2||itk===2?16:10,
     nosHp:v('nos'),diff,brkD:11.5+sum('brkx','bd'),
-    lat:[.86,1,1.1,1.2][susp]*[.97,1,.98,1.04][ix('arb')],roll:[1.8,1,.6,.35][susp]*[1.3,1,.8,.8][ix('arb')],arbF:[.5,.55,.68,.42][ix('arb')],tc:ix('tire'),ride:[.03,0,-.02,-.045][susp],
+    lat:[.86,1,1.1,1.2][susp]*[.985,1,.99][ix('arbFr')]*[.985,1,1.04][ix('arbRr')],roll:[1.8,1,.6,.35][susp]*[1.14,1,.8][ix('arbFr')]*[1.14,1,.8][ix('arbRr')],arbF:.55+.13*(ix('arbFr')-1)-.13*(ix('arbRr')-1),tc:ix('tire'),ride:[.03,0,-.02,-.045][susp],
     cd:(b.cd||.42)*(1+sum('aerx','cd')),df:sum('aerx','df'),wing:(!!(aer&32)||!!b.wingS)&&!b.bike&&b.draw!=='rally',lip:!!(aer&3)&&!b.bike,
     launch:Math.min(b.launch*v('lch'),lim-800),
-    split:b.bike?1:0,rimC:v('rim'),glow:v('glow'),fin:v('fin'),tnt:v('tnt'),rs:v('rs'),
+    split:b.bike?1:0,rimC:v('rim'),glow:v('glow'),fin:v('fin'),wrap:v('wrap'),tnt:v('tnt'),rs:v('rs'),
     snd,key:i+JSON.stringify(t)});
   // forced induction: base turbo cars keep theirs; small/big turbo changes spool and boost; supercharger replaces it
-  c.fi=null;c.spool=E.spool||1.1;c.bthr=E.bthr||2600;c.bmax=1;
+  c.fi=null;c.scG=0;c.spool=E.spool||1.1;c.bthr=E.bthr||2600;c.bmax=1;
   if(fiI===1){if(E.turbo){c.spool=1.8}else{c.fi='t';c.fiG=.3;c.spool=2.2;c.bthr=E.lim*.26}}
   if(fiI===2){if(E.turbo){c.fiG=.4;c.fi='t+';c.spool=.6;c.bthr=3400}else{c.fi='t';c.fiG=.7;c.spool=.65;c.bthr=E.lim*.4}}
-  if(fiI===3){c.turbo=0;c.fi='sc';c.fiG=E.turbo?.8:.28}
+  if(sc)c.scG=fiI||E.turbo?.18:.28; // with any turbo it twincharges: the blower fills in the bottom end before the turbo spools
   c.boosted=!!(c.turbo||c.fi==='t'||c.fi==='t+');
   // the sliders: alignment, springs, sway bars, ride height, pressures, bias, aero angles, gearing, boost
   {const cf=(x,o)=>1-.06*((x-o)/2)**2,camF=A('camF'),camR=A('camR'),spF=A('spF'),spR=A('spR'),arF=A('arF'),arR=A('arR'),dmp=A('dmp'),tpF=A('tpF'),tpR=A('tpR'),rh=(A('rhF')+A('rhR'))/2;
@@ -5530,7 +5541,7 @@ function tuneStats(c){
 function fiMult(c,r,b){ // torque multiplier from boost b (0..1) at rpm r; bl = boost level upgrade
   const bl=c.bl||1;let m=c.turbo?.45+.55*b+(bl-1)*.5*b:1;
   if(c.fi==='t'||c.fi==='t+')m*=1+c.fiG*b*bl;
-  if(c.fi==='sc')m*=1+c.fiG*clamp(r/c.lim*1.4,0,1)*bl;
+  if(c.scG)m*=1+c.scG*clamp(r/c.lim*1.4,0,1)*bl;
   return m;
 }
 let car=null;
@@ -5815,7 +5826,10 @@ function buildOpts(){
 let tPend=null; // a part waiting for its second tap (buy)
 function partsOf(i){ // owned parts per car, as bitmasks; older saves keep whatever was already fitted
   if(!CR.parts||typeof CR.parts!=='object')CR.parts={};
-  let o=CR.parts[i];if(!o||typeof o!=='object'){const t=getTune(i);o={};for(const r of TUNE)o[r.k]=r.multi?t[r.k]|0:(1<<t[r.k])|(1<<r.d);CR.parts[i]=o;saveCR()}
+  let o=CR.parts[i];if(!o||typeof o!=='object'){const t=getTune(i);o={_v:2};for(const r of TUNE)o[r.k]=r.multi?t[r.k]|0:(1<<t[r.k])|(1<<r.d);CR.parts[i]=o;saveCR()}
+  if(o._v!==2){ // older saves: sway bars, ECU map and the supercharger were one either/or row each
+    const a=o.arb|0;if(a){o.arbFr=2|(a&1)|(a&4);o.arbRr=2|(a&1)|((a&8)>>1)}delete o.arb;
+    if(typeof o.ecu==='number')o.ecu=(o.ecu>>1)&3;if((o.fi|0)&8){o.enx=(o.enx|0)|16;o.fi&=7}o._v=2;saveCR()}
   for(const r of TUNE)if(typeof o[r.k]!=='number')o[r.k]=r.multi?0:1<<r.d;
   return o}
 function drawTune(){
@@ -5831,7 +5845,7 @@ function drawTune(){
   const fmt=(r,x)=>(r.st<1?x.toFixed(r.st<.1?2:1):Math.round(x))+r.u;
   for(const s2 of Object.keys(secs)){const ad=ADJ.filter(r=>r.s===s2&&okRow(r,b));
     html+=`<div class="tcard"><h3>${s2}</h3>${secs[s2].join('')}${ad.length?`<div class="tadj">${ad.map(r=>{const on=r.need(t,b);let x=adjV(r,t);if(r.k==='fdx'&&!(x>0))x=build(carI).fd;
-      return on?`<label class="adj"><span>${r.n}</span><input type="range" min="${r.min}" max="${r.max}" step="${r.st}" value="${x}" data-a="${r.k}"><output>${fmt(r,x)}</output></label>`
+      return on?`<label class="adj"><span>${r.n}</span><span class="rng"><input type="range" min="${r.min}" max="${r.max}" step="${r.st}" value="${x}" data-a="${r.k}">${ADJE[r.k]?`<span class="ends"><span>◂ ${ADJE[r.k][0]}</span><span>${ADJE[r.k][1]} ▸</span></span>`:''}</span><output>${fmt(r,x)}</output></label>`
                :`<div class="adj lock"><span>${r.n}</span><span class="lk">🔒 fit ${r.nd}</span></div>`}).join('')}</div>`:''}</div>`}
   phtml=`<div class="trow"><div class="lbl">Paint</div><div class="chips">${[...new Set([b.col,...PAINT])].map(c=>`<button class="sw${t.paint===c?' sel':''}" data-c="${c}" style="background:${c}" aria-label="Paint ${c}" tabindex="-1"></button>`).join('')}</div></div>`+phtml;
   $('trows').innerHTML=html;$('prows').innerHTML=phtml;
@@ -5845,11 +5859,11 @@ function drawTune(){
       CR.cash-=pr;own[r.k]|=1<<j;saveCR();if(typeof buyInfo==='function')buyInfo()}
     tPend=null;if(r.multi)t[r.k]=(t[r.k]|0)^(1<<j);else t[r.k]=j;saveTune(t)};
   for(const x of $('trows').querySelectorAll('input[data-a]')){const r=ADJ.find(q=>q.k===x.dataset.a);
-    x.oninput=()=>{x.nextElementSibling.textContent=fmt(r,+x.value)};x.onchange=()=>{t[r.k]=+x.value;saveTune(t)}}
+    x.oninput=()=>{x.closest('.adj').querySelector('output').textContent=fmt(r,+x.value)};x.onchange=()=>{t[r.k]=+x.value;saveTune(t)}}
   for(const x of $('prows').querySelectorAll('[data-c]'))x.onclick=()=>{t.paint=x.dataset.c;saveTune(t)};
   const c=build(carI),s=tuneStats(c),c0=build(carI,stockTune(carI)),s0=tuneStats(c0);
   $('tstats').textContent=`≈ ${Math.round(s.hp)} hp${c.nosHp?' (+'+c.nosHp+' nitrous)':''} · ${Math.round(s.nm)} Nm · ${c.mass} kg · ${Math.round(s.pw)} hp/tonne · top ≈ ${Math.round(s.top)} km/h`;
-  const ind=c.fi==='sc'?'supercharged':c.fi==='t+'?'big turbo':c.turbo||c.fi==='t'?'turbocharged':'naturally aspirated',e=c.es;
+  const ind=c.scG&&c.boosted?'twincharged':c.scG?'supercharged':c.fi==='t+'?'big turbo':c.turbo||c.fi==='t'?'turbocharged':'naturally aspirated',e=c.es;
   $('tspec').textContent=`${c.swapN?'Swapped: ':''}${e.d?e.d.toFixed(1)+' L ':''}${e.lay} · ${e.vt}${c.cam?(c.cam===2?' · race cams':' · street cams'):''}${c.itk===2?' · individual throttle bodies':''} · ${e.cr.toFixed(1)}:1 on ${['91','93','E85','race fuel'][c.fu]} · ${ind} · redline ${c.lim.toLocaleString()} rpm. Peak ${Math.round(s.hp)} hp at ${s.hpR.toLocaleString()} rpm, ${Math.round(s.nm)} Nm at ${s.nmR.toLocaleString()} rpm.`;
   dyno={c,c0,x:-1};drawDyno();
   {const rows=[];for(let r=2000;r<=Math.max(c.lim,c0.lim);r+=1000)rows.push(`<tr><td>${r.toLocaleString()}</td><td>${r<=c.lim?Math.round(tqAt(c,r)*r/7023):'-'}</td><td>${r<=c0.lim?Math.round(tqAt(c0,r)*r/7023):'-'}</td><td>${r<=c.lim?Math.round(tqAt(c,r)):'-'}</td><td>${r<=c0.lim?Math.round(tqAt(c0,r)):'-'}</td></tr>`);
@@ -9882,7 +9896,7 @@ vec3 ccD=vec3(0.);float beadK=0.;
     .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.roughness=max(material.roughness*(1.-clamp(beadK,0.,1.)*.85),.04);material.roughness=mix(material.roughness,1.,sgK);\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-dirtK*.9-scr*.6-sgK;material.clearcoatF0=vec3(.065);\n#endif')
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=1.75; // the lacquer mirrors the sky and the horizon clearly, as car paint reads in photographs\n#endif');
 }
-function makePaint(col,fin,hi){
+function makePaint(col,fin,hi,wrap){
   if(!hi){const m=gfx.q>=2?new THREE.MeshPhysicalMaterial({color:col,metalness:.3,roughness:.4,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.45}):mat(col,{roughness:.26,metalness:.45,envMapIntensity:1.3});
     m.userData.su=seamU();m.onBeforeCompile=paintLite;m.customProgramCacheKey=()=>'pl';return m}
   const T=THREE,f=FIN[fin]||FIN[1];
@@ -9890,7 +9904,7 @@ function makePaint(col,fin,hi){
   m.envMapIntensity=fin===3?1:1.6;if(fin===4)m.color.lerp(new T.Color(0xffffff),.5);
   if(fin===2){m.iridescence=.8;m.iridescenceIOR=1.45;m.iridescenceThicknessMinimum=260;m.iridescenceThicknessMaximum=520;m.sheen=.35;m.sheenRoughness=.4;m.sheenColor=new T.Color(col).lerp(new T.Color(0xffffff),.55)}
   const c=new T.Color(col),lum=c.r*.3+c.g*.59+c.b*.11;
-  m.userData.pu={pA:{value:new T.Vector4(0,0,0,f[4])},pB:{value:new T.Vector4(f[5],.95,.18,0)},pWC:{value:new T.Color(lum>.22?0x15171b:0xf1f1ee)},
+  m.userData.pu={pA:{value:new T.Vector4(0,0,0,f[4])},pB:{value:new T.Vector4(wrap??f[5],.95,.18,0)},pWC:{value:new T.Color(lum>.22?0x15171b:0xf1f1ee)},
     uDent:{value:[0,1,2,3,4,5].map(()=>new T.Vector4(0,0,0,0))}};
   m.userData.su=seamU();m.userData.r0=m.roughness;m.userData.cc0=m.clearcoat;m.onBeforeCompile=paintPatch;return m;
 }
@@ -10368,7 +10382,7 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
 }
 function carMesh(st,col,w,l,o){
   o=o||{};const T=THREE,G=geo(),M=R.M,gp=new T.Group(),u=gp.userData,hi=!!o.hi,ds=st==='dsbike';if(ds)st='bike';
-  const paint=makePaint(col,o.fin??1,hi);u.paint=paint;const glassM=hi&&st!=='bike'?makeGlass(o.tnt??1):M.glass;u.glassM=glassM;
+  const paint=makePaint(col,o.fin??1,hi,o.wrap);u.paint=paint;const glassM=hi&&st!=='bike'?makeGlass(o.tnt??1):M.glass;u.glassM=glassM;
   if(o.rs)o.spk=o.rs;if(!o.spk)o.spk=STOCK_RIM[st]||5;
   const add=(m,g)=>{const x=new T.Mesh(g,m);gp.add(x);return x};
   const box=(m,sx,sy,sz,x,y,z)=>{const b=new T.Mesh(G.box,m);b.scale.set(sx,sy,sz);b.position.set(x,y,z);gp.add(b);return b};
@@ -10417,7 +10431,7 @@ function carMesh(st,col,w,l,o){
     const pli=hi?0:Math.floor(Math.random()*M.plates.length),mOf=k=>k==='paint'?paint:k==='tail'?tailM:k==='glass'?glassM:k==='plate'?M.plates[pli]:M[k];
     {const su=paint.userData.su;if(su&&a.seam){su.sL.value.forEach((v,i)=>{const q=a.seam.L[i];if(q)v.set(...q);else v.set(-1,0,0,0)});su.sC.value.set(...a.seam.C);su.sW.value.set(...a.seam.W)}}
     tailM.map=tailM.emissiveMap=TXR('tail');tailM.color.set(0x7a1008);
-    if(paint.userData.pu)paint.userData.pu.pB.value.set(FIN[o.fin??1]?FIN[o.fin??1][5]:0,a.cab.belt,a.cab.yb,0);
+    if(paint.userData.pu)paint.userData.pu.pB.value.set(o.wrap??(FIN[o.fin??1]?FIN[o.fin??1][5]:0),a.cab.belt,a.cab.yb,0);
     if(BODY[st]&&BODY[st].as)st=BODY[st].as;
     for(const op of K.ops){
       if(op[0]===2){const b=add([paint,glassM,M.trim,M.blk],op[1]);b.userData.keep=1;b.userData.body=1;continue}
@@ -10521,8 +10535,8 @@ function poseCar(m,c,isP,dt){
 }
 // 3D picker thumbnails, rendered once per look
 const thumbs={};let thumbR=null;
-function meshOpts(c){return{bbk:c.brkD>=14.5?1.45:c.brkD>=13?1.2:1,hi:1,cal:1,base:1,rimC:c.rimC,wing:c.wing,lip:c.lip,glow:c.glow,fin:c.fin,tnt:c.tnt,rs:c.rs,lift:c.lift}}
-function thumbKey(def){return def.draw+def.col+def.l+(def.rimC||'')+(def.wing?'w':'')+(def.lip?'l':'')+(def.glow||'')+'|'+def.fin+def.tnt+def.rs}
+function meshOpts(c){return{bbk:c.brkD>=14.5?1.45:c.brkD>=13?1.2:1,hi:1,cal:1,base:1,rimC:c.rimC,wing:c.wing,lip:c.lip,glow:c.glow,fin:c.fin,wrap:c.wrap,tnt:c.tnt,rs:c.rs,lift:c.lift}}
+function thumbKey(def){return def.draw+def.col+def.l+(def.rimC||'')+(def.wing?'w':'')+(def.lip?'l':'')+(def.glow||'')+'|'+def.fin+'.'+(def.wrap|0)+def.tnt+def.rs}
 function thumb(def){
   const key=thumbKey(def);if(thumbs[key])return thumbs[key];
   try{
@@ -11231,7 +11245,7 @@ function audio(){
   if(surfG&&P){const sp=clamp(Math.abs(P.v)/25,0,1),sk=surfNow(),off=(OFF()||P.sh)&&state==='play'&&!muted?sp*(sk===SURF.sand?.45:sk===SURF.snow?.3:.75)*(P.air?.15:1):0,fl=P.flat&&state==='play'&&!muted?.5*sp:0;
     surfG.gain.setTargetAtTime((off+fl)*.5,ac.currentTime,.08);surfF.frequency.setTargetAtTime(fl>off?900+P.v*20:160+sp*260,ac.currentTime,.1)}
   if(windG){const s=on||state==='crash'?Math.abs(P.v)/70:0;windG.gain.setTargetAtTime(Math.min(1.2,s*s)*(car.bike?1.1:view==='fp'?.35:.55),ac.currentTime,.1)}
-  if(tbG){const t=ac.currentTime;if(car.fi==='sc'){const s=on?P.thr*clamp(P.rpm/car.lim,0,1):0;tbG.gain.setTargetAtTime(s*.045,t,.05);tbO.frequency.setTargetAtTime(500+P.rpm*.42,t,.03)}
+  if(tbG){const t=ac.currentTime;if(car.scG&&(!car.boosted||P.boost<.5)){const s=on?P.thr*clamp(P.rpm/car.lim,0,1):0;tbG.gain.setTargetAtTime(s*.045,t,.05);tbO.frequency.setTargetAtTime(500+P.rpm*.42,t,.03)}
     else{const b=car.boosted&&on?P.boost:0;tbG.gain.setTargetAtTime(b*b*(car.fi==='t'&&car.fiG>.5||car.fi==='t+'?.07:.05),t,.05);tbO.frequency.setTargetAtTime((car.fiG>.5?1800:2400)+b*3600+P.rpm*.15,t,.05)}}
   if(rainG)rainG.gain.setTargetAtTime(!muted&&WX.cur.wet>.03&&(state==='play'||state==='crash')?(view==='fp'?.3:.18)*WX.cur.wet*(1+.5*WX.cur.storm)*(R&&R.tunK?1-R.tunK*.85:1):0,ac.currentTime,.25);
   if(sirG){const t=ac.currentTime,son=!muted&&(chase.on||state==='crash'&&chase.bstd),d=chase.near||200;
