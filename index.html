@@ -319,7 +319,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas><div id="fade"></div>
 
-<div id="side"><button id="holdB" tabindex="-1" aria-label="Gear hold">D</button><button id="eng" tabindex="-1">Engine <small>I</small></button><button id="menuB" tabindex="-1" aria-label="Menu">☰</button><div id="menuP"><button id="mute" tabindex="-1">Sound <small>M</small></button><button id="mode" tabindex="-1">Manual <small>T</small></button><button id="view" tabindex="-1">Chase <small>V</small></button><button id="padB" tabindex="-1">Buttons</button><button id="photoB" tabindex="-1">Photo mode <small>P</small></button><button id="exitB" tabindex="-1">Exit to menu <small>Esc</small></button><button id="menuX" tabindex="-1">Close</button></div></div>
+<div id="side"><button id="holdB" tabindex="-1" aria-label="Gear hold">D</button><button id="eng" tabindex="-1">Engine <small>I</small></button><button id="menuB" tabindex="-1" aria-label="Menu">☰</button><div id="menuP"><button id="mute" tabindex="-1">Sound <small>M</small></button><button id="mode" tabindex="-1">Manual <small>T</small></button><button id="tcB" tabindex="-1">Traction <small>Y</small></button><button id="view" tabindex="-1">Chase <small>V</small></button><button id="padB" tabindex="-1">Buttons</button><button id="photoB" tabindex="-1">Photo mode <small>P</small></button><button id="exitB" tabindex="-1">Exit to menu <small>Esc</small></button><button id="menuX" tabindex="-1">Close</button></div></div>
 
 <div id="pad">
   <div class="grp">
@@ -5664,6 +5664,7 @@ addEventListener('keydown',e=>{
   else if(k==='p')photoOn();
   else if(k==='m')toggleMute();
   else if(k==='t')setMode(!auto);
+  else if(k==='y')toggleTC();
   else if(k==='c')split();
   else if(k==='h')horn();
   else if(k==='v')cycleView();
@@ -5814,7 +5815,7 @@ function buildOpts(){
   $('aids').innerHTML=[['abs',AS.abs,'ABS',AS.abs?'on':'off'],['tc',AS.tc!=='off','Traction',AS.tc==='auto'?'auto gearbox':AS.tc],['esc',AS.esc,'Stability',AS.esc?'on':'off']]
     .map(([k,on,n,sm])=>`<button class="chip${on?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${sm}</small></button>`).join('');
   for(const b of $('aids').children)b.onclick=()=>{const k=b.dataset.k;if(k==='abs'){AS.abs=!AS.abs;store('cc-abs',AS.abs?'1':'0')}
-    else if(k==='esc'){AS.esc=!AS.esc;store('cc-esc',AS.esc?'1':'0')}else{AS.tc=AS.tc==='auto'?'on':AS.tc==='on'?'off':'auto';store('cc-tc',AS.tc)}buildOpts()};
+    else if(k==='esc'){AS.esc=!AS.esc;store('cc-esc',AS.esc?'1':'0')}else{AS.tc=AS.tc==='auto'?'on':AS.tc==='on'?'off':'auto';store('cc-tc',AS.tc)}buildOpts();tcLbl()};
   $('todc').innerHTML=[['map','Map default'],['cycle','Day & night'],['real','Real time']].map(([k,n])=>`<button class="chip${k===TOD.mode?' sel':''}" data-k="${k}" tabindex="-1">${n}</button>`).join('');
   for(const b of $('todc').children)b.onclick=()=>{TOD.h=todHour();TOD.mode=b.dataset.k;store('cc-todm',TOD.mode);applyMap();buildOpts()};
   $('todr').value=todHour();$('todv').textContent=hhmm(todHour());
@@ -5925,10 +5926,13 @@ $('tdone').addEventListener('click',()=>page('garage'));$('tdone2').addEventList
 $('treset').addEventListener('click',()=>{tPend=null;store('cc-tune-'+carI,JSON.stringify({paint:getTune(carI).paint}));car=build(carI);drawTune();buildPicks()});
 $('mode').addEventListener('pointerdown',e=>{e.preventDefault();setMode(!auto)});
 $('tmode').addEventListener('click',()=>setMode(!auto));
+function toggleTC(){AS.tc=tcOn()?'off':'on';store('cc-tc',AS.tc);tcLbl();if(typeof buildOpts==='function')buildOpts();if(typeof pop==='function'&&state==='play')pop('Traction control '+(tcOn()?'ON':'OFF'),tcOn()?'#7cf0a0':'#ffd23a')}
+function tcLbl(){const b=$('tcB');try{tcOn()}catch(e){return}if(b)b.firstChild.textContent='Traction: '+(tcOn()?'on ':'off ')}
+$('tcB').addEventListener('pointerdown',e=>{e.preventDefault();toggleTC()});
 function setMode(a){
   auto=a;store('cc-auto',a?'1':'0');
   $('mode').firstChild.textContent=a?'Auto ':'Manual ';$('tmode').textContent='Gearbox: '+(a?'automatic':'manual');
-  $('clutch').classList.toggle('dim',a);document.body.classList.toggle('man',!a);placeBuddy();
+  $('clutch').classList.toggle('dim',a);tcLbl();document.body.classList.toggle('man',!a);placeBuddy();
   if(P){P.shT=0;P.shTo=0;P.clutch=0;if(a&&!P.on&&P.gi>=2)P.gi=1}
   if(state==='play')pop(a?'Automatic':'Manual','#fff');
 }
@@ -6530,7 +6534,7 @@ const pac=(s,S)=>Math.sign(s)*pacR(Math.min(Math.abs(s),3),S)/S.pk;   // normali
 function surfNow(){if(!OFF())return P&&P.sh?SURF.verge:SURF.asphalt;const k=MAPS[mapK].kind;return k==='desert'?SURF.sand:k==='snow'?SURF.snow:SURF.dirt}
 // driver aids (saved): ABS on/off, traction control auto (only with the automatic gearbox) / on / off, stability on/off
 const AS={abs:store('cc-abs')!=='0',tc:['auto','on','off'].includes(store('cc-tc'))?store('cc-tc'):'auto',esc:store('cc-esc')==='1'};
-const tcOn=()=>AS.tc==='on'||(AS.tc==='auto'&&auto);
+const tcOn=()=>AS.tc==='on'||(AS.tc==='auto'&&auto);tcLbl();
 // tyre compounds: [cold below, hot above] in C, and how fast they wear (drift, street, sport, slick)
 const TCMP=[[35,95,.6],[40,100,1],[50,105,1.3],[70,115,1.8]];
 function ambT(){const m=MAPS[mapK];return (m.kind==='desert'?36:m.snowy?-4:m.night?14:22)-12*WX.cur.wet-22*WX.cur.snow}
