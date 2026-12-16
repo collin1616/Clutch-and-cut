@@ -10015,7 +10015,7 @@ const CKV={'Sierra replica gas':{ins:'metal',seat:'sport',sc:0x1a1a1b,sb:0x1a1a1
   'Ridgeback lifted':{ins:'plastic',seat:'cloth',sc:0x3c3e42,sb:0x2a2c30,acc:0xd07020,up:0x2c2e31,hl:0x55575a,sh:'auto',xfer:1,badge:'RB',dial:'red'}};
 function ckSpec(st,name){return Object.assign({},CKS[st]||CKS.sedan,CKV[name]||{})}
 const CKT={};function ckTex(k,f){if(!CKT[k]){const t=f();(Array.isArray(t)?t:[t]).forEach(x=>{if(x&&x.isTexture)x.userData.shared=1});CKT[k]=t}return CKT[k]}
-const CKU={ao:{value:.5},night:{value:0}}; // cabin light: how much sky light reaches inside, and the instrument glow at night
+const CKU={ao:{value:1.3},night:{value:0}}; // cabin light: how much sky light reaches inside (above 1: the bounce off the glass, seats and trim that the hemisphere light alone misses), and the instrument glow at night
 /* ---- textures (all generated) ---- */
 const CKTX={
   grain(){const N=256,H=new Float32Array(N*N),r=prng(501),C=28,pts=[];for(let j=0;j<C;j++)for(let i=0;i<C;i++)pts.push([(i+.15+r()*.7)/C*N,(j+.15+r()*.7)/C*N]);const f=fbm(16,502,3);
@@ -10052,7 +10052,7 @@ function ckT(k){return ckTex(k,CKTX[k])}
 function ckPatch(sh){fogInject.call(this,sh);sh.uniforms.ckAO=CKU.ao;sh.uniforms.ckN=CKU.night;
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float ckAO;uniform float ckN;')
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=ckAO;reflectedLight.indirectSpecular*=ckAO*.9;')
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef CKNIGHT\ntotalEmissiveRadiance*=mix(1.,ckN,step(.5,float(CKNIGHT)));\n#endif')}
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef CKNIGHT\ntotalEmissiveRadiance*=mix(1.,max(ckN,.45),step(.5,float(CKNIGHT)));\n#endif')}
 function ckMat(o,night){const T=THREE,phys=o.cc!==undefined||o.sheen!==undefined,m=phys?new T.MeshPhysicalMaterial():new T.MeshStandardMaterial();
   const P={color:o.c??0x202020,roughness:o.r??.6,metalness:o.m??0};if(phys){if(o.cc!==undefined){P.clearcoat=o.cc;P.clearcoatRoughness=o.ccr??.05}if(o.sheen!==undefined){P.sheen=o.sheen;P.sheenRoughness=o.sr??.6;P.sheenColor=new T.Color(o.shc??o.c??0x808080)}}
   m.setValues(P);if(o.map){m.map=o.map}if(o.n){m.normalMap=o.n;m.normalScale=new T.Vector2(o.ns??.5,o.ns??.5)}if(o.e!==undefined){m.emissive=new T.Color(o.e);m.emissiveIntensity=o.ei??1;if(o.emap)m.emissiveMap=o.emap}
@@ -10092,6 +10092,8 @@ function ckMats(S){
   K.pil=S.dash==='race'?K.head:ckMat({c:new T.Color(S.hl).multiplyScalar(.95).getHex(),r:.75,n:Gs,ns:.2,env:.4});
   {const rt=rep(ckRimTex(S),3.5,1);K.rimM=S.alc||S.wh==='race'||S.wh==='deep'?ckMat({c:0xffffff,map:rt,r:.95,sheen:.6,sr:.85,shc:0x505050,env:.25}):S.wh==='classic'?ckMat({c:0xffffff,map:rep(ckT('wood'),4,.25),r:.3,cc:.8,ccr:.08,env:.9}):ckMat({c:0xffffff,map:rt,r:.5,n:Gs,ns:.4,sheen:.2,sr:.5,shc:0x505050,env:.6})}
   K.skin=ckMat({c:0xb97e60,r:.52,sheen:.35,sr:.45,shc:0xffb898,env:.35});K.nail=ckMat({c:0xd9a394,r:.25,env:.6});
+  /* driving gloves: soft black leather with a fine grain, a slightly glossier panel over the knuckles and nails' place */
+  K.glove=ckMat({c:0x141517,r:.46,n:Gs,ns:.45,sheen:.2,sr:.4,shc:0x3a3d44,env:.6});K.gloveS=ckMat({c:0x1c1d20,r:.28,env:.8});
   K.sleeve=ckMat({c:0x22262d,r:.92,n:rep(wv,8,8),ns:.5,sheen:.5,sr:.8,shc:0x4a5260,env:.25});K.jeans=ckMat({c:0x1e2a3c,r:.9,n:rep(wv,6,6),ns:.6,sheen:.4,sr:.8,shc:0x405070,env:.2});
   K.hair=ckMat({c:0x2a1c12,r:.65,sheen:.6,sr:.3,shc:0x6a4a30,env:.3});K.shoe=ckMat({c:0x18191b,r:.55,env:.4});
   K.glass=ckMat({c:0x101418,r:.04,m:0,tr:1,op:.12,env:1.4});K.glass.transparent=true;
@@ -10100,6 +10102,10 @@ function ckMats(S){
   K.btn=ckMat({c:0xffffff,map:ckT('btn'),r:.35,e:0xffffff,emap:ckT('btn'),ei:.9,env:.5},1);
   K.spk=ckMat({c:0x2a2b2e,r:.5,m:.6,n:rep(ckT('spk'),6,6),ns:1,env:.6});
   K.seatS=K.stitch;
+  /* near-black trims read as a hole in the cockpit view: lift the dark plastics, leather and carpet to the deep greys
+     real cabins are, and the headliner and pillars a step lighter still, so the shapes of the interior read in daylight */
+  const seen=new Set();for(const k in K){const m=K[k];if(!m||!m.color||seen.has(m)||(seen.add(m),0)||/^(void|gloss|glass|led|needle|lcd|scr|mirror|rimM|skin|nail|hair|jeans|glove)/.test(k))continue;
+    const hsl=m.color.getHSL({},T.SRGBColorSpace);if(hsl.l>=.45)continue;const lo=k==='head'?.4:k==='pil'?.25:k==='blk'||k==='rubber'?.11:k==='carpet'?.15:.19;if(hsl.l<lo)m.color.setHSL(hsl.h,Math.min(hsl.s,.12),lo+hsl.l*.35,T.SRGBColorSpace)}
   return K;
 }
 /* ---- geometry helpers ---- */
@@ -10176,14 +10182,14 @@ function buildCabin(gp,cab,w,l,st,K,S,o){
   const DS=S.dash,low=DS==='race'||DS==='wedge',tall=DS==='upright'||DS==='truck'||DS==='van'||DS==='kei';
   const zc=cab.zc,yC=bd.S(B.tC),fy=cab.fy,belt=cab.belt,roof=cab.roof;
   // the driver's eye, seat and wheel
-  const eyeY=Math.min(roof-(tall?.3:.24),belt+(DS==='van'?.62:tall?.5:.42)),dC=DS==='van'?1.12:tall?1.0:low?.92:DS==='kei'?.95:1.0;
+  const eyeY=Math.max(Math.min(roof-(tall?.3:.24),belt+(DS==='van'?.62:tall?.5:.42)),Math.min(belt+.14,roof-.11)), /* the eye always clears the window line, even in very low cabins */dC=DS==='van'?1.12:tall?1.0:low?.92:DS==='kei'?.95:1.0;
   const eyeZ=Math.min(zc+dC,cab.zb+.1),dX=-clamp(iw(eyeZ,belt-.1)*.5,.27,.40);
   const rec=tall?.30:low?.62:DS==='modern'||DS==='lux'||DS==='mini'?.42:.46,Lt=.76,hipY0=eyeY-Lt*Math.cos(rec),hipZ=eyeZ-Lt*Math.sin(rec),hipY=Math.max(hipY0,fy+.1);
   const phi=DS==='van'||DS==='kei'?.62:tall?.5:low?.3:.38,Rw=S.wd/2,rr=S.wh==='classic'?.011:S.thick?.0185:.0165,Rr=Rw-rr;
   const Wc=new T.Vector3(dX,eyeY-(tall?.38:.36),eyeZ-(DS==='van'?.5:.55)),cd=new T.Vector3(0,-Math.sin(phi),-Math.cos(phi)),wn=cd.clone().negate();
   const zBr=Wc.z-(low?.2:.19),yT=Math.min(yC+({modern:.03,lux:.035,wrap:.02,twin:.045,upright:.07,truck:.09,van:.1,kei:.03,flat80:.02,retro:.01,race:-.005,wedge:-.015,mini:.01})[DS]??.03,eyeY-.2);
   const yK=Math.max(fy+.33,hipY+.17),hwD=iw(zBr-.1,yT-.12)+.025;
-  u.ck={eye:new T.Vector3(dX,eyeY,eyeZ),dX,Wc,phi,hipY,hipZ,S,ga:[155*Math.PI/180,25*Math.PI/180],fy,zBr,yT,K};
+  u.ck={eye:new T.Vector3(dX,eyeY,eyeZ),dX,Wc,belt,roof,phi,hipY,hipZ,S,ga:[155*Math.PI/180,25*Math.PI/180],fy,zBr,yT,K};
   const put=(k,g,m)=>bag.put(k,g,m),RB=(k,sx,sy,sz,r,x,y,z,rx,ry,rz)=>put(k,ckRB(sx,sy,sz,r),ckMX(x,y,z,rx,ry,rz));
   // ---------------- dashboard: one surface across the car, its profile changes from the cowl down to the knees
   const bw=x=>{const d=Math.abs(x-dX);return 1-smoothstep(.15,.22,d)},twinB=x=>DS==='twin'?Math.exp(-(((x-dX)/.2)**2))+.9*Math.exp(-(((x+dX)/.22)**2)):0;
@@ -10230,7 +10236,7 @@ function buildCabin(gp,cab,w,l,st,K,S,o){
     put(o3.k||'dash',ckXL(xs,pf));};
   if(clu==='twin'||clu==='digital'||clu==='three'||clu==='six'||clu==='five'||clu==='tunnel'||clu==='bar'||clu==='box80'||clu==='rect'||clu==='rect6'||clu==='pods'){
     const hw=clu==='five'?.25:clu==='six'?.22:clu==='rect6'?.2:.19;hood(hw,clu==='tunnel'||clu==='pods'?.085:.075,.2,{twin:clu==='tunnel'||clu==='pods'});
-    put('blk',ckRR(hw*2-.04,.12,.02,.012),CF(cX,cy0+.01,cz0-.03)); // the face plate behind the dials
+    put('blk',ckRR(hw*2-.04,.12,.02,.012),CF(cX,cy0+.01,cz0-(clu==='tunnel'||clu==='pods'?.056:.03))); // the face plate behind the dials (behind the deep ones in tunnels too, not over them)
   }
   if(clu==='twin'){dial('spd',-.085,.012,.05,.012,0,SPD);dial('rpm',.085,.012,.05,.012,0,RPM);dial('fuel',-.025,-.01,.016,.004,'blk');dial('temp',.025,-.01,.016,.004,'blk');
     u.ck.mid=ckLCD(K,put,CF(cX,cy0+.035,cz0-.012),.045,.032,S)}
@@ -10270,7 +10276,7 @@ function buildCabin(gp,cab,w,l,st,K,S,o){
   // screen
   const scr=S.scr;
   const screen=(m,sw,sh,frame)=>{const tx=ckScreenTex(S,512,Math.round(512*sh/sw/8)*8||256),sm=ckMat({c:0x000000,map:tx,r:.15,e:0xffffff,emap:tx,ei:.85,cc:1,ccr:.02,env:.6},0);K['scr'+(K.nscr=(K.nscr||0)+1)]=sm;
-    put('scr'+K.nscr,new T.PlaneGeometry(sw,sh),new T.Matrix4().multiplyMatrices(m,ckMX(0,0,.0045)));put(frame||'gloss',ckRR(sw+.012,sh+.012,.006,.01,.002),m)};
+    put('scr'+K.nscr,new T.PlaneGeometry(sw,sh),new T.Matrix4().multiplyMatrices(m,ckMX(0,0,.0062))) /* in front of the frame's face (it is .01 deep, centred), not inside it */;put(frame||'gloss',ckRR(sw+.012,sh+.012,.006,.01,.002),m)};
   if(scr==='float'){const sw=S.badge==='B'||S.badge==='O'?.26:.22,sh=sw*.42,m=ckMX(0,yT+.05,zBr-.045,-.18);screen(m,sw,sh);put('blk',ckRB(sw*.6,.05,.04,.01),ckMX(0,yT+.015,zBr-.07,-.18))}
   else if(scr==='inset'){const sw=.2,sh=.11;screen(SF(0,stackT-.13,.01),sw,sh,'gloss')}
   else if(scr==='hood'){const sw=.18,sh=.1,m=ckMX(0,yT+.02,zBr-.09,-.35);screen(m,sw,sh);hoodX(put,0,yT,zBr,.13,.07)}
@@ -10322,7 +10328,7 @@ function buildCabin(gp,cab,w,l,st,K,S,o){
   // ---------------- seats, door cards, upper cabin, pedals, rear of the cabin
   const seatPos=[[dX,hipY,hipZ],[-dX,hipY,hipZ]];
   for(const [sx0,sy0,sz0] of seatPos)ckSeat(bag,K,S,sx0,sy0,sz0,rec,fy,cab,iw);
-  ckDoors(bag,K,S,cab,iw,hipY,hipZ,zBr,fy,belt);
+  cab.ckEye=u.ck.eye;ckDoors(bag,K,S,cab,iw,hipY,hipZ,zBr,fy,belt);
   ckUpper(cg,bag,K,S,cab,bd,B,iw,dX,u);
   u.ck.ped=ckPedals(cg,bag,K,S,dX,fy,hipY,hipZ,zc);
   ckRear(bag,K,S,cab,bd,B,iw,hipY,hipZ,fy,l);
@@ -10445,6 +10451,14 @@ function ckSeat(b,K,S,x,y,z,rec,fy,cab,iw){const T=THREE,st=S.seat,shell=st==='s
 function swapYZ(){return new THREE.Matrix4().set(1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1)} // a shell built along z (sections [x, depth]) stood upright: height up, its front toward -z
 // door cards: armrest with the window switches, pull, inner handle in a recess, speaker, map pocket, a trim strip
 function ckDoors(b,K,S,cab,iw,hipY,hipZ,zBr,fy,belt){const T=THREE,lux=S.dash==='lux';
+  /* the panel itself, from the kick panel by the pedals back to the B-pillar and from the floor up to the sill: without it
+     the cabin was open to the road below the windows and beside the dash */
+  const E=cab.ckEye; // never let the panel pinch in past the driver's shoulder or rise into his eye line (narrow, low cabins: the hypercar)
+  for(const sd of[-1,1]){const Z0=cab.zc-.2,Z1=cab.zb+.02,Y0=cab.fy-.03,Y1=E?Math.min(belt-.012,E.y-.2):belt-.012,xm=E?Math.abs(E.x)+.24:0,nz=14,ny=8,pos=[],idx=[];
+    for(let i=0;i<=nz;i++)for(let j=0;j<=ny;j++){const z=Z0+(Z1-Z0)*i/nz,y=Y0+(Y1-Y0)*j/ny;pos.push(sd*Math.max(xm,iw(z,y)+.004),y,z)}
+    for(let i=0;i<nz;i++)for(let j=0;j<ny;j++){const a=i*(ny+1)+j,c=a+ny+1;sd>0?idx.push(a,c,a+1,c,c+1,a+1):idx.push(a,a+1,c,c,a+1,c+1)}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+    const uv=[];for(let i=0;i<=nz;i++)for(let j=0;j<=ny;j++)uv.push(i/nz*(Z1-Z0),j/ny*(Y1-Y0));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));b.put(lux?'dash':'door',g)}
   for(const sd of[-1,1]){const z0=zBr+.05,z1=cab.zb-.03,zm=(z0+z1)/2,ya=hipY+.15,xw=z=>sd*(iw(z,ya));
     b.put(lux?'dash':'door',ckRB(.075,.055,Math.max(.2,z1-z0-.18),.022),ckMX(xw(zm)-sd*.03,ya,zm+.04));
     b.put('ins',ckRB(.012,.03,Math.max(.25,z1-z0-.08),.005),ckMX(sd*(iw(zm,belt-.08)+.002),belt-.08,zm));
@@ -10491,7 +10505,7 @@ function ckRear(b,K,S,cab,bd,B,iw,hipY,hipZ,fy,l){const T=THREE,zd=cab.zd,yD=bd.
     if(S.rear===3&&zd-(rz+.9)>.3)bench(rz+.9,hipY+.06,3,2*iw(rz+.9,hipY+.2)-.14);
     if(!S.cargo&&B.deck-B.belt<.3){ // parcel shelf with speakers and the third brake light housing
       const zs=rz+.25,w2=iw((zs+zd)/2,yD-.03)*2+.02;b.put('carpet',ckRB(w2,.02,zd-zs+.02,.006),ckMX(0,yD-.03,(zs+zd)/2));for(const sx of[-1,1])b.put('spk',new T.CircleGeometry(.07,24),ckMX(sx*.4,yD-.019,(zs+zd)/2+.03,-Math.PI/2))}}
-  else if(!S.rear){const z=hipZ+.33,w2=iw(z,cab.belt-.1)*2+.02;b.put('door',ckRB(w2,Math.max(.2,yD-fy),.025,.008),ckMX(0,(yD+fy)/2,z));b.put('carpet',ckRB(w2,.02,Math.max(.05,zd-z),.006),ckMX(0,yD-.012,(z+zd)/2))}
+  else if(!S.rear){const z=Math.max(hipZ+.33,cab.ckEye?cab.ckEye.z+.16:-1e9), /* behind the seat back, not in front of a reclined driver's head */w2=iw(z,cab.belt-.1)*2+.02;b.put('door',ckRB(w2,Math.max(.2,yD-fy),.025,.008),ckMX(0,(yD+fy)/2,z));b.put('carpet',ckRB(w2,.02,Math.max(.05,zd-z),.006),ckMX(0,yD-.012,(z+zd)/2))}
   if(S.cargo||B.hatch){const zt=zd-.04,yf=fy+.22,zs=Math.min(zt-.1,rz+.35);b.put('carpet',ckRB(2*iw(zt,yf)+.02,.03,Math.max(.05,zt-zs),.008),ckMX(0,yf,(zt+zs)/2));
     b.put('door',ckRB(2*iw(zt,yD-.1)+.02,Math.max(.1,yD-yf+.02),.03,.01),ckMX(0,(yD+yf)/2,zt))}
   if((cab.st==='pickup')){const zt=zd-.04;b.put('door',ckRB(2*iw(zt,yD-.1)+.04,yD-fy,.03,.01),ckMX(0,(yD+fy)/2,zt))}
@@ -10519,23 +10533,23 @@ function ckHand(K,Rr,rr){const T=THREE,b=ckBag(),V=(x,y,z)=>new T.Vector3(x,y,z)
   const F=[[.025,.0090,-198],[.0065,.0094,-212],[-.0115,.0089,-206],[-.0285,.0077,-192]];
   for(const [u0,h0,end] of F){const r0=rim+h0*.92,pts=[at(-18,.041,u0),at(-92,r0+.002,u0*.99),at((end-92)/2-46,r0,u0*.98),at(end,r0-.0015,u0*.97)].map(p=>p.toArray());
     const bump=t=>1+.07*Math.exp(-(((t-.4)/.05)**2))+.06*Math.exp(-(((t-.7)/.05)**2)),tip=t=>t>.9?Math.sqrt(Math.max(.08,1-((t-.9)/.1)**2)):1;
-    b.put('skin',sweepG(pts,t=>{const k=(1-.16*t)*bump(t)*tip(t);return[h0*.88*k,h0*k,2.3]},12,22,{up:eU.toArray()}));
+    b.put('glove',sweepG(pts,t=>{const k=(1-.16*t)*bump(t)*tip(t);return[h0*.88*k,h0*k,2.3]},12,22,{up:eU.toArray()}));
     // the nail on the back of the fingertip
     const cv=new T.CatmullRomCurve3(pts.map(p=>V(...p)),false,'centripetal'),q=cv.getPointAt(.89),tg=cv.getTangentAt(.89),c0=P0.clone().addScaledVector(eU,q.clone().sub(P0).dot(eU)),n=q.clone().sub(c0).normalize(),ax=new T.Vector3().crossVectors(n,tg).normalize();
-    const m=new T.Matrix4().makeBasis(ax,n,tg).scale(V(h0*.7,.0016,h0*.95));m.setPosition(q.clone().addScaledVector(n,h0*.8));b.put('nail',new T.SphereGeometry(1,12,8),m);
-    b.put('skin',new T.SphereGeometry(h0*1.02,12,10),new T.Matrix4().makeTranslation(...at(-14,.042,u0).toArray()))} // knuckle
+    const m=new T.Matrix4().makeBasis(ax,n,tg).scale(V(h0*.7,.0016,h0*.95));m.setPosition(q.clone().addScaledVector(n,h0*.8));b.put('gloveS',new T.SphereGeometry(1,12,8),m);
+    b.put('glove',new T.SphereGeometry(h0*1.02,12,10),new T.Matrix4().makeTranslation(...at(-14,.042,u0).toArray()))} // knuckle
   // palm and the back of the hand: from the knuckle row to the wrist
   const Kc=at(-18,.041,-.002),W=at(72,.072,-.012),ax=Kc.clone().sub(W),len=ax.length();ax.normalize();
   let nO=new T.Vector3().crossVectors(eU,ax).normalize();if(nO.dot(Kc.clone().sub(P0))<0)nO.negate();const ex=new T.Vector3().crossVectors(nO,ax);
   const el=(hw,f,bk)=>[[0,f],[hw*.6,f*.94],[hw*.92,f*.5],[hw,0],[hw*.9,-bk*.5],[hw*.55,-bk*.92],[0,-bk]];
   const pg=shellG([[-.006,el(.04,.009,.008)],[.012,el(.043,.012,.011)],[len*.5,el(.042,.012,.013)],[len*.82,el(.036,.012,.014)],[len+.012,el(.028,.012,.012)]],3,18);
-  const Mp=new T.Matrix4().makeBasis(ex,nO,ax.clone().negate());Mp.setPosition(Kc.x,Kc.y,Kc.z);b.put('skin',pg,Mp);
+  const Mp=new T.Matrix4().makeBasis(ex,nO,ax.clone().negate());Mp.setPosition(Kc.x,Kc.y,Kc.z);b.put('glove',pg,Mp);
   // thumb: from the ball of the thumb near the wrist, over the near face of the rim
   const tb=W.clone().lerp(Kc,.3).addScaledVector(eU,.026).addScaledVector(nO,-.012);
-  b.put('skin',sweepG([tb.toArray(),at(62,.04,.042).toArray(),at(100,.032,.05).toArray(),at(138,.03,.047).toArray()],t=>{const k=(1.18-.3*t)*(t>.9?Math.sqrt(Math.max(.08,1-((t-.9)/.1)**2)):1);return[.0088*k,.0098*k,2.3]},12,18,{up:eU.toArray()}));
+  b.put('glove',sweepG([tb.toArray(),at(62,.04,.042).toArray(),at(100,.032,.05).toArray(),at(138,.03,.047).toArray()],t=>{const k=(1.18-.3*t)*(t>.9?Math.sqrt(Math.max(.08,1-((t-.9)/.1)**2)):1);return[.0088*k,.0098*k,2.3]},12,18,{up:eU.toArray()}));
   {const cv=new T.CatmullRomCurve3([at(100,.032,.05),at(138,.03,.047)],false,'centripetal'),q=cv.getPointAt(.75),tg=cv.getTangentAt(.75),c0=P0.clone().addScaledVector(eU,q.clone().sub(P0).dot(eU)),n=q.clone().sub(c0).normalize(),a2=new T.Vector3().crossVectors(n,tg).normalize();
-    const m=new T.Matrix4().makeBasis(a2,n,tg).scale(V(.0068,.0016,.008));m.setPosition(q.clone().addScaledVector(n,.0085));b.put('nail',new T.SphereGeometry(1,12,8),m)}
-  b.put('skin',new T.SphereGeometry(.021,14,10),new T.Matrix4().compose(W,new T.Quaternion(),V(1,.8,1))); // wrist
+    const m=new T.Matrix4().makeBasis(a2,n,tg).scale(V(.0068,.0016,.008));m.setPosition(q.clone().addScaledVector(n,.0085));b.put('gloveS',new T.SphereGeometry(1,12,8),m)}
+  b.put('glove',new T.SphereGeometry(.021,14,10),new T.Matrix4().compose(W,new T.Quaternion(),V(1,.8,1))); // wrist
   return{bag:b,W}}
 function ckMirrorX(g){const p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){p.setX(i,-p.getX(i));if(n)n.setX(i,-n.getX(i))}
   for(const k in g.attributes){const a=g.attributes[k],s=a.itemSize;for(let i=0;i<a.count;i+=3)for(let c=0;c<s;c++){const t=a.array[(i+1)*s+c];a.array[(i+1)*s+c]=a.array[(i+2)*s+c];a.array[(i+2)*s+c]=t}a.needsUpdate=true}return g}
@@ -10582,7 +10596,7 @@ function ckDriver(cg,bag,K,S,ck,rec,fy){const T=THREE,V=(x,y,z)=>new T.Vector3(x
   for(const h of ck.hands){const up=new T.Mesh(sweepG([[0,0,0],[0,ua*.5,0],[0,ua,0]],t=>[lrp(.05,.043,t),lrp(.052,.042,t),2.2],14,6),K.sleeve);
     const fo=new T.Group(),fs=new T.Mesh(sweepG([[0,0,0],[0,(fa-.05)*.5,0],[0,fa-.05,0]],t=>[lrp(.042,.036,t),lrp(.04,.033,t),2.2],14,6),K.sleeve);fo.add(fs);
     const cuff=new T.Mesh(new T.TorusGeometry(.034,.007,8,18),K.sleeve);cuff.rotation.x=Math.PI/2;cuff.position.y=fa-.05;fo.add(cuff);
-    const wr=new T.Mesh(sweepG([[0,fa-.06,0],[0,fa-.02,0],[0,fa,0]],t=>[lrp(.03,.027,t),lrp(.026,.022,t),2.2],12,3),K.skin);fo.add(wr);
+    const wr=new T.Mesh(sweepG([[0,fa-.06,0],[0,fa-.02,0],[0,fa,0]],t=>[lrp(.03,.027,t),lrp(.026,.022,t),2.2],12,3),K.glove);fo.add(wr);
     const eb=new T.Mesh(new T.SphereGeometry(.047,14,10),K.sleeve),sh=new T.Mesh(new T.SphereGeometry(.056,14,10),K.sleeve);
     for(const m of[up,fs,cuff,wr,eb,sh]){m.userData.keep=1;m.userData.cab=1}drv.add(up,fo,eb,sh);h.up=up;h.fo=fo;h.eb=eb;h.shm=sh}
   ck.rec=rec;ck.fw=fw;ck.td=td}
@@ -11627,8 +11641,17 @@ function render3D(dt){
     const lt=keys.has('b')?Math.PI*.92:keys.has('z')?1.25:keys.has('x')?-1.25:0;R.lookA=(R.lookA||0)+(lt-(R.lookA||0))*Math.min(1,dt*7);
     pos=cg.localToWorld(ck.eye.clone().add(new T.Vector3(R.hdX-Math.sin(R.lookA)*.05,0,R.hdZ)));
     const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.07),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
+    /* the GPU bends the whole world, the car's own cabin included, along the road's hills and banking: bend the eye
+       the same way, so it stays put in the seat (unbent, the dash rose into view on climbs and dropped on descents) */
+    if(BEND.live){const a=pos.clone().addScaledVector(d,.5);bendV(pos);bendV(a);d.subVectors(a,pos).normalize()}
     look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?80:62)+v*.04+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
-    if(ck.mir&&R.mir&&!ck.mirOn){ck.mirOn=1;const uv=ck.mir.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));ck.mir.material=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xd8dde2})}
+    if(ck.mir&&R.mir&&!ck.mirOn){ck.mirOn=1;const uv=ck.mir.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));ck.mir.material=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xd8dde2});
+      /* the door mirrors show the same rear view, each its own side of it, mirrored (they were a flat black chrome from in here) */
+      const gm=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xc8ced4}),pm=R.pmesh,inv=new T.Matrix4().copy(pm.matrixWorld).invert(),v=new T.Vector3();ck.sideM=[];
+      pm.traverse(m=>{if(!m.isMesh||m.material!==R.M.mirror)return;const g=m.geometry.clone(),ps=g.attributes.position,lp=[],bb=[[1e9,-1e9,1e9,-1e9],[1e9,-1e9,1e9,-1e9]];
+        for(let i=0;i<ps.count;i++){v.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);lp.push(v.x,v.y);const b=bb[v.x<0?0:1];b[0]=Math.min(b[0],v.x);b[1]=Math.max(b[1],v.x);b[2]=Math.min(b[2],v.y);b[3]=Math.max(b[3],v.y)}
+        const uva=[];for(let i=0;i<lp.length;i+=2){const L=lp[i]<0,b=bb[L?0:1],cx=(b[0]+b[1])/2,cy=(b[2]+b[3])/2;uva.push((L?.7:.3)-(lp[i]-cx)/Math.max(.01,b[1]-b[0])*.5,.55+(lp[i+1]-cy)/Math.max(.01,b[3]-b[2])*.6)}
+        g.setAttribute('uv',new T.Float32BufferAttribute(uva,2));g.userData.shared=0;m.geometry=g;ck.sideM.push({m,orig:m.material,mat:gm})})}
   }else if(view==='fp'){
     const ue=bike&&R.pmesh.userData.eye,yaw=(P.yaw||0)+(P.hd||0),c=Math.cos(yaw),s=Math.sin(yaw),sx=bike?0:-.36*P.w,sz=ue?ue[1]:bike?-.22:.05*P.l,seat=((car.cls||car.draw)==='pickup'?1.72:(car.cls||car.draw)==='suv'?1.48:1.14)+(car.lift||0);
     const hy=(bike?(ue?ue[0]:1.46)+Math.max(0,Math.sin(R.pmesh.userData.pitch))*1.2:seat)+P.y+(car.ride||0);
@@ -11660,6 +11683,7 @@ function render3D(dt){
       if(MAPS[mapK].kind==='pass'){const q=tunnelDz(P.z-R.camPos.z),inT=q>=0&&q<TUN.len,lo=inT?rx(-MED/2)+.8:-30,hi=inT?rx(ROADW+3)-.8:rx(ROADW+2.4);if(xl<lo||xl>hi)R.camPos.x=rb.x+clamp(xl,lo,hi);if(inT)R.camPos.y=Math.min(R.camPos.y,rb.h+6.4)}}
     R.dash.visible=R.bars.visible=false;
   }
+  if(CKu&&CKu.ck.sideM){const f=view==='fp'&&state!=='replay'&&state!=='photo';for(const q of CKu.ck.sideM)q.m.material=f?q.mat:q.orig}
   if(state==='replay'||state==='photo'){const f2=cineCam(dt,px);R.pmesh.visible=true;R.dash.visible=R.bars.visible=false;if(f2&&Math.abs(cam.fov-f2)>.05){cam.fov=f2;cam.updateProjectionMatrix()}fov=f2||fov}
   cam.position.copy(R.camPos);
   if(rain){ // rain streaks: world-fixed drops falling past the camera, stretched by our speed
@@ -11677,6 +11701,8 @@ function render3D(dt){
   if(view==='fp'&&bike)cam.rotateZ(R.pmesh.userData.roll);
   else if(view==='fp')cam.rotateZ(R.pmesh.userData.roll*(CKu?1:.6));
   else cam.rotateZ(clamp(-(P.la||0)*.0022,-.035,.035));
+  {const nr=view==='fp'&&state!=='replay'&&state!=='photo'?.03:.22; // in the cockpit the pillars, wheel and headrest are within a hand's width of the eye: a short near plane so they are never clipped open
+   if(cam.near!==nr){cam.near=nr;cam.updateProjectionMatrix()}}
   if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix()}
   if(R.spot.castShadow)R.rd.shadowMap.needsUpdate=true;
   if(R.sun.castShadow){ // the shadow box follows the player and looks a little ahead
