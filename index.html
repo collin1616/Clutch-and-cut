@@ -6512,6 +6512,9 @@ function tyreStep(dt,fx,sl,Nd,M){
   for(let i=0;i<4;i++){const t=ty[i],dv=dr.includes(i)?Math.abs(fx)/dr.length*sv:0,lk=P.lock?t.z*.8*av:0,kw=(dv+latW+lk)/1000;
     t.u=kw;t.T+=(kw/4+.04*av-(t.T-amb)*(.01+.0012*av))*dt;t.w=Math.min(1,t.w+kw*1.1e-4*wr*(t.T>130?2:1)*dt)}
 }
+/* AWD: the centre diff sends a fixed share to each axle (rear-biased, 40/60 by default). The car breaks traction
+   when either axle runs out, so it hooks up far better than 2WD but can still spin all four in the wet or snow. */
+function awdN(g9,wt){const s=car.awdR??.6,NF=Math.max(g9*.2,g9*(1-(car.rear||.47))-wt),NR=clamp(g9*(car.rear||.47)+wt,g9*.2,g9);return .65*Math.min(NF/(1-s),NR/s,g9)+.35*g9}
 function sim(dt){
   if(!auto)P.clutch=clu()?Math.min(1,P.clutch+dt*7):Math.max(0,P.clutch-dt*1.25);
   P.thr+=((gas()?gasV():0)-P.thr)*Math.min(1,dt*(car.thrR||10));
@@ -6560,7 +6563,7 @@ function sim(dt){
   const F=tc*r*FD/RW*.9;
   const g9=M*9.81,wt=M*clamp(P.ax,-8,12)*(car.hL||.187);
   const dfN=(car.df||0)*P.v*P.v*(car.drive==='A'?1:.55); // downforce on the driven axle
-  const SU=surfNow(),WET=(1-.2*WX.cur.wet-.32*WX.cur.snow)*SU.mu*(MAPS[mapK].snowy&&!OFF()?.93:1),Nd=(car.drive==='R'?clamp(g9*(car.rear||.47)+wt,g9*.25,g9):car.drive==='F'?Math.max(g9*.25,g9*.62-wt):g9)+dfN;
+  const SU=surfNow(),WET=(1-.2*WX.cur.wet-.32*WX.cur.snow)*SU.mu*(MAPS[mapK].snowy&&!OFF()?.93:1),Nd=(car.drive==='R'?clamp(g9*(car.rear||.47)+wt,g9*.25,g9):car.drive==='F'?Math.max(g9*.25,g9*.62-wt):awdN(g9,wt))+dfN;
   const ty=tyres(),dw=car.bike?null:car.drive==='F'?[ty[0],ty[1]]:car.drive==='R'?[ty[2],ty[3]]:null;
   let dk=1;if(dw){const a=dw[0],b=dw[1],sz=Math.max(1,a.z+b.z),ka=a.z/sz*2*(a.k??1),kb=b.z/sz*2*(b.k??1); // each driven wheel's share of grip
     dk=car.diff===0?Math.min(ka,kb):car.diff===2?(ka+kb)/2:(ka+kb)/2-.5*(1-(car.lock??.5))*Math.abs(ka-kb)}       // open: the lighter wheel spins; welded: both drive
@@ -6578,7 +6581,7 @@ function sim(dt){
   P.v=Math.abs(P.v)<=dec?0:P.v-Math.sign(P.v)*dec;
   const decw=P.brk*BD*dt;P.vw=P.lock?0:Math.abs(P.vw)<=decw?0:P.vw-Math.sign(P.vw)*decw;if(P.lock&&Math.abs(P.v)>3)P.sq=1;
   if(Math.abs(P.v)<.05&&Math.abs(F)<1&&Math.abs(P.vw)<.3)P.vw=P.v;
-  P.slip=sa;P.sq=Math.max(P.lock&&Math.abs(P.v)>3?1:0,clamp((sa-.08)/.25,0,1)*(Math.abs(P.vw)>.8?1:0));
+  P.slip=sa;P.wsq=clamp((sa-.08)/.25,0,1)*(Math.abs(P.vw)>.8?1:0)*(P.lock?0:1);P.sq=Math.max(P.lock&&Math.abs(P.v)>3?1:0,clamp((sa-.08)/.25,0,1)*(Math.abs(P.vw)>.8?1:0));
   // yaw: lane changes ask the rear tires for side force; a spinning tire has little left (friction circle)
   if(P.spin){
     P.yr=P.spin*7;P.yaw+=P.yr*dt;P.v=Math.sign(P.v)*Math.max(0,Math.abs(P.v)-8*dt);P.vw=P.v;P.sq=1;
@@ -6625,7 +6628,12 @@ function sim(dt){
     const asK=OFF()||P.asT>0?-1:SET.sa??1; // steering assist level (-1: not on a road, or the lane-change assist is driving)
     let yr=P.v*Math.tan(P.sa)/WB+(asK>0?STEER.follow[asK]*kap*P.v:0); // assist: the car takes part of each bend by itself
 const u=clamp(Math.abs(fx)/Math.max(mu,1),0,1),bu=clamp(P.brk*BD/(9.81*car.grip),0,1);
-    const circ=Math.sqrt(Math.max(.12,1-(car.drive==='F'?.7:car.drive==='A'?.35:.2)*u*u-.5*bu*bu));
+    const circ=Math.sqrt(Math.max(.12,1-(car.drive==='F'?.7:car.drive==='A'?.35:.2)*u*u-.5*bu*bu))
+      *(1-clamp((sa-SP)/.3,0,1)*(car.bike?.2:car.drive==='F'?.6:car.drive==='A'?.3:0)); // spinning fronts can't steer: FWD pushes wide
+    /* FWD torque steer: hard on the gas at low speed the wheel tugs (unequal driveshafts, plus the front
+       wheels scrabbling for grip when they spin). */
+    if(car.drive==='F'&&!car.bike&&P.thr>.5&&av>2&&av<30){const ga=clamp(Math.abs(F)/(M*9.81),0,.8);
+      yr+=(.05+(sa>SP?.14*Math.sin(time*8.5)+.06*Math.sin(time*3.1):0))*ga*(1-clamp((av-18)/12,0,1))}
     const ayM=(9.81*car.grip*1.9*lat*(car.bike?1.05:1)+(car.df||0)*av*av*car.grip/M)*(1-.18*WX.cur.wet-.3*WX.cur.snow)*(OFF()?.78:1)*(P.drift>.3?.85:1)*circ*Math.min(P.cF??1,P.cR??1)*(P.lock?.18:1)*(P.lf??1)*(SU.mu/(OFF()?.86:1));
     const rMax=ayM/Math.max(av,.1);P.under=Math.abs(yr)>rMax?1:0;
     P.ovs=P.under&&car.drive!=='F'&&!car.bike&&(P.cR??1)<(P.cF??1)-.03&&av>12?-Math.sign(yr):0;
@@ -6752,16 +6760,18 @@ function update(dt){
   for(let i=0;i<24;i++)sim(dt/24);
   if(P.flat)flatTick(dt);
   if(P.spin){P.spinT+=dt;if(P.spinT>1.1){P.yr=P.spin*5;P.vx=0;startCrash(null,P.pitd?'Busted':'Spun out');return}}
-  // tire smoke and skid marks from the rear wheels
-  if(P.sq>.25){
-    const c=Math.cos(P.yaw),sn=Math.sin(P.yaw);
-    for(const s of(car.bike?[0]:[-1,1])){
-      const ox=s*P.w*.42,oz=-P.l*.32,wx=P.x+ox*c+oz*sn,wz=P.z+oz*c-ox*sn,last=P['sk'+s];
-      if(last&&Math.abs(last.z-wz)<3&&!OFF())skids.push({x1:last.x,z1:last.z,x2:wx,z2:wz,a:P.sq});
-      P['sk'+s]={x:wx,z:wz};
-      if(Math.random()<P.sq*.9)smoke.push({x:wx+rnd(-.2,.2),z:wz,vx:rnd(-1,1)+s*.6,vz:rnd(-1,1),life:0,max:rnd(.8,1.6),r:rnd(.4,.8)});
-    }
-  }else{P['sk-1']=P['sk1']=P.sk0=null}
+  /* tire smoke and skid marks from the wheels that are actually sliding: wheelspin comes off the driven axle
+     (front on FWD, rear on RWD, all four on AWD), a drift off the rear, locked brakes off all four. */
+  {const av=Math.abs(P.v),lk=P.lock&&av>3?1:0,ws=P.wsq||0,dv=car.drive,yw=clamp(Math.abs(P.yaw)*2.4,0,1)*(av>3?1:0),
+    aR=Math.max(lk,dv!=='F'?ws*(dv==='A'?.8:1):0,yw),aF=car.bike?lk*.6:Math.max(lk,dv!=='R'?ws*(dv==='A'?.8:1):0,dv==='F'&&P.under&&av>9?.3:0);
+  const c=Math.cos(P.yaw),sn=Math.sin(P.yaw);
+  for(const[ax,a,oz]of[['r',aR,-P.l*.32],['f',aF,P.l*.3]])for(const s of(car.bike?[0]:[-1,1])){const key='sk'+ax+s;
+    if(a<=.25){P[key]=null;continue}
+    const ox=s*P.w*.42,wx=P.x+ox*c+oz*sn,wz=P.z+oz*c-ox*sn,last=P[key];
+    if(last&&Math.abs(last.z-wz)<3&&!OFF())skids.push({x1:last.x,z1:last.z,x2:wx,z2:wz,a});
+    P[key]={x:wx,z:wz};
+    if(Math.random()<a*.9)smoke.push({x:wx+rnd(-.2,.2),z:wz,vx:rnd(-1,1)+s*.6,vz:rnd(-1,1),life:0,max:rnd(.8,1.6),r:rnd(.4,.8)});
+  }}
   if(skids.length>700)skids.splice(0,skids.length-700);
   if(rain){ // road spray behind tires
     if(P.v>7&&Math.random()<P.v/28)for(const s of(car.bike?[0]:[-1,1]))smoke.push({x:P.x+s*P.w*.4+rnd(-.2,.2),z:P.z-P.l*.45,vx:rnd(-.6,.6)+s*.4,vz:P.v*.55+rnd(-1,1),life:0,max:rnd(.4,.8),r:rnd(.35,.6),sp:1});
@@ -10118,7 +10128,7 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
   const ball=(m,r,p,s,par)=>{const q=new T.Mesh(geo().sph,m);q.scale.set(r*2*(s?s[0]:1),r*2*(s?s[1]:1),r*2*(s?s[2]:1));q.position.set(...p);(par||gp).add(q);return q};
   /* ---------------- wheels ---------------- */
   const wheelB=(par,pos,r,rb0,tw,front,wire)=>{
-    const g0=new T.Group(),sp=new T.Group();g0.position.set(...pos);g0.add(sp);par.add(g0);u.spin.push(sp);(u.bgs=u.bgs||[]).push(g0,sp);
+    const g0=new T.Group(),sp=new T.Group();g0.position.set(...pos);g0.add(sp);par.add(g0);sp.userData.fr=!!front;u.spin.push(sp);(u.bgs=u.bgs||[]).push(g0,sp);
     const h=r-rb0,P=[];
     // tyre section: bead → sidewall bulge → shoulder → round crown, mirrored
     const half=[[rb0,.36],[rb0+h*.18,.45],[rb0+h*.42,.5],[rb0+h*.66,.48],[rb0+h*.84,.4],[rb0+h*.95,.24],[r,0]];
@@ -10407,7 +10417,7 @@ function carMesh(st,col,w,l,o){
       if(!u.bike){const lt=new T.Mesh(G.lett2,M.tlet);if(side<0)lt.rotation.y=Math.PI;lt.scale.set(kx,ks,ks);sp.add(lt)}
       if(o.cal){const c=new T.Mesh(G.calp,M.cal);c.scale.set(sx,ks*bk,(front?1:-1)*ks*bk);g0.add(c)}
     }else{const d=new T.Mesh(G.disc2Lo,M.dark);d.scale.set(sx,ks,ks);sp.add(d)}
-    u.spin.push(sp);(u.wh=u.wh||[]).push(g0);if(front)u.steer.push(g0);return g0;
+    sp.userData.fr=!!front;u.spin.push(sp);(u.wh=u.wh||[]).push(g0);if(front)u.steer.push(g0);return g0;
   };
   const spr=(c,sx,x,y,z)=>{const s=new T.Sprite(linBlend(new T.SpriteMaterial({map:R.glowT,color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:true}),'add'));s.scale.set(sx,sx,1);s.position.set(x,y,z);gp.add(s);return s};
   let ly=.66,hx=w*.3,front=-l/2,rear=l/2,exY=.38;
@@ -10523,7 +10533,8 @@ function poseCar(m,c,isP,dt){
     if(u.bike&&u.pitch>0)m.position.y+=Math.sin(u.pitch)*u.zr;
   }
   if(u.det){const far=Math.abs(c.z-P.z)>gfxEff().det?1:0;if(far!==u.lod){u.lod=far;for(const o2 of u.det)o2.visible=!far}}
-  const spin=(isP?P.vw:c.v)*dt/.34;for(const w of u.spin)w.rotation.x-=spin;
+  {const sD=(isP?P.vw:c.v)*dt/.34,sN=(isP?(P.lock?0:P.v):c.v)*dt/.34,dv=isP?car.drive:'A'; // undriven wheels roll at road speed
+    for(const w of u.spin)w.rotation.x-=dv==='A'||(dv==='F')===!!w.userData.fr?sD:sN}
   for(const w of u.steer)w.rotation.y=isP?-P.steer:-lean*.22;
   const br=isP?P.brk>.1:c.brake;if(u.rvL){const rv=isP&&P.gi===0;for(const s2 of u.rvL){s2.visible=rv;s2.material.opacity=R.night?.95:.6}}
   if(u.wr){u.wr.visible=rain;if(rain)u.wr.material.opacity=(br?.75:.3)*(R.night?1:.5)}
