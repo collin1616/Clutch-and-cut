@@ -6206,20 +6206,20 @@ function upTraffic(dt){
       }else{
         if(jump&&!race.jmp){race.jmp=1;say(pick(['They jumped the start! Cheaters!','Hey! They went early!']),1,true,'rjmp',5)}
         const lead=c.z>P.z,pl=laneOf(P.x),behindP=!lead&&Math.abs(c.x-P.x)<1.6&&P.z-c.z>4&&P.z-c.z<35;
-        let band=1+clamp((P.z-c.z)/500,-.06,.06)+(behindP?.04:0); // a little rubber band, plus your slipstream
-        const wnt=Math.min(c.rTop*band,cornerV(c.z,c.v,13+c.rG*.35,8.5)); // carries real speed through bends, braking late for them
+        let band=1+clamp((P.z-c.z)/250,-.02,.15)+(behindP?.06:0); // a little rubber band, plus your slipstream
+        const wnt=Math.min(c.rTop*band,cornerV(c.z,c.v,15+c.rG*.4,10)); // carries real speed through bends, braking late for them
         a=Math.min(c.rG,c.rP/(car.mass*Math.max(c.v,4)))*band-(car.cd||.42)*c.v*c.v/car.mass;
         a*=1+B.form; // some days they're just quicker
         // nitrous: they hit it when they're behind or on a long straight, once or twice a race
         if(B.nos>0&&!(B.nosT>0)&&time>race.goT+2&&(!lead||Math.random()<dt*.15)&&Math.random()<dt*.6){B.nosT=rnd(2,3.5);B.nos--;if(Math.abs(c.z-P.z)<120)say(pick(['They just hit the nitrous!','Whoa, they have NOS!']),1,true,'rnos',6)}
-        if(B.nosT>0){B.nosT-=dt;a+=4.5;c.flash=.2}
+        if(B.nosT>0){B.nosT-=dt;a+=6;c.flash=.2}
         // now and then they dig deep and push hard for a few seconds, or get spooked and back off
         B.push-=dt;if(B.push<-rnd(6,14)){B.push=rnd(2,4);B.pm=Math.random()<.8+.15*B.agg?rnd(1.05,1.15):rnd(.95,.99)}
         if(B.push>0)a*=B.pm;
         if(c.v>wnt*(B.nosT>0?1.12:1))a=Math.min(a,(wnt*(B.nosT>0?1.12:1)-c.v)*1.5);
         // a person shifts gears (and now and then fluffs one), and sometimes lifts for no good reason
-        if(c.gr<5&&c.v>c.rTop*[.3,.45,.6,.74,.87][c.gr]){c.gr++;const miss=Math.random()<B.miss*.5;c.shT=B.shift*(miss?3:.7);if(miss&&Math.abs(c.z-P.z)<80)say(pick(['They missed a shift!','Ha, they fumbled a gear!']),0,true,'rmiss',8)}
-        c.nxL-=dt;if(c.nxL<=0){c.nxL=rnd(9,20);if(Math.random()<B.nerve*.5)c.lf=rnd(.2,.5);if(Math.random()<B.risk*2)c.late=rnd(.3,.8)} // a look at the mirror at the wrong moment
+        if(c.gr<5&&c.v>c.rTop*[.3,.45,.6,.74,.87][c.gr]){c.gr++;const miss=Math.random()<B.miss*.5;c.shT=B.shift*(miss?2:.4);if(miss&&Math.abs(c.z-P.z)<80)say(pick(['They missed a shift!','Ha, they fumbled a gear!']),0,true,'rmiss',8)}
+        c.nxL-=dt;if(c.nxL<=0){c.nxL=rnd(9,20);if(Math.random()<B.nerve*.25)c.lf=rnd(.15,.35);if(Math.random()<B.risk*2)c.late=rnd(.3,.8)} // a look at the mirror at the wrong moment
         if(c.shT>0){c.shT-=dt;a=Math.min(a,.3)}
         if(c.lf>0){c.lf-=dt;a=Math.min(a,a*.4)} // a brief lift off the gas, not a brake
         // pick a lane the way a player does: look for the most room, cut through gaps, block you, draft you
@@ -6359,11 +6359,11 @@ function rivalBuild(st){
   let s0=st;try{s0=tuneStats(build(carI,stockTune(carI)))}catch(e){}
   const lvl=clamp(st.hp/Math.max(s0.hp,1),1,4),tw=RARCH.reduce((a,r)=>a+r.w,0);let k=Math.random()*tw,D=RARCH[0];for(const r of RARCH){k-=r.w;if(k<=0){D=r;break}}
   // their build: about as modded as you, sometimes much more, sometimes much less
-  let rl=1+(lvl-1)*rnd(.45,1.35)+rnd(-.08,.18);if(D.n==='Sleeper')rl*=rnd(1.15,1.4);if(D.n==='Rookie')rl*=rnd(.8,1);if(D.n==='Pro')rl*=rnd(1,1.15);rl=Math.max(.75,rl);
+  let rl=1.08+(lvl-1)*rnd(.75,1.5)+rnd(0,.25);if(D.n==='Sleeper')rl*=rnd(1.15,1.4);if(D.n==='Rookie')rl*=rnd(.8,1);if(D.n==='Pro')rl*=rnd(1,1.15);rl=Math.max(1,rl);
   const hp=s0.hp*rl*rnd(.9,1.1),pf=hp/st.hp,mods=[];
   if(rl>1.15)mods.push(Math.random()<.5?'turbo':'supercharger');if(rl>1.05)mods.push('ECU tune');if(rl>1.5)mods.push('built engine');
   const susp=Math.random()<.3+.25*(lvl-1);if(susp)mods.push('coilovers');const nos=Math.random()<.1+.2*(lvl-1)+(D.n==='Hothead'?.2:0);if(nos)mods.push('nitrous');
-  const top=clamp(st.top/3.6*Math.cbrt(pf)*rnd(.99,1.06),34,105),p=hp*745.7*.88,g=car.grip*9.81*(car.drive==='A'?.66:.56)*(susp?rnd(1.02,1.12):rnd(.95,1.04));
+  const top=clamp(st.top/3.6*Math.cbrt(pf)*rnd(1.06,1.15),38,118),p=hp*745.7*1.05,g=car.grip*9.81*(car.drive==='A'?.82:.72)*(susp?rnd(1.05,1.15):rnd(1,1.08));
   const desc=(mods.length?'with '+mods.join(', '):'in a bone-stock car')+' (~'+Math.round(hp)+' hp)';
   return {name:RNAMES[Math.floor(Math.random()*RNAMES.length)],d:D,top,p,g,nos,hp,desc};
 }
@@ -6374,7 +6374,7 @@ function acceptRace(){
   const R=rivalBuild(st);c.rTop=R.top;c.rP=R.p;c.rG=R.g;c.rv=R;
   // every racer is a different driver: bold or careful, quick or slow off the line, steady or sloppy
   const D=R.d,agg=clamp(D.agg+rnd(-.15,.15),0,1);c.brain={agg,risk:agg*rnd(.03,.12)*D.risk,react:rnd(.05,.5)*D.react,jump:Math.random()<D.jump,shift:rnd(.15,.35)*D.shift,miss:rnd(0,.15)*D.miss,nerve:rnd(0,.35)*D.nerve,
-    stick:rnd(12,45)*(1.3-agg),chaos:rnd(5,40)*D.chaos,blk:Math.random()<.25+.4*agg,draft:Math.random()<.6,form:rnd(-.04,.04),nos:R.nos?rnd(1,2.5):0,nosT:0,push:0};
+    stick:rnd(12,45)*(1.3-agg),chaos:rnd(5,40)*D.chaos,blk:Math.random()<.25+.4*agg,draft:Math.random()<.6,form:rnd(.03,.1),nos:R.nos?rnd(1,2.5):0,nosT:0,push:0};
   pop(R.name+' · '+D.n,'#ffd23a');
   c.gr=0;c.shT=0;c.lf=0;c.late=0;c.rhp=100;c.nxL=rnd(4,9);
   const pl=laneOf(P.x),side=Math.sign(c.x-P.x)||1;
