@@ -384,6 +384,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <section class="pg" data-pg="tune" id="tune">
   <div class="thead"><h2>Tuning</h2><b id="tcar"></b><span class="tcash" id="tcash"></span><button class="go2" id="treset" tabindex="-1">Reset tune</button><button class="go" id="tdone" tabindex="-1">Done</button><button class="go2" id="tdone2" tabindex="-1" hidden>Done</button></div>
   <div class="tsum"><div><p id="tstats"></p><p id="tspec"></p></div><div class="meters" id="tmeters"></div></div>
+  <div id="tsnd"></div>
   <details class="tdyno" id="tdy"><summary>Dyno graph</summary>
   <div class="dleg"><span><i class="lt"></i>Your tune</span><span><i class="ls"></i>Stock</span><span class="dhint">Drag across the graph to read it</span></div>
   <canvas id="dyno" aria-label="Dyno graph: horsepower and torque against rpm, your tune compared with stock"></canvas>
@@ -5850,7 +5851,7 @@ function drawTune(){
       return on?`<label class="adj"><span>${r.n}</span><span class="rng"><input type="range" min="${r.min}" max="${r.max}" step="${r.st}" value="${x}" data-a="${r.k}">${ADJE[r.k]?`<span class="ends"><span>◂ ${ADJE[r.k][0]}</span><span>${ADJE[r.k][1]} ▸</span></span>`:''}</span><output>${fmt(r,x)}</output></label>`
                :`<div class="adj lock"><span>${r.n}</span><span class="lk">🔒 fit ${r.nd}</span></div>`}).join('')}</div>`:''}</div>`}
   phtml=`<div class="trow"><div class="lbl">Paint</div><div class="chips">${[...new Set([b.col,...PAINT])].map(c=>`<button class="sw${t.paint===c?' sel':''}" data-c="${c}" style="background:${c}" aria-label="Paint ${c}" tabindex="-1"></button>`).join('')}</div></div>`+phtml;
-  $('trows').innerHTML=html;$('prows').innerHTML=phtml;
+  $('trows').innerHTML=html;$('prows').innerHTML=phtml;drawSnd();
   for(const x of $('prows').querySelectorAll('[data-k]'))x.onclick=()=>{t[x.dataset.k]=+x.dataset.j;saveTune(t)};
   for(const x of $('trows').querySelectorAll('[data-k]'))x.onclick=()=>{
     const r=TUNE.find(q=>q.k===x.dataset.k),j=+x.dataset.j,key=r.k+':'+j,pr=partPrice(r,j);
@@ -11865,18 +11866,21 @@ function makeEngine(sr,cfg){
   cfg=cfg||{cyl:4,vtec:1,exh:1,intk:1};
   if(cfg.ev){let ph=0,ph2=0,ph3=0,r=0,n=0;const d1=1/sr; // electric: motor whine, inverter hiss, gear whine
     return{render(o,rpmTo,thr){for(let i=0;i<o.length;i++){r+=(rpmTo-r)*.002;const f=60+r*.105;ph=(ph+f*d1)%1;ph2=(ph2+f*2.96*d1)%1;ph3=(ph3+f*.5*d1)%1;n=n*.92+(Math.random()-.5)*.08;
-      o[i]=(Math.sin(ph*6.2832)*.42+Math.sin(ph2*6.2832)*.16*(.3+thr)+Math.sin(ph3*6.2832)*.12)*(.25+.75*Math.max(.15,thr))*(.3+r/11000)+n*(.12+r/14000)}},pop(){}}}const C=cfg.cyl,TI=cfg.boxer?[.8,1.2,.86,1.14]:null,LP=cfg.lp||.16;
+      o[i]=(Math.sin(ph*6.2832)*.42+Math.sin(ph2*6.2832)*.16*(.3+thr)+Math.sin(ph3*6.2832)*.12)*(.25+.75*Math.max(.15,thr))*(.3+r/11000)+n*(.12+r/14000)}},pop(){}}}const C=cfg.cyl,TI=cfg.boxer?[.8,1.2,.86,1.14]:null;
+  /* V8 voicing (picked in Tuning): lope = cam chop at idle, lp = muffler brightness, rf = pipe-end reflection, split = crosstalk
+     between banks, rum = body resonance, rasp = straight-pipe crackle on each pulse, flat = flat-plane crank, whine = supercharger */
+  const VP=cfg.v8?Object.assign({lope:1,lp:1,rf:.6,split:.08,rumF:62,rumG:.75,rasp:0,flat:0,pipeB:1,tau:1,bal:.86,whine:0,intk:1,ex:1},cfg.v8p||{}):null,LP=Math.min(.6,(cfg.lp||.16)*(VP?VP.lp:1));
   const dt=1/sr,DE=Math.round(sr*.0105*(cfg.pipe||1)),DH=Math.round(sr*.0024),DI=Math.round(sr*.0022),bi=new Float32Array(DI);
   /* exhaust: header + pipe (open end reflects inverted) + muffler lowpass. A cross-plane V8 fires each bank
      unevenly (L R R L R L L R), and two banks with different pipe lengths give the classic loping rumble. */
-  const RF=cfg.v6?.34:.6,mkCh=(dh,de)=>({bh:new Float32Array(dh),be:new Float32Array(de),ih:0,ie:0,lh:0,le:0,e1:0,e2:0}); // RF: pipe-end reflection
-  const chA=mkCh(DH,DE),chB=cfg.v8||cfg.v6?mkCh(Math.round(sr*(cfg.v6?.0028:.0031)),Math.round(sr*(cfg.v6?.0092:.0081)*(cfg.pipe||1))):null,BANK=cfg.v6?[0,1,0,1,0,1]:[0,1,1,0,1,0,0,1];
+  const RF=cfg.v6?.34:VP?VP.rf:.6,mkCh=(dh,de)=>({bh:new Float32Array(dh),be:new Float32Array(de),ih:0,ie:0,lh:0,le:0,e1:0,e2:0}); // RF: pipe-end reflection
+  const chA=mkCh(DH,DE),chB=cfg.v8||cfg.v6?mkCh(Math.round(sr*(cfg.v6?.0028:.0031)),Math.round(sr*(cfg.v6?.0092:.0081)*(cfg.pipe||1)*(VP?VP.pipeB:1))):null,BANK=cfg.v6?[0,1,0,1,0,1]:VP&&VP.flat?[0,1,0,1,0,1,0,1]:[0,1,1,0,1,0,0,1];
   const run=(c,x)=>{const h=c.bh[c.ih];c.lh+=(h-c.lh)*.5;const yh=x+.3*c.lh;c.bh[c.ih]=yh;c.ih=(c.ih+1)%c.bh.length;
     const d=c.be[c.ie];c.le+=(d-c.le)*.35;const ye=yh-RF*c.le;c.be[c.ie]=ye;c.ie=(c.ie+1)%c.be.length;
     c.e1+=(ye-c.e1)*LP;c.e2+=(c.e1-c.e2)*LP;return c.e2};
-  const cv=C===8?[.13,-.1,-.09,.12,-.11,.1,.14,-.1]:C===6?[.03,-.05,.06,-.02,.05,-.04]:[0,.07,-.05,.04]; // V6: even fire, two banks -> smooth growl // V8: cross-plane bank pattern -> burble
+  const cv=C===8?[.13,-.1,-.09,.12,-.11,.1,.14,-.1].map(v=>v*(VP?VP.lope:1)):C===6?[.03,-.05,.06,-.02,.05,-.04]:[0,.07,-.05,.04]; // V6: even fire, two banks -> smooth growl // V8: cross-plane bank pattern -> burble
   let ii=0,li=0,fp=0,cyl=0,pt=1,pa=0,ptau=.001,it=1,ia=0,itau=.002,rp=0,vt=0;
-  let tl=0,ilp=0,ilp2=0,hp=0,hpx=0,ck=0,ckx=0,ckh=0,von=0,kE=0;const KE=Math.exp(-1/(sr*.09));
+  let wph=0,rsS={lo:0,bp:0},tl=0,ilp=0,ilp2=0,hp=0,hpx=0,ck=0,ckx=0,ckh=0,von=0,kE=0;const KE=Math.exp(-1/(sr*.09));
   const S=()=>({lo:0,bp:0}),howl=S(),howl2=S(),ind=S(),rum=S(),dk=S(),bod=S(),KD=Math.exp(-1/(sr*.0011));let kn=0;
   const svf=(s,x,fc,q)=>{const f=2*Math.sin(Math.PI*Math.min(fc,sr/7)/sr),h=x-s.lo-q*s.bp;s.bp+=f*h;s.lo+=f*s.bp;return s.bp};
   const pops=[];
@@ -11890,10 +11894,10 @@ function makeEngine(sr,cfg){
         fp+=rpm/60*(C/2)/sr;const th=TI?TI[cyl]:1;
         if(fp>=th){
           fp-=th;cyl=(cyl+1)%C;pt=0;it=0;
-          ptau=cfg.v8?.0029-.0014*k:cfg.v6?.0023-.0012*k:.0019-.0011*k;
+          ptau=cfg.v8?(.0029-.0014*k)*VP.tau:cfg.v6?.0023-.0012*k:.0019-.0011*k;
           const idl=clamp((1700-rpm)/800,0,1)*(1-thr);
-          pa=rpm<120?0:fuel?(.25+.75*thr)*(1+.12*vt*thr)*(1+cv[cyl]*(1+(cfg.v8?2.6:0)*idl))*(.92+Math.random()*.16):.02*Math.random();
-          if(cfg.v8&&!cfg.dsl&&idl>.3&&Math.random()<.14)pa*=.45; // cam overlap: an occasional soft cylinder at idle
+          pa=rpm<120?0:fuel?(.25+.75*thr)*(1+.12*vt*thr)*(1+cv[cyl]*(1+(cfg.v8?2.6*Math.min(VP.lope,1.6):0)*idl))*(.92+Math.random()*.16):.02*Math.random();
+          if(cfg.v8&&!cfg.dsl&&idl>.3&&Math.random()<.14*Math.min(2.5,VP.lope))pa*=.45; // cam overlap: an occasional soft cylinder at idle
           if(cfg.dsl&&rpm>120)kn=Math.max(kn,(.4+.6*thr)*(1.15-.5*k)*(.8+Math.random()*.4)); // diesel: each injection event knocks
           const per=60/(C/2)/Math.max(rpm,300);
           itau=per*.2;
@@ -11911,8 +11915,10 @@ function makeEngine(sr,cfg){
           const u=ts/(.0042*p.w);x+=p.a*2.1*u*Math.exp(1-u)-p.a*.9*(ts>.006*p.w?Math.exp(-(ts-.006*p.w)/.02):0)*Math.sin(ts*390/p.w)+p.a*.22*nz*Math.exp(-ts/.03); // ...then a deep bang that rings down the pipe
         }
         let ex2;
-        if(chB){const b=BANK[cyl];const eA=run(chA,b?x*.08:x),eB=run(chB,b?x:x*.08);const s2=eA+eB*.86;ex2=s2+svf(rum,s2,(cfg.v6?85:62)+rpm*.011,.55)*(cfg.v6?.3:.75)}
+        if(chB){const b=BANK[cyl],sp=VP?VP.split:.08;const eA=run(chA,b?x*sp:x),eB=run(chB,b?x:x*sp);const s2=eA+eB*(VP?VP.bal:.86);ex2=s2+svf(rum,s2,(cfg.v6?85:VP.rumF)+rpm*.011,.55)*(cfg.v6?.3:VP.rumG)}
         else ex2=run(chA,x);
+        if(VP){if(VP.rasp)ex2+=VP.rasp*svf(rsS,nz*x,900+rpm*.12,.7)*.09;ex2*=VP.ex; // straight pipes: every pulse crackles
+          if(VP.whine){wph=(wph+rpm/60*3.6/sr)%1;ex2+=VP.whine*Math.sin(wph*6.2832)*(.004+.02*thr)*(.2+k)}} // blower whine rises with rpm
         if(vt>.001)ex2+=svf(bod,ex2,150+rpm*.02,.7)*.25*vt*thr; // VTEC: a bit more low-mid body (deeper, not higher)
         // ---- intake
         let xi=0;if(it<itau*9){const u=it/itau;xi=-ia*u*Math.exp(1-u);it+=dt}
@@ -11926,7 +11932,7 @@ function makeEngine(sr,cfg){
         // ---- pop crack (direct, bright)
         ckh=.9*(ckh+crack-ckx);ckx=crack;
         let clat=0;if(cfg.dsl){kn*=KD;clat=svf(dk,kn*nz2,2300+rpm*.3,.55)}
-        const sig=ex2*.85*cfg.exh+intake*.9*cfg.intk+ckh*.5+clat*1.4;
+        const sig=ex2*.85*cfg.exh+intake*.9*cfg.intk*(VP?VP.intk:1)+ckh*.5+clat*1.4;
         const sg=sig*(1+.3*kE*thr);hp=.996*(hp+sg-hpx);hpx=sg;
         o[i]=hp*.4;
       }
@@ -11953,7 +11959,38 @@ class EngP extends AudioWorkletProcessor{
 }
 registerProcessor('eng',EngP);`;
 let mstG=null,ambG=null,engN=null,engG=1,engIn=null,bus=null,cab=null,rvS=null,noiseB=null;
-const sndCfg=()=>Object.assign({},car.snd,{lim:car.lim});
+/* ten V8 voices to choose from in Tuning (one for every V8 in the game); 0 is the original sound */
+const V8S=[{n:'Original',p:{}},
+  {n:'Deep muscle',p:{lope:1.4,lp:.7,rumF:50,rumG:1.15,tau:1.2,intk:.7}},
+  {n:'Big-block lope',p:{lope:2.2,lp:.8,rumF:55,rumG:1.05,pipeB:1.15,tau:1.15}},
+  {n:'Straight pipes',p:{lope:1.2,lp:1.9,rf:.75,rasp:.55,rumG:.6,intk:.6}},
+  {n:'Raspy LS',p:{lope:1,lp:1.35,rasp:.35,rumG:.7,tau:.85}},
+  {n:'Quiet luxury',p:{lope:.45,lp:.5,rumG:.45,rf:.45,ex:.75,intk:1.4}},
+  {n:'Stock car',p:{lope:.8,lp:1.55,rasp:.25,tau:.72,rf:.7,rumG:.6}},
+  {n:'Flat-plane scream',p:{flat:1,lope:.3,lp:1.7,tau:.6,rumG:.3,rasp:.18,split:.15,intk:1.3}},
+  {n:'Hot-rod cam',p:{lope:2.9,lp:1,rumG:1.2,rasp:.15,tau:1.1}},
+  {n:'Supercharged',p:{lope:1.1,lp:1.1,rumG:.85,whine:1,rasp:.1}}];
+let v8sI=clamp(+(store('cc-v8s')||0)||0,0,V8S.length-1);
+const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8&&!c.dsl)c.v8p=V8S[v8sI].p;return c};
+/* Tuning's Rev button: render a short blip (idle, floor it to near the limiter, lift, settle) and play it */
+let revSrc=null;
+function revEngine(){
+  audioInit();if(!ac)return;try{ac.resume&&ac.resume()}catch(e){}
+  const sr=ac.sampleRate,cfg=sndCfg(),e=makeEngine(sr,cfg),g=engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
+  const idle=cfg.dsl?700:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
+  for(let i=0;i<N;i+=B){const t=i/sr,on=t>.7&&t<1.55;
+    rpm+=on?(top-rpm)*Math.min(1,B/sr*(rpm<top*.6?3.2:2.4)):(idle-rpm)*Math.min(1,B/sr*1.6);
+    if(!on&&t>1.55&&!popd){popd=1;if(!cfg.ev)e.pop(.55,2)}
+    e.render(o,rpm,on?1:.04,on||rpm<idle*1.15,false);for(let k=0;k<B&&i+k<N;k++)d[i+k]=o[k]*g*Math.min(1,(N-i-k)/(sr*.15))}
+  if(revSrc)try{revSrc.stop()}catch(e){}
+  const s=ac.createBufferSource(),gn=ac.createGain();gn.gain.value=1.1;s.buffer=buf;s.connect(gn);gn.connect(bus);s.start();revSrc=s;
+}
+function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd&&b.snd.v8&&!b.snd.dsl;
+  el.innerHTML=`<div class="tcard"><h3>Engine sound</h3><div class="trow"><div class="lbl">${b.es?b.es.lay:'Engine'} · hear it</div><div class="chips"><button class="chip sel" id="revB" tabindex="-1">🔊 Rev it</button></div></div>`+
+    (v8?`<div class="trow"><div class="lbl">V8 sound <small style="color:#8f98a6;font-weight:500">· tap to hear, applies to every V8</small></div><div class="chips">${V8S.map((v,j)=>`<button class="chip${j===v8sI?' sel':''}" data-v8="${j}" tabindex="-1">${j+1}. ${v.n}</button>`).join('')}</div></div>`:'')+`</div>`;
+  $('revB').onclick=revEngine;
+  for(const x of el.querySelectorAll('[data-v8]'))x.onclick=()=>{v8sI=+x.dataset.v8;store('cc-v8s',String(v8sI));setEngine();drawSnd();revEngine()};
+}
 function setEngine(){
   if(!ac)return;
   if(engN)engN.port.postMessage({cfg:sndCfg()});
