@@ -11701,12 +11701,12 @@ function render3D(dt){
     const ck=CKu.ck,cg=CKu.cabin;R.pmesh.updateMatrixWorld(true);
     R.hdX=(R.hdX||0)+(clamp(-(P.la||0)*.0016,-.022,.022)-(R.hdX||0))*Math.min(1,dt*5);R.hdZ=(R.hdZ||0)+(clamp(-(P.ax||0)*.0015,-.02,.02)-(R.hdZ||0))*Math.min(1,dt*5);
     const lt=keys.has('b')?Math.PI*.92:keys.has('z')?1.25:keys.has('x')?-1.25:0;R.lookA=(R.lookA||0)+(lt-(R.lookA||0))*Math.min(1,dt*7);
-    pos=cg.localToWorld(ck.eye.clone().add(new T.Vector3(R.hdX-Math.sin(R.lookA)*.05-Math.sign(ck.eye.x)*.13,.15,R.hdZ-.1)));
-    const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.035),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
+    pos=cg.localToWorld(ck.eye.clone().add(new T.Vector3(R.hdX-Math.sin(R.lookA)*.05-Math.sign(ck.eye.x)*.06,Math.max(0,Math.min(.05,ck.roof-.2-ck.eye.y)),R.hdZ-.06)));
+    const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.06),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
     /* the GPU bends the whole world, the car's own cabin included, along the road's hills and banking: bend the eye
        the same way, so it stays put in the seat (unbent, the dash rose into view on climbs and dropped on descents) */
     if(BEND.live){const a=pos.clone().addScaledVector(d,.5);bendV(pos);bendV(a);d.subVectors(a,pos).normalize()}
-    look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?88:74)+v*.05+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
+    look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?84:68)+v*.05+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
     if(ck.mir&&R.mir&&!ck.mirOn){ck.mirOn=1;const uv=ck.mir.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));ck.mir.material=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xd8dde2});
       /* the door mirrors show the same rear view, each its own side of it, mirrored (they were a flat black chrome from in here) */
       const gm=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xc8ced4}),pm=R.pmesh,inv=new T.Matrix4().copy(pm.matrixWorld).invert(),v=new T.Vector3();ck.sideM=[];
@@ -11719,14 +11719,21 @@ function render3D(dt){
     if(pm.userData.hcK!==pm.uuid){ // measure this car once: length and how high the bonnet is
       const inv=new T.Matrix4().copy(pm.matrixWorld).invert(),q=new T.Vector3();let zmin=1e9,zmax=-1e9,ymin=1e9;const pts=[];
       pm.traverse(m=>{if(!m.isMesh||!m.geometry||!m.geometry.attributes.position)return;const ps=m.geometry.attributes.position,st=Math.max(1,Math.floor(ps.count/400));
-        for(let i=0;i<ps.count;i+=st){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);if(Math.abs(q.x)>3||Math.abs(q.z)>8)continue;pts.push(q.x,q.y,q.z);zmin=Math.min(zmin,q.z);zmax=Math.max(zmax,q.z);ymin=Math.min(ymin,q.y)}});
-      const L=Math.max(1,zmax-zmin);let hy=ymin+.9;for(let i=0;i<pts.length;i+=3)if(pts[i+2]<zmin+L*.32&&pts[i+2]>zmin+L*.06&&Math.abs(pts[i])<.6)hy=Math.max(hy,pts[i+1]);
-      pm.userData.hc={zf:zmin,L,hy:Math.min(hy,ymin+1.6),y0:ymin};pm.userData.hcK=pm.uuid}
+        for(let i=0;i<ps.count;i+=st){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);if(Math.abs(q.x)>P.w/2+.15||Math.abs(q.z)>P.l/2+.15||q.y>3.6||m.material&&m.material.transparent&&m.material.opacity<.6)continue;pts.push(q.x,q.y,q.z);zmin=Math.min(zmin,q.z);zmax=Math.max(zmax,q.z);ymin=Math.min(ymin,q.y)}});
+      const L=Math.max(1,zmax-zmin),N=24,pr=new Array(N).fill(-1e9);
+      for(let i=0;i<pts.length;i+=3)if(Math.abs(pts[i])<.7){const k=Math.min(N-1,Math.floor((pts[i+2]-zmin)/L*N));pr[k]=Math.max(pr[k],pts[i+1])}
+      for(let k=1;k<N;k++)if(pr[k]<-1e8)pr[k]=pr[k-1];for(let k=1;k<N-1;k++)pr[k]=Math.max(pr[k],Math.min(pr[k-1],pr[k+1])); /* fill thin gaps between parts */const roof=Math.max(...pr);
+      // the bonnet: the low part at the front, before the windscreen rises. Vans and buses have none: then the cam sits on the front of the roof
+      let kw=-1;for(let k=1;k<N*.55;k++){if(pr[k]<roof-.32)kw=k;else if(kw>=0)break}
+      const hz=kw>=2?zmin+(kw-.2)/N*L:zmin+(pr.findIndex(h=>h>roof-.32)+.6)/N*L,hy=kw>=2?Math.max(pr[kw-1],pr[kw-2])+.3:roof+.14;
+      pm.userData.hc={zf:zmin,L,hy,hz,y0:ymin,ang:Math.atan2(hy-pr[1],hz-(zmin+1.5/N*L))};pm.userData.hcK=pm.uuid}
     const hc=pm.userData.hc,hd=view==='hood';
-    const e=hd?new T.Vector3(0,hc.hy+(bike?.5:.38),hc.zf+hc.L*(bike?.5:.36)):new T.Vector3(0,hc.y0+(bike?.7:.42),hc.zf-.12);
-    pos=pm.localToWorld(e.clone());const a=pm.localToWorld(e.clone().add(new T.Vector3(0,hd?-.025:-.005,-1)));
+    const e=hd?(bike?new T.Vector3(0,hc.y0+1.35,hc.zf+hc.L*.45):new T.Vector3(0,hc.hy,hc.hz)):new T.Vector3(0,hc.y0+(bike?.7:.42),hc.zf-.12);
+    pos=pm.localToWorld(e.clone());fov=(R.cam.aspect<1?82:hd?68:72)+v*.06+SET.fov*.6; // tilt down just enough that the front of the bonnet shows at the bottom of the screen
+    const vh=Math.atan(Math.tan(fov*Math.PI/360)*(R.cam.aspect<1?1:1)),pt=hd&&!bike?clamp(hc.ang-Math.atan(.62*Math.tan(vh)),.02,.2):hd?.025:.005;
+    const a=pm.localToWorld(e.clone().add(new T.Vector3(0,-Math.tan(pt),-1)));
     if(BEND.live){bendV(pos);bendV(a)}
-    const d=a.sub(pos).normalize();look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?82:hd?68:72)+v*.06+SET.fov*.6;
+    const d=a.sub(pos).normalize();look=pos.clone().addScaledVector(d,40);
     R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
   }else if(view==='fp'){
     const ue=bike&&R.pmesh.userData.eye,yaw=(P.yaw||0)+(P.hd||0),c=Math.cos(yaw),s=Math.sin(yaw),sx=bike?0:-.36*P.w,sz=ue?ue[1]:bike?-.22:.05*P.l,seat=((car.cls||car.draw)==='pickup'?1.72:(car.cls||car.draw)==='suv'?1.48:1.14)+(car.lift||0);
