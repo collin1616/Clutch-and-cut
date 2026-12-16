@@ -11947,47 +11947,79 @@ function engineNorm(sr,cfg){
   for(let b=0;b<N;b++){const f=b/N,rpm=900+(lim-900)*Math.min(1,f*1.3);e.render(o,rpm,1,true,false);if(b>6)for(let i=0;i<512;i++){const v=Math.abs(o[i]);if(v>pk)pk=v}}
   return .42*(cfg.loud||1)/pk;
 }
-/* Real-recording V8 (the author's own car): an idle recording and a rev recording, each cut into its exhaust
-   pulses. To play rpm r, pulses are taken in recorded order from the part of a recording that was at r and laid
-   down at r's firing times (keeping the engine's real uneven rhythm), so at the recording's own rpm it plays back
-   unchanged. Idle recording near idle, rev recording from ~2600 rpm; coasting uses the idle burble sped up. */
+/* Real-recording V8 (the author's own car). Idle: the idle recording cut into its exhaust pulses and laid down at
+   the game's firing times (at idle rpm it plays back as recorded). Revs: the rev recording itself, played straight
+   through, its speed nudged so its pitch follows the game's rpm; when the rpm moves away from what the recording
+   was doing, it crossfades to the nearest moment in the recording at the new rpm. Coasting uses the idle burble
+   sped up with a soft, dark layer of the revs. On the limiter it stays on the full-throttle sound and stutters. */
 function makeSampEngine(sr,D){
-  const mkB=b=>({x:b.x,m:b.m.map(s=>s*b.sr),rpm:b.rpm,rms:b.rms,k:b.sr/sr,j:2,c:0});
-  const IB=mkB(D.idle),RB=mkB(D.rev),N=16384,MK=N-1,acc=new Float32Array(N),wac=new Float32Array(N),gb=new Float32Array(4096);
-  const ka=a=>1-Math.pow(1-a,44100/sr); // a smoothing step tuned at 44.1 kHz, at this rate
-  let pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,dcy=0;
-  function seek(B,r){
-    if(++B.c%8)return; // finish the engine cycle first, so the cylinder pattern never breaks
-    if(Math.abs(B.rpm[B.j]-r)<=Math.max(120,r*.06))return;
-    const tol=Math.max(150,r*.05);let best=-1,bd=1e9,nn=2,nd=1e9;
-    for(let i=2;i<B.m.length-3;i++){const dr=Math.abs(B.rpm[i]-r);if(dr<tol){const d=Math.abs(i-B.j);if(d<bd){bd=d;best=i}}if(dr<nd){nd=dr;nn=i}}
-    B.j=best>=0?best:nn; // the nearest moment in the recording at this rpm
+  const IB={x:D.idle.x,m:D.idle.m.map(s=>s*D.idle.sr),rpm:D.idle.rpm,rms:D.idle.rms,k:D.idle.sr/sr,j:2};
+  const R=D.rev,Rx=R.x,Rk=R.sr/sr,H=256,nT=Math.ceil(Rx.length/H),rT=new Float32Array(nT),gT=new Float32Array(nT);
+  { // rpm and loudness along the rev recording, from its pulse map
+    const m=R.m.map(s=>s*R.sr);let j=0;
+    for(let i=0;i<nT;i++){const p=i*H;while(j<m.length-2&&m[j+1]<p)j++;const f=Math.min(1,Math.max(0,(p-m[j])/Math.max(1,m[j+1]-m[j])));
+      rT[i]=R.rpm[j]+(R.rpm[j+1]-R.rpm[j])*f;gT[i]=Math.max(1e-4,R.rms[j]+(R.rms[j+1]-R.rms[j])*f)}
   }
-  function grain(B,Pt,wgt,lv,dark,st0){ // overlap-add one pulse at nextT; returns its half-length and rhythm step
-    const j=B.j,mc=B.m[j],PsS=(B.m[j+1]-B.m[j-1])/2,Ps=PsS/B.k,L=Math.max(8,Math.min(1600,Math.floor(Math.min(Ps,Pt)))),n=2*L,x=B.x,g=wgt*lv/Math.max(B.rms[j],1e-4);
-    for(let q=0;q<n;q++){const s=mc+(q-L)*B.k,i0=Math.floor(s),f=s-i0,v=i0>=0&&i0+1<x.length?x[i0]+(x[i0+1]-x[i0])*f:0;gb[q]=v*(.5-.5*Math.cos(6.283185307*q/(n-1)))*g}
-    if(dark>0){let y=0;for(let q=0;q<n;q++){y+=(gb[q]-y)*dark;gb[q]=y}y=0;for(let q=n-1;q>=0;q--){y+=(gb[q]-y)*dark;gb[q]=y*1.6}} // coasting: soft and dark
-    const s0=Math.round(nextT)-L;for(let q=0;q<n;q++)acc[(s0+q)&MK]+=gb[q];
-    const step=(B.m[j+1]-B.m[j])/PsS;B.j++;if(B.j>=B.m.length-2)B.j=2;return [L,step];
+  // skip the gear shifts in the recording (the rpm falls fast while the driver is off the gas), with a margin
+  const bad=new Uint8Array(nT),w=Math.max(1,Math.round(.15*R.sr/H)),pad=Math.round(.15*R.sr/H);
+  for(let i=w;i<nT-w;i++){const rate=(rT[i+w]-rT[i-w])/(2*w*H/R.sr);if(rate<-600)for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1}
+  const okAhead=new Int32Array(nT);for(let i=nT-1;i>=0;i--)okAhead[i]=bad[i]?0:(i<nT-1?okAhead[i+1]:0)+1; // clean stretch left from here
+  const need=Math.round(.4*R.sr/H);
+  const at=(T,ph)=>{const i=Math.min(nT-2,Math.max(0,ph/H)),i0=i|0;return T[i0]+(T[i0+1]-T[i0])*(i-i0)};
+  const N=16384,MK=N-1,acc=new Float32Array(N),wac=new Float32Array(N),gb=new Float32Array(4096);
+  const ka=a=>1-Math.pow(1-a,44100/sr);
+  const V=[{ph:0,g:1},{ph:0,g:0}];let cur=0,xf=1,xfN=Math.round(sr*.07),hold=0;
+  let pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,wRs=0,lvS=.5,dk1=0,dk2=0,cutS=1,r=900;
+  function find(rr,from){ // nearest spot in the recording (in time) where it was at this rpm
+    // a spot at this rpm (within 12%: the speed nudge covers that cleanly) with the longest clean run ahead,
+    // so a steady rpm (cruising, the limiter) plays seconds of the real recording between crossfades
+    const tol=Math.max(300,rr*.12),i0=Math.round(from/H),cap=Math.round(2.5*R.sr/H);let best=-1,bs=-1e9,nn=0,nd=1e9;
+    for(let i=4;i<nT;i++){if(okAhead[i]<need)continue;const dr=Math.abs(rT[i]-rr);
+      if(dr<tol){const sc=Math.min(okAhead[i],cap)-dr/rr*400-(Math.abs(i-i0)<need?1e6:0)+Math.random()*20;if(sc>bs){bs=sc;best=i}}if(dr<nd){nd=dr;nn=i}}
+    return (best>=0?best:nn)*H;
+  }
+  function grain(Pt,wgt,lv){ // one idle pulse at nextT
+    const B=IB,j=B.j,mc=B.m[j],PsS=(B.m[j+1]-B.m[j-1])/2,Ps=PsS/B.k,L=Math.max(8,Math.min(1600,Math.floor(Math.min(Ps,Pt)))),n=2*L,x=B.x,g=wgt*lv/Math.max(B.rms[j],1e-4);
+    for(let q=0;q<n;q++){const s=mc+(q-L)*B.k,i0=Math.floor(s),f=s-i0,v=i0>=0&&i0+1<x.length?x[i0]+(x[i0+1]-x[i0])*f:0,w=.5-.5*Math.cos(6.283185307*q/(n-1));gb[q]=v*w*g}
+    const s0=Math.round(nextT)-L;for(let q=0;q<n;q++){const k=(s0+q)&MK;acc[k]+=gb[q];wac[k]+=.5-.5*Math.cos(6.283185307*q/(n-1))}
+    const step=(B.m[j+1]-B.m[j])/PsS;B.j++;if(B.j>=B.m.length-2)B.j=2;return step;
   }
   return{
     pop(){},
     render(o,rpmTo,thr,fuel){
-      const n=o.length,r=Math.max(rpmTo,1),run=rpmTo>250;
+      const n=o.length,run=rpmTo>250;r=Math.max(rpmTo,1);
+      // the limiter (fuel cut with the pedal down) is not a lift: stay on the pulling sound, just stutter
+      const lift=!fuel&&thr<.5,th=lift?0:thr;
+      let wR=0,wI=1,lv=.5;
       if(!run)nextT=Math.max(nextT,pos+n+1700);
       while(run&&nextT<pos+n+1700){
-        const Pt=sr/(r/15),th=fuel?thr:0;thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
-        const wr=Math.min(1,Math.max(0,(r-1500)/1300))*(.3+.7*thrS),wI=Math.sqrt(1-wr),wR=Math.sqrt(wr);
-        const lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
-        let L=0,step=1;
-        if(wI>=.02){const a=grain(IB,Pt,wI,lv,0);L=a[0];if(wI>=.7)step=a[1]}
-        if(wR>=.02){seek(RB,r);const a=grain(RB,Pt,wR,lv,thrS<.9?ka(.08+.6*thrS):0);L=Math.max(L,a[0]);if(wR>=.7)step=a[1]}
-        const s0=Math.round(nextT)-L,n2=2*L;for(let q=0;q<n2;q++)wac[(s0+q)&MK]+=.5-.5*Math.cos(6.283185307*q/(n2-1));
+        const Pt=sr/(r/15);thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
+        wR=Math.min(1,Math.max(0,(r-1500)/1300))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
+        lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
+        let step=1;if(wI>=.02){const st=grain(Pt,wI,lv);if(wI>=.7)step=st}
         nextT+=Pt*step;
       }
-      const aw=1/200;
+      wR=Math.min(1,Math.max(0,(r-1500)/1300))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
+      // rev recording: jump (with a crossfade) only when it has drifted well away from the game's rpm
+      hold-=n;const v=V[cur];
+      const ci=Math.min(nT-1,Math.round(v.ph/H)),into=okAhead[ci]<Math.round(.1*R.sr/H); // about to run into a gear shift or the end
+      if(wR>.02&&xf>=1&&(into||hold<=0&&Math.abs(at(rT,v.ph)-r)>Math.max(450,r*.16))){
+        const nv=V[1-cur];nv.ph=find(r,v.ph);cur=1-cur;xf=0;hold=Math.round(sr*.5);
+      }
+      const dark=thrS<.9?ka(.08+.6*thrS):0,wRt=Math.sqrt(wR);
+      const sp0=Math.min(2.5,r/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r/Math.max(800,at(rT,V[1].ph)))*Rk;
+      const aw=1/200,cutT=!fuel&&!lift?.3:1;
       for(let i=0;i<n;i++){
         const k=(pos+i)&MK;wsS+=(Math.max(wac[k],.5)-wsS)*aw;let y=acc[k]/wsS;acc[k]=0;wac[k]=0;
+        // rev layer: two playheads, equal-power crossfade between them
+        let rv=0;if(xf<1)xf=Math.min(1,xf+1/xfN);
+        const ga=Math.cos(xf*Math.PI/2),gbb=Math.sin(xf*Math.PI/2);
+        for(let u=0;u<2;u++){const vv=V[u],gg=u===cur?gbb:ga;if(gg<.001){vv.ph+=u?sp1:sp0;continue}
+          const p=vv.ph,i0=p|0,f=p-i0,s=i0+1<Rx.length?Rx[i0]+(Rx[i0+1]-Rx[i0])*f:0;rv+=s*gg/at(gT,p);vv.ph=Math.min(Rx.length-2,p+(u?sp1:sp0))}
+        if(xf>=1&&cur===0)V[1].ph=V[0].ph;else if(xf>=1)V[0].ph=V[1].ph;
+        if(dark){dk1+=(rv-dk1)*dark;dk2+=(dk1-dk2)*dark;rv=dk2*1.6}else{dk1=dk2=rv}
+        wRs+=(wRt-wRs)*.003;lvS+=(lv-lvS)*.003;cutS+=(cutT-cutS)*(cutT<cutS?.01:.004);
+        y+=rv*wRs*lvS;y*=cutS;
         gOn+=((run?1:0)-gOn)*.002;y*=gOn;
         hp=.9985*(hp+y-hpx);hpx=y;o[i]=hp;
       }
