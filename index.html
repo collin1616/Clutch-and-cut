@@ -11818,10 +11818,12 @@ ${makeEngine.toString()}
 ${engineNorm.toString()}
 class EngP extends AudioWorkletProcessor{
   constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;
-    this.port.onmessage=m=>{const d=m.data;if(d.cfg){this.e=makeEngine(sampleRate,d.cfg,d.smp);this.g=engineNorm(sampleRate,d.cfg,d.smp)}
+    this.port.onmessage=m=>{const d=m.data;if(d.cfg&&d.smp){try{const e=makeEngine(sampleRate,d.cfg,d.smp),g=engineNorm(sampleRate,d.cfg,d.smp);if(isFinite(g)){this.e=e;this.g=g;this.c=d}}catch(err){}}
       if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1])}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
-    this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
+    this.r+=(this.t-this.r)*.3;try{this.e.render(out,this.r,this.thr,this.f,this.v)}catch(err){out.fill(0)}
+    const g=this.g;let bad=false;for(let k=0;k<out.length;k++){const y=out[k]*g;if(y!==y||y>4||y<-4){bad=true;break}out[k]=y}
+    if(bad){out.fill(0);if(this.c)this.e=makeEngine(sampleRate,this.c.cfg,this.c.smp)}return true} // a bad value: restart the engine instead of going silent
 }
 registerProcessor('eng',EngP);`;
 let mstG=null,ambG=null,engN=null,engG=1,engIn=null,bus=null,cab=null,rvS=null,noiseB=null;
@@ -11834,14 +11836,16 @@ function setEngine(){
 function engPop(a,n){if(engN)engN.port.postMessage({pop:[a,n]});else if(eng6)eng6.pop(a,n)}
 function startEngineNode(){
   const fallback=()=>{ // older browsers: script processor with a big buffer
-    if(sp)return;setEngine();sp=ac.createScriptProcessor(2048,0,1);
+    if(sp||engN)return;setEngine();sp=ac.createScriptProcessor(2048,0,1);
     sp.onaudioprocess=e=>{const o=e.outputBuffer.getChannelData(0);if(!P||!eng6){o.fill(0);return}
-      eng6.render(o,Math.max(0,P.rpm),P.on?P.thr:0,P.on&&!P.cut,P.on&&P.vtec);for(let i=0;i<o.length;i++)o[i]*=engG};
+      try{eng6.render(o,Math.max(0,P.rpm),P.on?P.thr:0,P.on&&!P.cut,P.on&&P.vtec)}catch(err){o.fill(0)}
+      for(let i=0;i<o.length;i++){const y=o[i]*engG;if(y!==y||y>4||y<-4){o.fill(0);setEngine();break}o[i]=y}};
     sp.connect(engIn);
   };
   try{
     if(!ac.audioWorklet||typeof AudioWorkletNode==='undefined'){fallback();return}
-    const src=ENG_WORKLET(),ok=()=>{engN=new AudioWorkletNode(ac,'eng',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});engN.connect(engIn);setEngine()};
+    setTimeout(()=>{if(!engN)fallback()},8000); // the worklet never came up: don't sit silent
+    const src=ENG_WORKLET(),ok=()=>{engN=new AudioWorkletNode(ac,'eng',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});engN.connect(engIn);if(sp){sp.disconnect();sp.onaudioprocess=null;sp=null;eng6=null}setEngine()}; // a late worklet still takes over from the fallback
     // load the worklet from a blob URL; if the page's origin blocks that, try a data: URL, then fall back
     ac.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'application/javascript'}))).then(ok)
       .catch(()=>ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(src)).then(ok)).catch(fallback);
@@ -11849,14 +11853,14 @@ function startEngineNode(){
 }
 /* An electronic siren: a square-ish wave driving a horn speaker, swept up and down.
    Wail: a slow rise and a slower fall. Yelp: the same sweep, fast. Frequencies are nudged so the loop is seamless. */
-function sirenBuf(sr,cyc,n,wail){
-  const N=Math.round(sr*cyc*n),f=new Float32Array(N);
+function sirenBuf(ctx,cyc,n,wail){
+  const sr=ctx.sampleRate,N=Math.round(sr*cyc*n),f=new Float32Array(N);
   for(let i=0;i<N;i++){const u=(i/sr%cyc)/cyc;let e;
     if(wail)e=u<.55?1-Math.pow(1-u/.55,2.2):Math.pow(1-(u-.55)/.45,1.6); // up quickly, sag back down
     else e=u<.5?Math.sin(u*Math.PI):Math.sin(u*Math.PI); // yelp: smooth up and down
     f[i]=660+(1480-660)*e}
   let tot=0;for(let i=0;i<N;i++)tot+=f[i]/sr;const sc=Math.max(1,Math.round(tot))/tot;
-  const b=new AudioBuffer({length:N,sampleRate:sr}),d=b.getChannelData(0);let ph=0,l1=0,l2=0,h=0,hx=0,pk=1e-3;
+  const b=ctx.createBuffer(1,N,sr),d=b.getChannelData(0);let ph=0,l1=0,l2=0,h=0,hx=0,pk=1e-3;
   for(let j=0;j<2*N;j++){const i=j%N,fr=f[i]*sc; /* two passes: the second starts with the filters warm, so the loop seam is clean */ph=(ph+fr/sr)%1;let x=0;
     for(let k=1;k<=9;k+=2)if(fr*k<sr*.45)x+=Math.sin(6.2832*k*ph)/k; // band-limited square
     x=Math.tanh(x*1.6); // the amp pushing the horn speaker
@@ -11892,17 +11896,18 @@ function audioInit(){
     noiseB=nb;const ns=ac.createBufferSource();ns.buffer=nb;ns.loop=true;
     {const s2=ac.createBufferSource();s2.buffer=nb;s2.loop=true;s2.playbackRate.value=.5;surfF=ac.createBiquadFilter();surfF.type='lowpass';surfF.frequency.value=240;surfF.Q.value=.7;surfG=ac.createGain();surfG.gain.value=0;s2.connect(surfF);surfF.connect(surfG);surfG.connect(bus);s2.start()} // road surface: rumble off-road, a grinding rim on a flat
     // tire squeal: a real recorded skid, looped; pitch and level follow how hard the tires slide
-    {const sk=smpGet().skid,b=ac.createBuffer(1,sk.length,16000);b.getChannelData(0).set(sk);
-      sqS=ac.createBufferSource();sqS.buffer=b;sqS.loop=true;sqG=ac.createGain();sqG.gain.value=0;sqS.connect(sqG);sqG.connect(comp);sqS.start()}
+    try{const sk=smpGet().skid,sr=ac.sampleRate,r=16000/sr,N=Math.floor((sk.length-1)/r),b=ac.createBuffer(1,N,sr),d=b.getChannelData(0); // resampled here: some Safari versions refuse low-rate buffers
+      for(let i=0;i<N;i++){const x=i*r,j=x|0;d[i]=sk[j]+(sk[j+1]-sk[j])*(x-j)}
+      sqS=ac.createBufferSource();sqS.buffer=b;sqS.loop=true;sqG=ac.createGain();sqG.gain.value=0;sqS.connect(sqG);sqG.connect(comp);sqS.start()}catch(e){sqS=sqG=null}
     ns.start();
     windF=ac.createBiquadFilter();windF.type='lowpass';windF.frequency.value=520;windF.Q.value=.4;windG=ac.createGain();windG.gain.value=0;ns.connect(windF);windF.connect(windG);windG.connect(ambG);
     tbO=ac.createOscillator();tbO.type='sine';tbG=ac.createGain();tbG.gain.value=0;tbO.connect(tbG);tbG.connect(comp);tbO.start(); // turbo whistle
     const rainF=ac.createBiquadFilter();rainF.type='highpass';rainF.frequency.value=1400;rainG=ac.createGain();rainG.gain.value=0;ns.connect(rainF);rainF.connect(rainG);rainG.connect(ambG);
     // police siren: pre-rendered wail and yelp loops (horn-speaker tone), mixed by distance, with Doppler and air absorption
-    sirF=ac.createBiquadFilter();sirF.type='lowpass';sirF.frequency.value=3000;sirF.Q.value=.5;sirG=ac.createGain();sirG.gain.value=0;
+    try{sirF=ac.createBiquadFilter();sirF.type='lowpass';sirF.frequency.value=3000;sirF.Q.value=.5;sirG=ac.createGain();sirG.gain.value=0;
     sirW=ac.createGain();sirY=ac.createGain();sirY.gain.value=0;
-    for(const [cyc,n,g] of[[4.2,1,sirW],[.34,8,sirY]]){const s=ac.createBufferSource();s.buffer=sirenBuf(ac.sampleRate,cyc,n,cyc>1);s.loop=true;s.connect(g);g.connect(sirF);s.start();sirSrc.push(s)}
-    sirF.connect(sirG);sirG.connect(comp);{const sv=ac.createGain();sv.gain.value=.35;sirG.connect(sv);sv.connect(conv)}
+    for(const [cyc,n,g] of[[4.2,1,sirW],[.34,8,sirY]]){const s=ac.createBufferSource();s.buffer=sirenBuf(ac,cyc,n,cyc>1);s.loop=true;s.connect(g);g.connect(sirF);s.start();sirSrc.push(s)}
+    sirF.connect(sirG);sirG.connect(comp);{const sv=ac.createGain();sv.gain.value=.35;sirG.connect(sv);sv.connect(conv)}}catch(e){sirG=null}
   }catch(e){ac=null}
   unlock();
   fbInit();
