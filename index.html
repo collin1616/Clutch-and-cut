@@ -7234,12 +7234,6 @@ function bar(label,v,x,y,w,bite){
 }
 function mirRect(){const w=Math.round(W>H&&H<500?clamp(W*.36,150,280):clamp(W*.42,150,300)),hh=Math.round(w*.34);return{x:Math.round((W-w)/2),y:W<700&&H>W?2*tr+88+52:10,w,h:hh}}
 function hud(){
-  if(!(view==='fp'&&R&&R.pmesh&&R.pmesh.userData.ck)){ // rear-view camera frame (in a car's cockpit its own mirror shows it)
-    const m=mirRect(),fl=chase.on&&chase.near<120?Math.floor(time*6)%2:-1;
-    g.lineWidth=5;g.strokeStyle='rgba(6,8,11,.85)';rr(m.x-2.5,m.y-2.5,m.w+5,m.h+5,9);g.stroke();
-    g.lineWidth=fl<0?1.2:3;g.strokeStyle=fl<0?'rgba(255,255,255,.28)':fl?'#ff3030':'#3a6cff';rr(m.x-.5,m.y-.5,m.w+1,m.h+1,7);g.stroke();
-    glassP(m.x+4,m.y+4,40,15,5,.7);g.fillStyle='#fff';g.font=`700 10px ${FONT}`;g.textAlign='left';g.fillText('REAR',m.x+10,m.y+15);
-  }
   g.textBaseline='alphabetic';
   // score
   {glassP(12,12,180,78,14,.8);const ac=g.createLinearGradient(0,22,0,80);ac.addColorStop(0,'#ff8a3d');ac.addColorStop(1,'#ff3d22');g.fillStyle=ac;rr(12,24,3,54,2);g.fill()}
@@ -7325,7 +7319,7 @@ function hud(){
   pops.forEach((p,i)=>{
     const a=clamp(1.8-p.a,0,1)*clamp(p.a*8,0,1),t=clamp(p.a*5,0,1),sc2=1+.35*Math.sin(t*Math.PI)*(1-t*.6)-(1-t)*.25;g.globalAlpha=a;
     g.font=`700 ${Math.round((i?15:20)*sc2)}px ${FONT}`;g.fillStyle='rgba(0,0,0,.6)';
-    const mr=mirRect(),y=Math.max(H*.3,mr.y+mr.h+30)+i*25-p.a*12;g.fillText(p.t,W/2+1.5,y+2);g.shadowColor=p.c;g.shadowBlur=i?6:12;g.fillStyle=p.c;g.fillText(p.t,W/2,y);g.shadowBlur=0;
+    const y=H*.3+i*25-p.a*12;g.fillText(p.t,W/2+1.5,y+2);g.shadowColor=p.c;g.shadowBlur=i?6:12;g.fillStyle=p.c;g.fillText(p.t,W/2,y);g.shadowBlur=0;
   });
   g.globalAlpha=1;
 }
@@ -11696,7 +11690,7 @@ function render3D(dt){
   BEND.gpu=BEND.live;BU.bendP.value.w=BEND.live?1:0;
   R.rd.setRenderTarget(R.pp.scene);R.rd.render(R.sc,cam);R.pp.render(cam);
   if(PH.snap){PH.snap=0;try{const a=document.createElement('a');a.download='clutch-and-cut-photo.png';a.href=R.rd.domElement.toDataURL('image/png');a.click()}catch(e){}}
-  if(state!=='title'&&state!=='replay'&&state!=='photo'){ // small rear-view camera, always on
+  if(state!=='title'&&state!=='replay'&&state!=='photo'&&view==='fp'&&R.pmesh.userData.ck){ // rear view for the cockpit's own mirror only
     /* the mirror image is rendered into a small texture every other frame (it is a whole second view of the
        scene, the costliest thing after the main view) and shown every frame */
     const m=mirRect(),rd=R.rd,rc=R.rcam,bx=rx(P.x),pr=isPhone?Math.min(1.25,rd.getPixelRatio()):rd.getPixelRatio(),w2=Math.max(2,Math.round(m.w*pr)),h2=Math.max(2,Math.round(m.h*pr));
@@ -11708,8 +11702,6 @@ function render3D(dt){
       const dv=R.dash.visible,bv=R.bars.visible,wv=R.wipers.visible,pv=R.pmesh.visible;R.dash.visible=R.bars.visible=R.wipers.visible=R.pmesh.visible=false;
       rd.setRenderTarget(mr.rt);rd.render(R.sc,rc);rd.setRenderTarget(null);R.pmesh.visible=pv;R.dash.visible=dv;R.bars.visible=bv;R.wipers.visible=wv;
     }
-    if(!(view==='fp'&&R.pmesh.userData.ck)){rd.setScissorTest(true);rd.setScissor(m.x,H-m.y-m.h,m.w,m.h);rd.setViewport(m.x,H-m.y-m.h,m.w,m.h);rd.render(mr.ms,mr.mc);
-    rd.setScissorTest(false);rd.setViewport(0,0,W,H)}
   }
   BEND.gpu=false;BU.bendP.value.w=0;BL.forEach((o,i)=>o.position.copy(BLp[i]));
 }
@@ -12039,7 +12031,7 @@ function loop(t){
   if(SET.fps&&t-last<1000/SET.fps-2){requestAnimationFrame(loop);return} // frame-rate cap
   const dt=Math.min(.05,(t-last)/1000);last=t;
   update(dt);frame();audio();requestAnimationFrame(loop);
-  if(SET.fpsC){fpsN++;if(t-fpsT>500){$('fps').textContent=Math.round(fpsN*1000/(t-fpsT))+' fps · '+GFX[gfx.q].n+' · '+Math.round(pixRatio()*100)/100+'x';{const m=mirRect();$('fps').style.top=(state!=='title'&&state!=='replay'&&state!=='photo'?m.y+m.h+6:6)+'px'} /* under the rear-view mirror while driving */fpsN=0;fpsT=t}}
+  if(SET.fpsC){fpsN++;if(t-fpsT>500){$('fps').textContent=Math.round(fpsN*1000/(t-fpsT))+' fps · '+GFX[gfx.q].n+' · '+Math.round(pixRatio()*100)/100+'x';$('fps').style.top='6px';fpsN=0;fpsT=t}}
 }
 requestAnimationFrame(loop);
 if(/[?&]dbg/.test(location.search))window.__cc=s=>eval(s); // test hook (only with ?dbg in the address)
