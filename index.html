@@ -313,7 +313,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .tadj{margin:6px 0 4px;padding-top:6px;border-top:1px dashed var(--line)}
 .adj{display:grid;grid-template-columns:118px 1fr 62px;gap:6px;align-items:center;font-size:11px;color:#c3cad6;margin:0 0 3px}
 .adj input{width:100%;accent-color:#ff5a36;margin:0;height:18px}.adj output{text-align:right;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
-.adj.lock{color:#6f7886}.adj.lock .lk{grid-column:2/-1;font-size:10.5px;color:#8f98a6}
+.adj.lock{color:#6f7886}
+.adj .rng{display:flex;flex-direction:column;min-width:0}.adj .ends{display:flex;justify-content:space-between;gap:4px;font-size:9.5px;line-height:1.1;color:#8f98a6;margin-top:1px;white-space:nowrap}.adj.lock .lk{grid-column:2/-1;font-size:10.5px;color:#8f98a6}
 @media (prefers-reduced-motion:reduce){.go::after,.menu:not([hidden]) .mtop,.menu:not([hidden]) .mhero,.menu:not([hidden]) .mfoot,.pg.on,.ov:not([hidden]) .card,#side.open #menuP,#fade.on,.menu:not([data-p=home]) .mpanel{animation:none}}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas><div id="fade"></div>
@@ -5472,6 +5473,11 @@ const ADJ=[
   {s:'Aero',k:'wa',n:'Wing angle',min:0,max:16,st:1,d:6,u:'°',bike:0,nd:'GT wing',need:t=>hasP(t,'aerx',5)},
   {s:'Tires & weight',k:'tpF',n:'Tire pressure front',min:24,max:42,st:.5,d:32,u:' psi',nd:'Upgraded tires',need:t=>t.tire!==1},
   {s:'Tires & weight',k:'tpR',n:'Tire pressure rear',min:24,max:42,st:.5,d:32,u:' psi',nd:'Upgraded tires',need:t=>t.tire!==1}];
+// what each end of a slider means: left (min) and right (max)
+const ADJE={bst:['Low','High'],rvx:['Lower','Higher'],lcx:['Lower','Higher'],fdx:['Top speed','Acceleration'],lk:['Open','Locked'],
+  camF:['Tilted in','Flat'],camR:['Tilted in','Flat'],toeF:['Out · sharp','In · calm'],toeR:['Out · loose','In · stable'],cas:['Light','Heavy · grippy'],
+  rhF:['Lower','Higher'],rhR:['Lower','Higher'],spF:['Soft','Stiff'],spR:['Soft','Stiff'],dmp:['Soft','Stiff'],arF:['Soft','Stiff'],arR:['Soft','Stiff'],
+  bb:['More rear','More front'],spl:['Less grip','More grip'],wa:['Top speed','Downforce'],tpF:['Low','High'],tpR:['Low','High']};
 const adjV=(r,t)=>r.need(t)&&typeof t[r.k]==='number'?t[r.k]:r.d;
 const partPrice=(r,j)=>r.multi?r.$[j]:j===r.d?0:r.$?r.$[j]:Math.round((r.c||0)*Math.pow(Math.abs(j-r.d),1.3)/50)*50;
 const okRow=(r,b)=>!(r.bike===0&&b.bike)&&!(r.only==='bike'&&!b.bike);
@@ -5839,7 +5845,7 @@ function drawTune(){
   const fmt=(r,x)=>(r.st<1?x.toFixed(r.st<.1?2:1):Math.round(x))+r.u;
   for(const s2 of Object.keys(secs)){const ad=ADJ.filter(r=>r.s===s2&&okRow(r,b));
     html+=`<div class="tcard"><h3>${s2}</h3>${secs[s2].join('')}${ad.length?`<div class="tadj">${ad.map(r=>{const on=r.need(t,b);let x=adjV(r,t);if(r.k==='fdx'&&!(x>0))x=build(carI).fd;
-      return on?`<label class="adj"><span>${r.n}</span><input type="range" min="${r.min}" max="${r.max}" step="${r.st}" value="${x}" data-a="${r.k}"><output>${fmt(r,x)}</output></label>`
+      return on?`<label class="adj"><span>${r.n}</span><span class="rng"><input type="range" min="${r.min}" max="${r.max}" step="${r.st}" value="${x}" data-a="${r.k}">${ADJE[r.k]?`<span class="ends"><span>◂ ${ADJE[r.k][0]}</span><span>${ADJE[r.k][1]} ▸</span></span>`:''}</span><output>${fmt(r,x)}</output></label>`
                :`<div class="adj lock"><span>${r.n}</span><span class="lk">🔒 fit ${r.nd}</span></div>`}).join('')}</div>`:''}</div>`}
   phtml=`<div class="trow"><div class="lbl">Paint</div><div class="chips">${[...new Set([b.col,...PAINT])].map(c=>`<button class="sw${t.paint===c?' sel':''}" data-c="${c}" style="background:${c}" aria-label="Paint ${c}" tabindex="-1"></button>`).join('')}</div></div>`+phtml;
   $('trows').innerHTML=html;$('prows').innerHTML=phtml;
@@ -5853,7 +5859,7 @@ function drawTune(){
       CR.cash-=pr;own[r.k]|=1<<j;saveCR();if(typeof buyInfo==='function')buyInfo()}
     tPend=null;if(r.multi)t[r.k]=(t[r.k]|0)^(1<<j);else t[r.k]=j;saveTune(t)};
   for(const x of $('trows').querySelectorAll('input[data-a]')){const r=ADJ.find(q=>q.k===x.dataset.a);
-    x.oninput=()=>{x.nextElementSibling.textContent=fmt(r,+x.value)};x.onchange=()=>{t[r.k]=+x.value;saveTune(t)}}
+    x.oninput=()=>{x.closest('.adj').querySelector('output').textContent=fmt(r,+x.value)};x.onchange=()=>{t[r.k]=+x.value;saveTune(t)}}
   for(const x of $('prows').querySelectorAll('[data-c]'))x.onclick=()=>{t.paint=x.dataset.c;saveTune(t)};
   const c=build(carI),s=tuneStats(c),c0=build(carI,stockTune(carI)),s0=tuneStats(c0);
   $('tstats').textContent=`≈ ${Math.round(s.hp)} hp${c.nosHp?' (+'+c.nosHp+' nitrous)':''} · ${Math.round(s.nm)} Nm · ${c.mass} kg · ${Math.round(s.pw)} hp/tonne · top ≈ ${Math.round(s.top)} km/h`;
