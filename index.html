@@ -12172,7 +12172,7 @@ function audio(){
   if(cab){const fp=view==='fp'&&!car.bike;cab.frequency.setTargetAtTime(fp?1900:14000,ac.currentTime,.1)}
   if(rvS){const bz=Math.round((P.z-225)/900)*900+225,under=Math.abs(P.z-bz)<9;rvS.gain.setTargetAtTime(under?.55:(R&&R.tunK>.02)?.12+.55*R.tunK:view==='fp'&&!car.bike?.05:.12,ac.currentTime,.06)}
   if(surfG&&P){const sp=clamp(Math.abs(P.v)/25,0,1),sk=surfNow(),off=(OFF()||P.sh)&&state==='play'&&!muted?sp*(sk===SURF.sand?.45:sk===SURF.snow?.3:.75)*(P.air?.15:1):0,fl=P.flat&&state==='play'&&!muted?.5*sp:0;
-    surfG.gain.setTargetAtTime((off+fl)*.5,ac.currentTime,.08);surfF.frequency.setTargetAtTime(fl>off?900+P.v*20:160+sp*260,ac.currentTime,.1)}
+    surfG.gain.setTargetAtTime((off+fl)*.18,ac.currentTime,.08);surfF.frequency.setTargetAtTime(fl>off?900+P.v*20:160+sp*260,ac.currentTime,.1)}
   if(windG){const s=on||state==='crash'?Math.abs(P.v)/70:0;windG.gain.setTargetAtTime(Math.min(1.2,s*s)*(car.bike?1.1:view==='fp'?.35:.55),ac.currentTime,.1)}
   if(tbG){const t=ac.currentTime;if(car.scG&&(!car.boosted||P.boost<.5)){const s=on?P.thr*clamp(P.rpm/car.lim,0,1):0;tbG.gain.setTargetAtTime(s*.045,t,.05);tbO.frequency.setTargetAtTime(500+P.rpm*.42,t,.03)}
     else{const b=car.boosted&&on?P.boost:0;tbG.gain.setTargetAtTime(b*b*(car.fi==='t'&&car.fiG>.5||car.fi==='t+'?.07:.05),t,.05);tbO.frequency.setTargetAtTime((car.fiG>.5?1800:2400)+b*3600+P.rpm*.15,t,.05)}}
@@ -12192,7 +12192,7 @@ function audio(){
     sir.eg.gain.setTargetAtTime(.08+.25*(1-cl),t,.2);
     if(sir.pan)sir.pan.pan.setTargetAtTime(clamp((chase.nx||0)/14,-.75,.75),t,.1)}
   if(sqG){const t=ac.currentTime,q=!muted&&(state==='play'||state==='crash')?P.sq:0;
-    sqG.gain.setTargetAtTime(q*4.5,t,.04);
+    sqG.gain.setTargetAtTime(q*1.1,t,.04); // tire squeal: kept well under the engine
     sqF1.frequency.setTargetAtTime(980+q*220+Math.sin(time*17)*70+Math.sin(time*5.3)*40,t,.02);
     sqF2.frequency.setTargetAtTime(2050+q*300+Math.sin(time*11)*120,t,.02);}
 }
