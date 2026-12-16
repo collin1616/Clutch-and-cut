@@ -12012,7 +12012,7 @@ class EngP extends AudioWorkletProcessor{
 }
 registerProcessor('eng',EngP);`;
 let mstG=null,ambG=null,engN=null,engG=1,engIn=null,bus=null,cab=null,rvS=null,noiseB=null;
-const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8&&!c.dsl)c.samp=1;return c};
+const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8)c.samp=1;return c}; // every V8 in the game, the diesel too
 /* the V8 sound is the author's own car: an idle and a rev recording plus a map of every exhaust pulse in them.
    Loaded once; until then (or when the files can't load, e.g. opened from disk) V8s use the synth. */
 let SAMP=null,sampLd=0,revWant=0;
@@ -12033,7 +12033,7 @@ let revSrc=null;
 function revEngine(){
   audioInit();if(!ac)return;try{ac.resume&&ac.resume()}catch(e){}
   const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,SAMP):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
-  const idle=cfg.dsl?700:sm?912:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
+  const idle=sm?912:cfg.dsl?700:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
   for(let i=0;i<N;i+=B){const t=i/sr,on=t>.7&&t<1.55;
     rpm+=on?(top-rpm)*Math.min(1,B/sr*(rpm<top*.6?3.2:2.4)):(idle-rpm)*Math.min(1,B/sr*1.6);
     if(!on&&t>1.55&&!popd){popd=1;if(!cfg.ev)e.pop(.55,2)}
@@ -12041,7 +12041,7 @@ function revEngine(){
   if(revSrc)try{revSrc.stop()}catch(e){}
   const s=ac.createBufferSource(),gn=ac.createGain();gn.gain.value=1.1;s.buffer=buf;s.connect(gn);gn.connect(bus);s.start();revSrc=s;
 }
-function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd&&b.snd.v8&&!b.snd.dsl;
+function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd&&b.snd.v8;
   el.innerHTML=`<div class="tcard"><h3>Engine sound</h3><div class="trow"><div class="lbl">${b.es?b.es.lay:'Engine'}${v8?' · real recorded V8':''} · hear it</div><div class="chips"><button class="chip sel" id="revB" tabindex="-1">🔊 Rev it</button></div></div></div>`;
   $('revB').onclick=()=>{if(v8&&!SAMP){audioInit();loadV8();if(sampLd){revWant=1;return}}revEngine()}; // first time: wait for the recordings
 }
