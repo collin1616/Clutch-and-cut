@@ -8633,11 +8633,11 @@ function init3D(){
   // contact shadow under each car: a tight dark rounded rectangle where the body meets the road
   const ctT=canvasTex(64,64,(x)=>{for(let i=0;i<12;i++){x.fillStyle='rgba(255,255,255,.09)';const k=i*1.6;x.beginPath();x.roundRect?x.roundRect(6+k,4+k,52-2*k,56-2*k,10):x.rect(6+k,4+k,52-2*k,56-2*k);x.fill()}});
   // road: one texture tile = 40 m of road, scrolled with distance
-  const RW=ROADW+3.4,TP=28;
-  const roadT=canvasTex(RW*TP,1024,(x,w,h)=>{
+  const RW=ROADW+3.4,TP=52;
+  const roadT=canvasTex(RW*TP,2048,(x,w,h)=>{
     const mx=v=>(v+1.7)*TP,my=40/h;
     x.fillStyle='#2f3033';x.fillRect(0,0,w,h);x.fillStyle='#242528';x.fillRect(mx(0),0,ROADW*TP,h);
-    for(let i=0;i<11000;i++){const v=Math.random();x.fillStyle=v<.55?`rgba(0,0,0,${(.12+v*.25).toFixed(2)})`:`rgba(255,255,255,${(v*.06).toFixed(3)})`;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}
+    for(let i=0;i<46000;i++){const v=Math.random();x.fillStyle=v<.55?`rgba(0,0,0,${(.12+v*.25).toFixed(2)})`:`rgba(255,255,255,${(v*.06).toFixed(3)})`;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}
     // tire-polished tracks, tar seams and a patch
     x.fillStyle='rgba(0,0,0,.16)';for(let i=0;i<LANES;i++){x.fillRect(mx(lc(i)-1.15),0,.55*TP,h);x.fillRect(mx(lc(i)+.6),0,.55*TP,h)}
     // a few fine cracks, and oil darkening down the middle of each lane (patches and tar snakes are drawn in world space by roadDet)
@@ -9300,7 +9300,7 @@ function makeBody(B,w,l,hi){
   const GK=[[B.tC,yC],[B.tC+dW*.5,yC+(rf-yC)*.6],[B.tRF-dW*.06,rf-.012],[B.tRF+.03,rf],[(B.tRF+B.tRR)/2,rf+.008],[B.tRR-.03,rf-.004],[B.tRR+dR*.08,rf-.02],[B.tRR+dR*.5,yD+(rf-yD)*.52],[B.tD,yD]];
   const Gf=mono(GK);
   const Z=t=>-l/2+t*l,bz=(x,t)=>{const q=1-Math.min(1,(x/hw0)**2);return t<.14?-bow*q*(1-t/.14):t>.88?bow*.55*q*(t-.88)/.12:0};
-  const sub=hi?3:2;
+  const lq=!hi&&+gfx.q===0,mq=!hi&&!lq,sub=hi?3:2;
   const pkS=(B.fpk??0)>.04,pk0=pkS?nl*.55:.02,pk1=pkS?nl*1.35:.08; // tall fender ridges rise only once the nose has rounded over
   const PK=t=>sm(pk0,pk1,t)*(1-sm(B.tC-.03,B.tC+.03,t))+.7*sm(B.tD-.02,B.tD+.03,t)*(1-sm(tE-.03,tE,t));
   const gW=t=>{let g=0;for(const tw of TW)g=Math.max(g,Math.exp(-((((t-tw)*l)/(AR*1.6))**2)));return g};
@@ -9315,7 +9315,7 @@ function makeBody(B,w,l,hi){
      over the rear wheel, wider than the doors, so in plan it pinches in at the waist and flares at the hips. */
   const scp=B.scp||0,hip=B.hip||0,sc0=B.wf+(AR+.02)/l+.1,sc2=B.wr-AR/l*.82,sc1=sc2-.07;
   const scT=t=>scp?sm(sc0,sc1,t)*(1-sm(sc1+.012,sc2,t)):0,hpT=t=>hip?Math.exp(-((((t-B.wr)*l)/(AR*2.3))**2)):0;
-  const nA=hi?9:3,nB=hi?9:3,nC=hi?13:4,nD=hi?5:2;
+  const nA=hi?9:mq?5:3,nB=hi?9:mq?6:3,nC=hi?13:mq?8:4,nD=hi?5:mq?3:2;
   const secLo=t=>{const hb=hw0*pf(t),yS=S(t),yW=Math.max(yS,yFt(t)),yB=bot(t),h=Math.max(.04,yW-yB),Hb=hb*(1-bul),g=gW(t);
     const rsh=Math.min(h*.42,rshB),rs=lrp(Math.min(h*.3,rsl),.016,gA(t)),yM=yB+h*.44,y1=yW-rsh,y0=yB+rs,yF=Math.max(yM,hc+AR*.45),sF=Math.max(.08,h*.4);
     const sk=scT(t),hk=hpT(t),yc=yB+h*.46,sY=h*.3,yH=yF+h*.08;
@@ -9327,7 +9327,7 @@ function makeBody(B,w,l,hi){
     const top=x=>yS+c*(1-(x/xs)**2)+(yW-yS)*sm(.25,.92,x/xs)+fpk*PK(t)*Math.exp(-(((x/xs-.86)/.13)**2));
     for(let i=0;i<nA;i++){const x=xs*i/nA;P.push([x,top(x),0])}
     const xa=side(y1),ya=top(xs);for(let i=0;i<nB;i++){const q=i/nB*Math.PI/2;P.push([xs+(xa-xs)*Math.pow(Math.sin(q),2/pS),y1+(ya-y1)*Math.pow(Math.cos(q),2/pS),0])}
-    const nU=hi?5:1,nW=nC-nU-2;for(let i=0;i<nU;i++){const y=y1+(yK-y1)*i/nU;P.push([side(y),y,0])}
+    const nU=hi?5:mq?2:1,nW=nC-nU-2;for(let i=0;i<nU;i++){const y=y1+(yK-y1)*i/nU;P.push([side(y),y,0])}
     P.push([side(yK),yK,0],[side(yK),yK,0]); // the crease: the same point twice, so the shading breaks sharply there
     for(let i=1;i<=nW;i++){const y=yK+(y0-yK)*i/(nW+1);P.push([side(y),y,0])}
     const xd=side(y0),xe=xd-rs*.85;for(let i=0;i<nD;i++){const q=i/nD*Math.PI/2;P.push([xe+(xd-xe)*Math.pow(Math.cos(q),2/2.2),yB+(y0-yB)*(1-Math.pow(Math.sin(q),2/2.2)),B.clad?3:0])}
@@ -9337,11 +9337,11 @@ function makeBody(B,w,l,hi){
   // stations: a little denser toward the ends, plus every key point and a fan of stations round each wheel arch
   // stations: key points (and, close up, the curve points of the profiles), a fan round each wheel arch, then an even
   // spread (denser toward the ends) that skips spots already covered
-  const N=hi?56:22,sail=B.tC+.25*dW,ks=[0,1,B.tC,B.tRF,B.tRR,B.tD,sail,B.tB-.012,B.tB+.012,B.tSG,B.tRF+.008,B.tRR-.008,re,te,B.tC+.014,B.tRF-.016,B.tRR+.016,B.tD-.014];
+  const N=hi?56:mq?34:22,sail=B.tC+.25*dW,ks=[0,1,B.tC,B.tRF,B.tRR,B.tD,sail,B.tB-.012,B.tB+.012,B.tSG,B.tRF+.008,B.tRR-.008,re,te,B.tC+.014,B.tRF-.016,B.tRR+.016,B.tD-.014];
   if(hi){for(const p of SK)ks.push(p[0]);for(const p of GK)ks.push(p[0]);for(const p of YK)ks.push(p[0])}else ks.push(nl*.12,nl*.35,nl*.7,nb*.5,tE+(1-tE)*.35,tE+(1-tE)*.7,.004,.996);
   if(scp)ks.push(sc0,(sc0+sc1)/2,sc1,sc1+.012,lrp(sc1+.012,sc2,.33),lrp(sc1+.012,sc2,.66),sc2); // the scoop's step back out is short
-  const na=hi?26:6;for(const tw of TW){for(let i=0;i<=na;i++)ks.push(tw-Math.cos(Math.PI*i/na)*AR/l);ks.push(tw-(AR+.005)/l,tw+(AR+.005)/l)}
-  const gap=hi?.007:.014,ts=ks.slice();
+  const na=hi?26:mq?12:6;for(const tw of TW){for(let i=0;i<=na;i++)ks.push(tw-Math.cos(Math.PI*i/na)*AR/l);ks.push(tw-(AR+.005)/l,tw+(AR+.005)/l)}
+  const gap=hi?.007:mq?.01:.014,ts=ks.slice();
   for(let i=1;i<N;i++){const s=i/N,t=s-.6*Math.sin(2*Math.PI*s)/(2*Math.PI);
     if(TW.some(tw=>Math.abs(t-tw)<AR/l+.004)||ks.some(k=>Math.abs(k-t)<gap))continue;ts.push(t)}
   ts.sort((a,b)=>a-b);const TS=[];for(const t of ts)if(t>=0&&t<=1&&(!TS.length||t-TS[TS.length-1]>4e-4))TS.push(t);
@@ -11632,8 +11632,8 @@ function render3D(dt){
     R.hdX=(R.hdX||0)+(clamp(-(P.la||0)*.0016,-.022,.022)-(R.hdX||0))*Math.min(1,dt*5);R.hdZ=(R.hdZ||0)+(clamp(-(P.ax||0)*.0015,-.02,.02)-(R.hdZ||0))*Math.min(1,dt*5);
     const lt=keys.has('b')?Math.PI*.92:keys.has('z')?1.25:keys.has('x')?-1.25:0;R.lookA=(R.lookA||0)+(lt-(R.lookA||0))*Math.min(1,dt*7);
     pos=cg.localToWorld(ck.eye.clone().add(new T.Vector3(R.hdX-Math.sin(R.lookA)*.05,0,R.hdZ)));
-    const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.11),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
-    look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?78:58)+v*.04+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
+    const d=new T.Vector3(-Math.sin(R.lookA),-Math.tan(.07),-Math.cos(R.lookA)).transformDirection(cg.matrixWorld);
+    look=pos.clone().addScaledVector(d,40);fov=(R.cam.aspect<1?80:62)+v*.04+SET.fov*.6;R.camPos.copy(pos);R.camLook.copy(look);R.dash.visible=R.bars.visible=false;R.intro=0;
     if(ck.mir&&R.mir&&!ck.mirOn){ck.mirOn=1;const uv=ck.mir.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));ck.mir.material=new T.MeshBasicMaterial({map:R.mir.rt.texture,color:0xd8dde2})}
   }else if(view==='fp'){
     const ue=bike&&R.pmesh.userData.eye,yaw=(P.yaw||0)+(P.hd||0),c=Math.cos(yaw),s=Math.sin(yaw),sx=bike?0:-.36*P.w,sz=ue?ue[1]:bike?-.22:.05*P.l,seat=((car.cls||car.draw)==='pickup'?1.72:(car.cls||car.draw)==='suv'?1.48:1.14)+(car.lift||0);
