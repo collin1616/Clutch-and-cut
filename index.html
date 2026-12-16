@@ -29,7 +29,7 @@ button.on small{color:#fff}
 .lanes{display:flex;gap:8px}
 .gear{width:clamp(38px,11vw,60px);height:clamp(40px,10vw,48px);font-size:18px}
 #side{position:fixed;right:14px;display:flex;gap:6px}
-#side button{height:44px;padding:0 12px;font-size:13px;flex-direction:row}
+#side button{height:34px;padding:0 10px;font-size:12px;flex-direction:row}
 #eng.on{animation:pulse .8s infinite alternate}
 @keyframes pulse{to{background:#7a1d10}}
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,7,.7);padding:16px;overflow:auto}
@@ -106,7 +106,7 @@ h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 10px;color:var(--a
 .lane{width:clamp(72px,17vw,132px);height:clamp(88px,24vw,124px);font-size:40px;border-radius:18px}
 @media (orientation:portrait){#pad>.mid{flex:1 1 0;min-width:0}.lanes .lane{flex:1 1 0;width:auto;max-width:150px}} /* portrait: the steering buttons take all the room between the gears and the pedals */
 #side #eng{display:none}#side #eng.on{display:flex}
-#side #menuB{width:44px;padding:0;font-size:20px;background:rgba(16,20,28,.5)}
+#side #menuB{width:34px;padding:0;font-size:16px;background:rgba(16,20,28,.5)}
 #menuP{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-wrap:wrap;justify-content:center;gap:8px;width:min(330px,calc(100vw - 24px));background:rgba(10,13,16,.9);border:1px solid #2c3a34;border-radius:16px;padding:12px;z-index:5}
 #side.open #menuP{display:flex}#menuP button{flex:1 1 40%}#menuP #exitB{flex-basis:100%;background:rgba(255,77,46,.85);border-color:#ff4d2e;color:#fff}
 .goals{margin:0 0 12px;font-size:14px;color:#cfd6df}.goals .gl{color:#8f98a6;font-size:12px;margin:0 0 3px}.goals .gi{padding:2px 0}
@@ -279,7 +279,7 @@ h1{font-family:var(--disp);font-style:italic;letter-spacing:.02em;background:lin
 #side button{background:linear-gradient(180deg,rgba(34,40,50,.6),rgba(10,13,18,.66));border:1px solid rgba(255,255,255,.15);border-radius:13px;box-shadow:0 6px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.1)}
 #menuP{background:linear-gradient(180deg,rgba(28,33,42,.94),rgba(10,13,18,.96));border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--sh),inset 0 1px 0 rgba(255,255,255,.07)}
 #side.open #menuP{animation:popIn .3s var(--ease)}@keyframes popIn{from{opacity:0;transform:translate(-50%,-46%) scale(.95)}}
-#side #menuP button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-size:13.5px;box-shadow:none}
+#side #menuP button{height:38px;border-radius:12px;border:1px solid var(--line);background:var(--btn);font-size:13.5px;box-shadow:none}
 #side #menuP #exitB{background:linear-gradient(180deg,#ff6c46,#e3341c);border-color:rgba(255,150,120,.6)}
 #say{background:linear-gradient(180deg,#fff,#eef1f5);box-shadow:0 8px 20px rgba(0,0,0,.35);font-family:var(--ui)}
 #fps{font-family:var(--ui)}
@@ -9090,12 +9090,12 @@ vMapUv=(mapTransform*vec3(mod(gp,448.)/7.,1.)).xy;
 function applyMap(){
   if(!R)return;wxSync();const G0=gfxEff(),m=mapEff(),T=THREE,Wc=WX.cur,wk=Wc.wet,ck=Math.max(Wc.cloud,wk),fk=Wc.fog,sk=Wc.snow,wet=wk>.5,MK=m.kind||'',snowC=Math.max(m.snowy?1:0,sk);R.wxK={wk,ck,fk,sk,snowC,MK};
   R.night=m.night;R.nightK=m.nightK;R.tod=m;R.todSun=m.sunDir;
-  const fc=new T.Color(m.fog[0]);fc.lerp(new T.Color(m.night?0x0c1016:0x7d8794),.72*Math.max(wk,ck*.55,sk*.7));if(fk>0)fc.lerp(new T.Color(m.night?0x12161c:0xaab1b9),fk*.8);if(MK==='city'&&m.nightK>.5)fc.lerp(new T.Color(0x1c1230),.45);if(MK==='desert')fc.lerp(new T.Color(0xd9c7a4),.35*(1-m.nightK));
+  const fc=new T.Color(m.fog[0]);fc.lerp(new T.Color(0x03050a),.6*m.nightK);fc.lerp(new T.Color(m.night?0x0c1016:0x7d8794),.72*Math.max(wk,ck*.55,sk*.7));if(fk>0)fc.lerp(new T.Color(m.night?0x12161c:0xaab1b9),fk*.8);if(MK==='city'&&m.nightK>.5)fc.lerp(new T.Color(0x1c1230),.45);if(MK==='desert')fc.lerp(new T.Color(0xd9c7a4),.35*(1-m.nightK));
   R.sc.background=R.skyRT.texture;R.skyFull=1;R.sc.fog.color.copy(fc);{const vk=G0.view||1;R.sc.fog.near=m.fog[1]*vk*(1-.5*Math.max(wk,sk*.7))*(1-.85*fk);R.sc.fog.far=Math.min(1380,m.fog[2]*vk*(1-.45*Math.max(wk,sk*.6))*(1-.78*fk)*(MK==='desert'?1.25:1))}
-  R.hemi.color.set(m.hemi[0]);R.hemi.groundColor.set(m.hemi[1]);R.hemiC=R.hemi.color.clone();R.hemiG=R.hemi.groundColor.clone();R.hemi.intensity=R.hemiI=Math.PI*m.hemi[2]**1.6*(1-.25*Math.max(wk,ck*.6))*(1+.25*snowC*(1-m.nightK))*(m.night?2:1.05);
+  R.hemi.color.set(m.hemi[0]);R.hemi.groundColor.set(m.hemi[1]);R.hemiC=R.hemi.color.clone();R.hemiG=R.hemi.groundColor.clone();R.hemi.intensity=R.hemiI=Math.PI*m.hemi[2]**1.6*(1-.25*Math.max(wk,ck*.6))*(1+.25*snowC*(1-m.nightK))*(m.night?2:1.05)*(1-.65*m.nightK); // real night: the ambient light falls away, headlights and lamps do the work
   R.sun.color.set(m.sun[0]);R.sun.intensity=R.sunI=Math.PI*m.sun[1]**1.8*(1-.75*Math.max(wk,ck*.85,fk*.6))*m.lk;R.sun.position.set(...m.sunPos);R.sunDir=new T.Vector3(...m.sunPos).normalize();
   const G=gfxEff();R.sun.castShadow=G.sh>0&&m.el>1.5&&ck<.7&&fk<.6;R.bshd.visible=!R.sun.castShadow;R.M.shadow.opacity=R.sun.castShadow?.6:.8;
-  R.rd.toneMappingExposure=R.pp.exp=R.expI=m.exp*(1-.05*wk)*(1-.14*snowC*(1-m.nightK));R.skl.rotation.y=R.skw.rotation.y=m.skyR||0;
+  R.rd.toneMappingExposure=R.pp.exp=R.expI=m.exp*(1-.05*wk)*(1-.35*m.nightK)*(1-.14*snowC*(1-m.nightK));R.skl.rotation.y=R.skw.rotation.y=m.skyR||0;
   // bloom threshold and strength in HDR, colour grade from the time-of-day LUTs
   Object.assign(R.pp.set,{th:.55+m.bl[0]*.6-.05*wk,bs:m.bl[1]*.11*(1+.25*wk)*(MK==='city'?1.5:1),sat:.9*(1-.08*Math.max(wk,ck*.5,fk))*(MK==='city'?1.1:1),con:1,tint:[1,1,1],vig:G.pp>1?.42:.35});R.pp.lut=m.lut;
   { // sky, haze and sun shafts
