@@ -6442,8 +6442,8 @@ function copUpdate(dt){
   chase.pv+=(P.v-chase.pv)*Math.min(1,dt*(P.v>chase.pv?1.2:.35));
   const cops=traffic.filter(c=>c.chase&&!c.wreck);
   let near=1e9,tight=false;
-  for(const c of cops){const d=P.z-c.z;near=Math.min(near,Math.hypot(P.x-c.x,d));if(d>0&&d<15&&Math.abs(P.x-c.x)<1.8)tight=true}
-  chase.near=near;
+  let nx=0,nz=0;for(const c of cops){const d=P.z-c.z,h=Math.hypot(P.x-c.x,d);if(h<near){near=h;nx=c.x-P.x;nz=c.z-P.z}if(d>0&&d<15&&Math.abs(P.x-c.x)<1.8)tight=true}
+  chase.near=near;chase.nx=nx;chase.nz=nz;
   if(!cops.length||near>150||(chase.t>20&&near>70)){
     for(const c of cops)c.chase=0;chase.on=false;copCD=time+6;P.esc=(P.esc||0)+1;award('Escaped the cops',1500);
     say(pick(['We lost them! Good human!','Bye bye, sirens! Treat time?']),1,true,'esc',3);return;
@@ -11819,7 +11819,7 @@ $('view').addEventListener('pointerdown',e=>{e.preventDefault();cycleView()});
 
 /* ---------- audio ---------- */
 let surfF=null,surfG=null;
-let ac=null,vol,muted=false,eng6=null,sp=null,sqF1,sqF2,sqG,tbO,tbG,windF,windG,rainG,sirO,sirG;
+let ac=null,vol,muted=false,eng6=null,sp=null,sqF1,sqF2,sqG,tbO,tbG,windF,windG,rainG,sirO,sirG,sir={};
 /* Inline-4 (K20-style) engine model, sample by sample, no clipping:
    - 4 cylinders fire evenly, twice per crank turn
    - exhaust: firing pulses through a header and a muffled pipe (open end reflects inverted) -> deep, quieter
@@ -11975,9 +11975,21 @@ function audioInit(){
     windF=ac.createBiquadFilter();windF.type='lowpass';windF.frequency.value=520;windF.Q.value=.4;windG=ac.createGain();windG.gain.value=0;ns.connect(windF);windF.connect(windG);windG.connect(ambG);
     tbO=ac.createOscillator();tbO.type='sine';tbG=ac.createGain();tbG.gain.value=0;tbO.connect(tbG);tbG.connect(comp);tbO.start(); // turbo whistle
     const rainF=ac.createBiquadFilter();rainF.type='highpass';rainF.frequency.value=1400;rainG=ac.createGain();rainG.gain.value=0;ns.connect(rainF);rainF.connect(rainG);rainG.connect(ambG);
-    // police siren: a sawtooth swept up and down, softened by a lowpass
-    sirO=ac.createOscillator();sirO.type='sawtooth';sirO.frequency.value=900;const sirF=ac.createBiquadFilter();sirF.type='lowpass';sirF.frequency.value=2000;sirG=ac.createGain();sirG.gain.value=0;
-    sirO.connect(sirF);sirF.connect(sirG);sirG.connect(comp);sirO.start();
+    // police siren: two slightly detuned square/saw tones (an electronic siren driver), clipped by the amplifier,
+    // then shaped by a horn speaker (strong resonances near 1.1k and 2.6k, nothing below ~400 Hz), with distance air-absorption, panning and echo
+    {const o1=ac.createOscillator(),o2=ac.createOscillator();o1.type='square';o2.type='sawtooth';o1.frequency.value=o2.frequency.value=700;o2.detune.value=9;
+      const m1=ac.createGain(),m2=ac.createGain();m1.gain.value=.55;m2.gain.value=.45;
+      const drv=ac.createWaveShaper(),cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*2.6)/Math.tanh(2.6)}drv.curve=cv;
+      const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=420;hp.Q.value=.9;
+      const h1=ac.createBiquadFilter();h1.type='peaking';h1.frequency.value=1150;h1.Q.value=1.4;h1.gain.value=7;
+      const h2=ac.createBiquadFilter();h2.type='peaking';h2.frequency.value=2600;h2.Q.value=2;h2.gain.value=4;
+      const air=ac.createBiquadFilter();air.type='lowpass';air.frequency.value=6000;air.Q.value=.6;
+      const g=ac.createGain();g.gain.value=0;
+      const pan=ac.createStereoPanner?ac.createStereoPanner():null;
+      const dl=ac.createDelay(1);dl.delayTime.value=.19;const eg=ac.createGain();eg.gain.value=.22;const ef=ac.createBiquadFilter();ef.type='lowpass';ef.frequency.value=1800;
+      o1.connect(m1);o2.connect(m2);m1.connect(drv);m2.connect(drv);drv.connect(hp);hp.connect(h1);h1.connect(h2);h2.connect(air);air.connect(g);
+      const out=pan||g;if(pan)g.connect(pan);out.connect(comp);g.connect(dl);dl.connect(ef);ef.connect(eg);eg.connect(comp);
+      o1.start();o2.start();sirO=o1;sirG=g;sir={o1,o2,air,pan,eg,ph:0,mode:0,mt:0,pd:200}}
   }catch(e){ac=null}
   unlock();
   fbInit();
@@ -12041,9 +12053,20 @@ function audio(){
   if(tbG){const t=ac.currentTime;if(car.scG&&(!car.boosted||P.boost<.5)){const s=on?P.thr*clamp(P.rpm/car.lim,0,1):0;tbG.gain.setTargetAtTime(s*.045,t,.05);tbO.frequency.setTargetAtTime(500+P.rpm*.42,t,.03)}
     else{const b=car.boosted&&on?P.boost:0;tbG.gain.setTargetAtTime(b*b*(car.fi==='t'&&car.fiG>.5||car.fi==='t+'?.07:.05),t,.05);tbO.frequency.setTargetAtTime((car.fiG>.5?1800:2400)+b*3600+P.rpm*.15,t,.05)}}
   if(rainG)rainG.gain.setTargetAtTime(!muted&&WX.cur.wet>.03&&(state==='play'||state==='crash')?(view==='fp'?.3:.18)*WX.cur.wet*(1+.5*WX.cur.storm)*(R&&R.tunK?1-R.tunK*.85:1):0,ac.currentTime,.25);
-  if(sirG){const t=ac.currentTime,son=!muted&&(chase.on||state==='crash'&&chase.bstd),d=chase.near||200;
-    sirG.gain.setTargetAtTime(son?.035+.075*clamp(1-d/260,0,1):0,t,.1);
-    sirO.frequency.setTargetAtTime(d<40?(Math.floor(time*8)%2?1350:950):950+420*Math.sin(time*1.7),t,.02)}
+  if(sirG){const t=ac.currentTime,son=!muted&&(chase.on||state==='crash'&&chase.bstd),d=chase.near<999?chase.near:200,dt=1/60;
+    // pattern: long wail at range, quick yelp when they close in, hi-lo when right on you or after a bust; switches like a real officer would
+    const want=state==='crash'?2:d<35?2:d<90?1:0;sir.mt-=dt;if(want!==sir.mode&&sir.mt<=0){sir.mode=want;sir.mt=2.5}
+    const per=[4.2,.34,1.1][sir.mode];sir.ph=(sir.ph+dt/per)%1;const ph=sir.ph;
+    let f;if(sir.mode===2)f=ph<.5?1380:960;
+    else{const up=sir.mode?.5:.62,k=ph<up?Math.sin(ph/up*Math.PI/2):Math.cos((ph-up)/(1-up)*Math.PI/2);f=sir.mode?720+880*k:640+860*k}
+    // doppler from closing speed (positive = approaching)
+    const vr=clamp((sir.pd-d)/dt,-60,60);sir.pd=d;sir.vr=(sir.vr||0)*.9+vr*.1;const dop=343/(343-sir.vr);
+    sir.o1.frequency.setTargetAtTime(f*dop,t,sir.mode===2?.004:.012);sir.o2.frequency.setTargetAtTime(f*dop,t,sir.mode===2?.004:.012);
+    const cl=clamp(1-d/300,0,1),inC=view==='fp'&&!car.bike;
+    sirG.gain.setTargetAtTime(son?(.015+.08*cl*cl)*(inC?.6:1):0,t,.08);
+    sir.air.frequency.setTargetAtTime((1200+9000*cl*cl)*(inC?.45:1),t,.1);
+    sir.eg.gain.setTargetAtTime(.08+.25*(1-cl),t,.2);
+    if(sir.pan)sir.pan.pan.setTargetAtTime(clamp((chase.nx||0)/14,-.75,.75),t,.1)}
   if(sqG){const t=ac.currentTime,q=!muted&&(state==='play'||state==='crash')?P.sq:0;
     sqG.gain.setTargetAtTime(q*4.5,t,.04);
     sqF1.frequency.setTargetAtTime(980+q*220+Math.sin(time*17)*70+Math.sin(time*5.3)*40,t,.02);
