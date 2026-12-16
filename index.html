@@ -5323,13 +5323,13 @@ const GEARS=['R','N','1','2','3','4','5','6'],RAT=[-3.4,0,3.6,2.25,1.6,1.22,0.98
 /* Four cars. Torque curve: max(min, pk - ((rpm-rpk)/1000)^2 * k), Nm.
    drive: R = rear, F = front, A = all-wheel. grip = tire friction coefficient. */
 const CARS=[
-  {name:'Sport sedan',info:'320 hp · RWD · 10,000 rpm · VTEC',col:'#8e949b',draw:'sedan',l:4.95,w:1.88,mass:1300,drive:'R',grip:1.2,
+  {name:'Sport sedan',info:'320 hp · RWD · 10,000 rpm · VTEC',col:'#8e949b',draw:'sedan',l:4.94,w:1.91,mass:1300,drive:'R',grip:1.2,
    pk:325,rpk:6200,k:5.5,min:95,lim:10000,launch:5000,vtec:5000,fd:3.9,snd:{cyl:4,vtec:1,exh:1,intk:1},es:{d:2.4,lay:'inline-4',vt:'DOHC i-VTEC, 16 valves, built for 10,000 rpm',cr:12.5}},
-  {name:'Hot hatch',info:'230 hp · FWD · 9,000 rpm · VTEC · can\'t spin out',col:'#eef0f3',draw:'hatch',l:4.15,w:1.78,mass:1150,drive:'F',grip:1.15,
+  {name:'Hot hatch',info:'230 hp · FWD · 9,000 rpm · VTEC · can\'t spin out',col:'#eef0f3',draw:'hatch',l:4.59,w:1.89,mass:1150,drive:'F',grip:1.15,
    pk:250,rpk:6000,k:4.5,min:85,lim:9000,launch:5000,vtec:5500,fd:4.4,snd:{cyl:4,vtec:1,exh:.9,intk:1,pipe:.8,lp:.2},es:{d:2.0,lay:'inline-4',vt:'DOHC VTEC, 16 valves',cr:11.5}},
-  {name:'Muscle V8',info:'480 hp · RWD · 7,000 rpm · big rumble, loose rear',col:'#1c2846',draw:'muscle',l:4.9,w:1.96,mass:1650,drive:'R',grip:1.1,lope:1,
+  {name:'Muscle V8',info:'480 hp · RWD · 7,000 rpm · big rumble, loose rear',col:'#1c2846',draw:'muscle',l:4.79,w:1.92,mass:1650,drive:'R',grip:1.1,lope:1,
    pk:600,rpk:4300,k:12,min:250,lim:7000,launch:4000,vtec:0,fd:3.55,snd:{cyl:8,v8:1,exh:1.5,intk:.22,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:10.5}},
-  {name:'Rally turbo',info:'340 hp · AWD · 7,600 rpm · turbo lag, huge grip',col:'#1f4fb8',draw:'rally',l:4.55,w:1.82,mass:1450,drive:'A',grip:1.25,
+  {name:'Rally turbo',info:'340 hp · AWD · 7,600 rpm · turbo lag, huge grip',col:'#1f4fb8',draw:'rally',l:4.6,w:1.8,mass:1450,drive:'A',grip:1.25,
    pk:430,rpk:4200,k:7,min:160,lim:7600,launch:4500,vtec:0,turbo:1,fd:3.9,snd:{cyl:4,boxer:1,exh:1.45,intk:.55},es:{d:2.5,lay:'flat-4',vt:'DOHC, 16 valves, twin-scroll',cr:8.2}},
   {name:'Superbike',info:'200 hp · 14,000 rpm · wheelies, tiny and quick',col:'#c8102e',draw:'bike',bike:1,l:2.1,w:.8,mass:270,drive:'R',grip:1.15,
    pk:118,rpk:10500,k:.9,min:45,lim:14000,launch:7000,vtec:0,fd:7.2,rear:.55,hL:.36,wm:40,kc:.8,fr:.32,inr:10,cd:.22,exY:.66,snd:{cyl:4,exh:1.05,intk:1.4,pipe:.5,lp:.3},es:{d:1.0,lay:'inline-4',vt:'DOHC, 16 valves',cr:13}},
@@ -5344,54 +5344,54 @@ const CARS=[
    pk:640,rpk:4100,k:16,min:300,lim:6000,launch:3500,vtec:0,fd:3.42,snd:{cyl:8,v8:1,exh:1.3,intk:.28,pipe:1.25,lp:.11},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves, cylinder deactivation',cr:11.5}},
   {name:'Super wagon',info:'590 hp twin-turbo V8 · AWD · family hauler',col:'#5b6470',draw:'wagon',l:5.0,w:1.95,mass:2080,drive:'A',grip:1.22,
    pk:640,rpk:3600,k:8,min:320,lim:7000,launch:4000,vtec:0,turbo:1,bthr:1500,spool:2.4,fd:3.2,snd:{cyl:8,v8:1,exh:1.15,intk:.4,pipe:1.1,lp:.12},es:{d:4.0,lay:'V8',vt:'DOHC, 32 valves, twin-turbo',cr:10.1}},
-  {name:'Trail SUV',info:'285 hp V6 · 4x4 · made for dirt',col:'#1f6b55',draw:'suv',l:4.8,w:1.9,mass:2050,drive:'A',grip:1.08,hL:.23,cd:.52,
+  {name:'Trail SUV',info:'285 hp V6 · 4x4 · made for dirt',col:'#1f6b55',draw:'suv',l:4.83,w:1.93,mass:2050,drive:'A',grip:1.08,hL:.23,cd:.52,
    pk:360,rpk:4400,k:9,min:210,lim:6500,launch:3500,vtec:0,fd:3.9,snd:{cyl:6,v6:1,exh:1,intk:.6,pipe:1,lp:.14},es:{d:3.6,lay:'V6',vt:'DOHC, 24 valves',cr:11.3}},
   /* ---- the expanded garage ---- */
-  {name:'Kaze R',info:'twin-turbo inline-6 · AWD · 8,000 rpm · JDM legend',col:'#2b3d6b',draw:'jdmgt',l:4.68,w:1.79,mass:1560,drive:'A',grip:1.22,
+  {name:'Kaze R',info:'twin-turbo inline-6 · AWD · 8,000 rpm · JDM legend',col:'#2b3d6b',draw:'jdmgt',l:4.6,w:1.79,wingS:1,mass:1560,drive:'A',grip:1.22,
    pk:520,rpk:4400,k:7,min:220,lim:8000,launch:4500,vtec:0,turbo:1,bthr:2800,spool:1.6,fd:4.1,snd:{cyl:6,exh:1.25,intk:.7,pipe:1,lp:.14},es:{d:2.6,lay:'inline-6',vt:'DOHC, 24 valves, twin-turbo',cr:8.5}},
-  {name:'Hikari S',info:'2.0 VTEC · RWD · 9,000 rpm · light coupe',col:'#e8e6df',draw:'jdmcoupe',l:4.12,w:1.75,mass:1250,drive:'R',grip:1.18,
+  {name:'Hikari S',info:'2.0 VTEC · RWD · 9,000 rpm · light coupe',col:'#e8e6df',draw:'jdmcoupe',l:4.14,w:1.75,mass:1250,drive:'R',grip:1.18,
    pk:235,rpk:7200,k:3.2,min:95,lim:9000,launch:5500,vtec:6000,fd:4.3,snd:{cyl:4,vtec:1,exh:1.05,intk:1.2},es:{d:2.0,lay:'inline-4',vt:'DOHC VTEC, 16 valves',cr:11.7}},
   {name:'Tsuru 86',info:'1.6 twin-cam · RWD · 7,600 rpm · tiny and tossable',col:'#f0f0ea',draw:'jdm86',l:4.2,w:1.63,mass:960,drive:'R',grip:1.04,
    pk:160,rpk:5800,k:2.4,min:75,lim:7600,launch:5000,vtec:0,fd:4.3,snd:{cyl:4,exh:1.1,intk:1.15,pipe:.9,lp:.22},es:{d:1.6,lay:'inline-4',vt:'DOHC, 16 valves',cr:9.4}},
   {name:'Raijin RX',info:'twin-rotor turbo · RWD · 9,000 rpm · brappy',col:'#c8102e',draw:'rotary',l:4.3,w:1.76,mass:1280,drive:'R',grip:1.17,
    inr:1.5,pk:320,rpk:6500,k:4,min:120,lim:9000,launch:5500,vtec:0,turbo:1,bthr:3200,spool:1.4,fd:4.1,snd:{cyl:2,exh:1.35,intk:.9,pipe:.6,lp:.25},es:{d:1.3,lay:'twin-rotor',vt:'sequential twin-turbo, peripheral ports',cr:9}},
-  {name:'Brenner 550',info:'twin-turbo V8 · RWD · executive express',col:'#20262e',draw:'euro',l:5.0,w:1.9,mass:1850,drive:'R',grip:1.18,
+  {name:'Brenner 550',info:'twin-turbo V8 · RWD · executive express',col:'#20262e',draw:'euro',l:4.97,w:1.9,mass:1850,drive:'R',grip:1.18,
    pk:700,rpk:3200,k:9,min:330,lim:7200,launch:3500,vtec:0,turbo:1,bthr:1600,spool:2.0,fd:3.15,snd:{cyl:8,v8:1,exh:1.2,intk:.45,pipe:1.15,lp:.12},es:{d:4.4,lay:'V8',vt:'DOHC, 32 valves, hot-vee twin-turbo',cr:10.5}},
-  {name:'Vettore',info:'twin-turbo V6 · RWD · four-door coupe',col:'#a3192a',draw:'vettore',l:4.65,w:1.87,mass:1580,drive:'R',grip:1.2,
+  {name:'Vettore',info:'twin-turbo V6 · RWD · four-door coupe',col:'#a3192a',draw:'vettore',l:4.64,w:1.87,mass:1580,drive:'R',grip:1.2,
    pk:600,rpk:3500,k:7,min:260,lim:7300,launch:4000,vtec:0,turbo:1,bthr:2000,spool:1.8,fd:3.3,snd:{cyl:6,v6:1,exh:1.35,intk:.6,pipe:1,lp:.16},es:{d:2.9,lay:'V6',vt:'DOHC, 24 valves, twin-turbo',cr:9.3}},
-  {name:'Halcyon HX',info:'V12 hybrid hypercar · RWD · 9,500 rpm',col:'#e9eef2',draw:'hyper',l:4.6,w:2.05,mass:1380,drive:'R',grip:1.36,cd:.34,
+  {name:'Halcyon HX',info:'V12 hybrid hypercar · RWD · 9,500 rpm',col:'#e9eef2',draw:'hyper',l:4.7,w:1.99,mass:1380,drive:'R',grip:1.36,cd:.34,
    pk:900,rpk:6000,k:9,min:320,lim:9500,launch:5000,vtec:0,fd:3.6,snd:{cyl:6,exh:1.5,intk:1.3,pipe:.75,lp:.22},es:{d:6.5,lay:'V12',vt:'DOHC, 48 valves, hybrid assist',cr:13.6}},
-  {name:'Oni D',info:'big single turbo · RWD · built to slide',col:'#f2c230',draw:'drift',l:4.45,w:1.82,mass:1240,drive:'R',grip:1.0,wingS:1,
+  {name:'Oni D',info:'big single turbo · RWD · built to slide',col:'#f2c230',draw:'drift',l:4.45,w:1.7,mass:1240,drive:'R',grip:1.0,wingS:1,
    pk:440,rpk:5200,k:6,min:170,lim:8200,launch:5000,vtec:0,turbo:1,bthr:3000,spool:1.4,fd:4.1,snd:{cyl:4,exh:1.45,intk:.9,pipe:.8,lp:.18},es:{d:2.0,lay:'inline-4',vt:'DOHC, 16 valves, big single turbo',cr:8.5}},
   {name:'Ridgeback lifted',info:'6.2 V8 · 4x4 · 37-inch tires',col:'#3d4a2e',draw:'pickup',cls:'pickup',lift:.22,l:5.9,w:2.15,mass:2700,drive:'A',grip:1.05,hL:.27,cd:.66,lope:1,
    pk:650,rpk:4000,k:16,min:300,lim:6000,launch:3200,vtec:0,fd:3.73,snd:{cyl:8,v8:1,exh:1.4,intk:.28,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:11.5}},
-  {name:'Gravel hatch',info:'anti-lag turbo · AWD · rally spec',col:'#e6e8ea',draw:'rallyhatch',l:4.05,w:1.8,mass:1230,drive:'A',grip:1.26,
+  {name:'Gravel hatch',info:'anti-lag turbo · AWD · rally spec',col:'#e6e8ea',draw:'rallyhatch',l:4.0,w:1.81,mass:1230,drive:'A',grip:1.26,
    pk:400,rpk:4200,k:5,min:160,lim:7500,launch:4500,vtec:0,turbo:1,bthr:2400,spool:1.2,fd:4.4,snd:{cyl:4,exh:1.45,intk:.7,pipe:.7,lp:.2},es:{d:1.6,lay:'inline-4',vt:'DOHC, 16 valves, anti-lag turbo',cr:9}},
-  {name:'Volt EV',info:'dual motor · AWD · silent and savage',col:'#d8dde3',draw:'ev',cls:'sedan',l:4.7,w:1.92,mass:2100,drive:'A',grip:1.2,cd:.3,
+  {name:'Volt EV',info:'dual motor · AWD · silent and savage',col:'#d8dde3',draw:'ev',cls:'sedan',l:4.69,w:1.85,mass:2100,drive:'A',grip:1.2,cd:.3,
    pk:780,rpk:1000,k:7,min:200,lim:10000,launch:2000,vtec:0,fd:3.2,snd:{ev:1,cyl:4,exh:.2,intk:.2},es:{d:0,lay:'dual electric motors',vt:'two-speed rear unit, 100 kWh pack',cr:0}},
-  {name:'Sixty-Nine fastback',info:'7.0 big-block V8 · RWD · old-school muscle',col:'#1f5a3a',draw:'fastback',l:4.8,w:1.9,mass:1550,drive:'R',grip:1.0,lope:1,
+  {name:'Sixty-Nine fastback',info:'7.0 big-block V8 · RWD · old-school muscle',col:'#1f5a3a',draw:'fastback',l:4.8,w:1.83,mass:1550,drive:'R',grip:1.0,lope:1,
    pk:660,rpk:3800,k:12,min:300,lim:6500,launch:3500,vtec:0,fd:3.5,snd:{cyl:8,v8:1,exh:1.6,intk:.25,pipe:1.4,lp:.09},es:{d:7.0,lay:'V8',vt:'pushrod big-block, 16 valves',cr:10.5}},
-  {name:'Cargo van',info:'2.1 turbo diesel · RWD · tall and slow',col:'#f2f2ef',draw:'van',cls:'suv',l:5.4,w:2.0,mass:2300,drive:'R',grip:.95,hL:.3,cd:.7,
+  {name:'Cargo van',info:'2.1 turbo diesel · RWD · tall and slow',col:'#f2f2ef',draw:'van',cls:'suv',l:5.93,w:2.02,mass:2300,drive:'R',grip:.95,hL:.3,cd:.7,
    pk:420,rpk:2000,k:30,min:250,lim:4800,launch:2000,vtec:0,turbo:1,dsl:1,bthr:1200,spool:2.2,fd:3.6,snd:{cyl:4,dsl:1,exh:.9,intk:.4,pipe:1.2,lp:.1},es:{d:2.1,lay:'inline-4 turbo diesel',vt:'DOHC, 16 valves, common-rail',cr:16.2}},
   {name:'Dual-sport bike',info:'690 cc single · dirt and road · 10,000 rpm',col:'#ff7a1a',draw:'dsbike',bike:1,l:2.2,w:.85,mass:160,drive:'R',grip:1.05,
    pk:72,rpk:7000,k:.8,min:35,lim:10000,launch:5000,vtec:0,fd:7.4,rear:.55,hL:.4,wm:38,kc:.8,fr:.32,inr:8,cd:.3,exY:.8,snd:{cyl:1,exh:1.25,intk:1.1,pipe:.6,lp:.26},es:{d:.7,lay:'single',vt:'SOHC, 4 valves',cr:12.7}},
   {name:'Mame kei',info:'660 cc turbo triple · FWD · a happy little box',col:'#5ec8e5',draw:'kei',cls:'suv',l:3.4,w:1.48,mass:720,drive:'F',grip:1.0,
    pk:100,rpk:3500,k:2,min:80,lim:7500,inr:2.2,launch:4000,vtec:0,turbo:1,bthr:1400,spool:1.6,fd:4.8,snd:{cyl:4,exh:.8,intk:1,pipe:.6,lp:.24},es:{d:.66,lay:'inline-3',vt:'DOHC, 12 valves, turbo',cr:9}},
-  {name:'Aurelia GT',info:'6.0 V12 · RWD · long-legged grand tourer',col:'#3a4a5c',draw:'gt',l:4.75,w:1.94,mass:1750,drive:'R',grip:1.2,
+  {name:'Aurelia GT',info:'6.0 V12 · RWD · long-legged grand tourer',col:'#3a4a5c',draw:'gt',l:4.74,w:1.94,mass:1750,drive:'R',grip:1.2,
    pk:650,rpk:5000,k:10,min:300,lim:7000,launch:4000,vtec:0,fd:3.4,snd:{cyl:6,exh:1.3,intk:.8,pipe:.9,lp:.18},es:{d:6.0,lay:'V12',vt:'DOHC, 48 valves',cr:11}},
-  {name:'Furia V10',info:'5.2 V10 · AWD · mid-engine, 8,700 rpm',col:'#8bc34a',draw:'mid',l:4.5,w:1.93,mass:1450,drive:'A',grip:1.3,
+  {name:'Furia V10',info:'5.2 V10 · AWD · mid-engine, 8,700 rpm',col:'#8bc34a',draw:'mid',l:4.46,w:1.93,mass:1450,drive:'A',grip:1.3,
    pk:600,rpk:6500,k:8,min:260,lim:8700,launch:5000,vtec:0,fd:3.8,snd:{cyl:6,exh:1.45,intk:1.2,pipe:.8,lp:.2},es:{d:5.2,lay:'V10',vt:'DOHC, 40 valves, dry sump',cr:12.7}},
-  {name:'Rhein GTI',info:'2.0 turbo · FWD · the sensible hot hatch',col:'#c8102e',draw:'golf',l:4.28,w:1.8,mass:1400,drive:'F',grip:1.17,
+  {name:'Rhein GTI',info:'2.0 turbo · FWD · the sensible hot hatch',col:'#c8102e',draw:'golf',l:4.27,w:1.8,mass:1400,drive:'F',grip:1.17,
    pk:400,rpk:2500,k:6,min:250,lim:6800,launch:3500,vtec:0,turbo:1,bthr:1800,spool:1.5,fd:3.8,snd:{cyl:4,exh:1.15,intk:.7,pipe:.9,lp:.16},es:{d:2.0,lay:'inline-4',vt:'DOHC, 16 valves, turbo',cr:9.6}},
-  {name:'Box 240',info:'2.3 four · RWD · an 80s brick',col:'#7a2a2a',draw:'box',l:4.8,w:1.72,mass:1350,drive:'R',grip:.95,
+  {name:'Box 240',info:'2.3 four · RWD · an 80s brick',col:'#7a2a2a',draw:'box',l:4.79,w:1.71,mass:1350,drive:'R',grip:.95,
    pk:200,rpk:3000,k:4,min:120,lim:6000,launch:3000,vtec:0,fd:3.9,snd:{cyl:4,exh:.95,intk:.6,pipe:1.1,lp:.13},es:{d:2.3,lay:'inline-4',vt:'SOHC, 8 valves',cr:9.8}},
-  {name:'Trail Classic',info:'4.0 straight-6 · 4x4 · boxy and lifted',col:'#c9b28a',draw:'classic4',cls:'suv',lift:.08,l:4.3,w:1.8,mass:1900,drive:'A',grip:1.0,hL:.27,cd:.6,
+  {name:'Trail Classic',info:'4.0 straight-6 · 4x4 · boxy and lifted',col:'#c9b28a',draw:'classic4',cls:'suv',lift:.08,l:4.24,w:1.76,mass:1900,drive:'A',grip:1.0,hL:.27,cd:.6,
    pk:380,rpk:2800,k:10,min:250,lim:5200,launch:2500,vtec:0,fd:4.1,snd:{cyl:6,exh:1.05,intk:.5,pipe:1.1,lp:.12},es:{d:4.0,lay:'inline-6',vt:'OHV, 12 valves',cr:8.8}},
-  {name:'Family minivan',info:'3.5 V6 VTEC · FWD · seats seven, still VTEC',col:'#6d7680',draw:'minivan',cls:'suv',l:5.1,w:1.98,mass:2000,drive:'F',grip:1.0,hL:.25,cd:.55,
+  {name:'Family minivan',info:'3.5 V6 VTEC · FWD · seats seven, still VTEC',col:'#6d7680',draw:'minivan',cls:'suv',l:5.16,w:1.99,mass:2000,drive:'F',grip:1.0,hL:.25,cd:.55,
    pk:360,rpk:4700,k:9,min:220,lim:6800,launch:3500,vtec:4800,fd:3.8,snd:{cyl:6,v6:1,vtec:1,exh:.85,intk:.6,pipe:1,lp:.13},es:{d:3.5,lay:'V6',vt:'SOHC VTEC, 24 valves',cr:10.5}},
-  {name:'GT3 racer',info:'4.0 flat-6 · RWD · slicks and a big wing',col:'#f7f7f5',draw:'gt3',l:4.6,w:2.0,mass:1250,drive:'R',grip:1.4,wingS:1,cd:.4,
+  {name:'GT3 racer',info:'4.0 flat-6 · RWD · slicks and a big wing',col:'#f7f7f5',draw:'gt3',l:4.57,w:1.85,mass:1250,drive:'R',grip:1.4,wingS:1,cd:.4,
    pk:520,rpk:6200,k:7,min:260,lim:9000,launch:5500,vtec:0,fd:3.7,snd:{cyl:6,boxer:0,exh:1.6,intk:1.3,pipe:.8,lp:.2},es:{d:4.0,lay:'flat-6',vt:'DOHC, 24 valves, dry sump',cr:13.3}},
-  {name:'Wedge V12',info:'5.2 V12 · RWD · 1980s poster car',col:'#e8c21c',draw:'wedge',l:4.15,w:2.0,mass:1490,drive:'R',grip:1.12,
+  {name:'Wedge V12',info:'5.2 V12 · RWD · 1980s poster car',col:'#e8c21c',draw:'wedge',l:4.14,w:2.0,mass:1490,drive:'R',grip:1.12,
    pk:520,rpk:5500,k:8,min:250,lim:7800,launch:4500,vtec:0,fd:4.0,snd:{cyl:6,exh:1.4,intk:1.4,pipe:.8,lp:.2},es:{d:5.2,lay:'V12',vt:'DOHC, 48 valves, six side-draft carbs',cr:9.5}}
 ];
 /* engine swaps: each brings its own torque curve, rev limit, weight and sound */
@@ -9180,6 +9180,41 @@ const BODY={
   van:{nl:.2,pN:3,rsh:.12,bul:.025,crn:.04,tt:.03},kei:{nl:.16,pN:3.4,rsh:.1,bul:.02,crn:.03,tt:.03},minivan:{nl:.28,pN:2.6,rsh:.13,bul:.035},
   box:{nl:.1,pN:5,rsh:.05,bul:.02,crn:.02,pp:4.5,rl:.08,pT:5,tt:.02,tb:.03}};
  for(const k in SH)if(BODY[k])Object.assign(BODY[k],SH[k])}
+
+/* Each style is proportioned from a real production car (dimensions, axle positions, glasshouse, heights); no names
+   or badges. sedan TLX · hatch Civic Type R · muscle Mustang GT (S550) · rally WRX STI · wagon RS6 Avant · suv 4Runner ·
+   jdmgt Skyline R34 · jdmcoupe S2000 · jdm86 AE86 Trueno · rotary RX-7 FD · euro M5 · vettore Giulia QV · hyper LaFerrari ·
+   drift Silvia S15 · rallyhatch GR Yaris · ev Model 3 · fastback '69 Mach 1 · van Sprinter high roof · kei N-Box · gt DB11 ·
+   mid Huracan · golf Golf GTI · box 240 sedan · classic4 Cherokee XJ · minivan Odyssey · gt3 911 GT3 · wedge Countach */
+{const RL={
+  sedan:{yb:.17,n0:.6,hf:.77,belt:.98,roof:1.43,deck:1.04,tail:.99,tC:.345,tRF:.495,tRR:.71,tD:.84,tB:.57,tSG:.755,wf:.202,wr:.783,r:.35},
+  hatch:{yb:.13,n0:.55,hf:.74,belt:.96,roof:1.41,deck:1.0,tail:.97,tC:.35,tRF:.51,tRR:.72,tD:.905,tB:.57,tSG:.82,wf:.213,wr:.809,r:.34,rr:.74,bul:.06},
+  muscle:{yb:.15,n0:.6,hf:.8,belt:.92,roof:1.37,deck:.99,tail:.96,tC:.405,tRF:.55,tRR:.66,tD:.835,tB:.6,tSG:.75,wf:.18,wr:.748,r:.35,rr:.7},
+  rally:{yb:.18,n0:.6,hf:.79,belt:.99,roof:1.47,deck:1.05,tail:1.0,tC:.33,tRF:.48,tRR:.71,tD:.83,tB:.57,tSG:.75,wf:.207,wr:.784,r:.34,bul:.07},
+  wagon:{yb:.15,n0:.6,hf:.79,belt:.98,roof:1.46,deck:1.02,tail:.98,tC:.34,tRF:.5,tRR:.9,tD:.965,tB:.575,tSG:.93,wf:.198,wr:.784,r:.36,bul:.085,rr:.74},
+  suv:{yb:.3,n0:.78,hf:1.05,belt:1.17,roof:1.8,deck:1.24,tail:1.2,tC:.29,tRF:.4,tRR:.93,tD:.965,tB:.55,tSG:.93,wf:.186,wr:.764,r:.39},
+  jdmgt:{yb:.14,n0:.56,hf:.76,belt:.93,roof:1.36,deck:1.0,tail:.97,tC:.36,tRF:.5,tRR:.69,tD:.83,tB:.6,tSG:.73,wf:.2,wr:.78,r:.34},
+  jdmcoupe:{yb:.14,n0:.53,hf:.72,belt:.9,roof:1.27,deck:.96,tail:.94,tC:.44,tRF:.56,tRR:.66,tD:.77,tB:.63,tSG:.72,wf:.19,wr:.77,r:.33,rr:.68},
+  jdm86:{yb:.17,n0:.56,hf:.72,belt:.94,roof:1.33,deck:.98,tail:.96,tC:.33,tRF:.47,tRR:.78,tD:.93,tB:.57,tSG:.84,wf:.186,wr:.757,r:.3},
+  rotary:{yb:.13,n0:.47,hf:.64,belt:.88,roof:1.23,deck:.95,tail:.9,tC:.38,tRF:.5,tRR:.62,tD:.88,tB:.6,tSG:.74,wf:.186,wr:.751,r:.33},
+  euro:{yb:.16,n0:.6,hf:.79,belt:.99,roof:1.47,deck:1.05,tail:1.0,tC:.34,tRF:.49,tRR:.72,tD:.84,tB:.57,tSG:.76,wf:.175,wr:.776,r:.36},
+  vettore:{yb:.15,tC:.36,tRF:.5,tRR:.72,tD:.85,tB:.58,tSG:.78,roof:1.43,wf:.166,wr:.774,r:.35},
+  hyper:{yb:.1,roof:1.12,tC:.3,tRF:.42,tRR:.55,tD:.8,tB:.5,tSG:.62,wf:.21,wr:.774,r:.35},
+  drift:{yb:.13,n0:.53,hf:.74,belt:.92,roof:1.29,deck:.99,tail:.96,tC:.36,tRF:.5,tRR:.68,tD:.84,tB:.6,tSG:.72,wf:.196,wr:.764,r:.34},
+  rallyhatch:{yb:.17,roof:1.455,belt:1.0,tC:.33,tRF:.47,tRR:.79,tD:.93,tB:.58,tSG:.86,wf:.19,wr:.831,r:.34,bul:.09},
+  ev:{yb:.14,n0:.5,hf:.7,belt:.96,roof:1.44,deck:1.02,tail:.99,tC:.3,tRF:.45,tRR:.72,tD:.87,tB:.57,tSG:.8,wf:.181,wr:.794,r:.35},
+  fastback:{yb:.15,n0:.6,hf:.8,belt:.92,roof:1.3,deck:.96,tail:.94,tC:.42,tRF:.56,tRR:.65,tD:.87,tB:.62,tSG:.75,wf:.198,wr:.769,r:.34},
+  van:{yb:.3,roof:2.65,deck:2.5,tail:2.45,tC:.14,tRF:.22,tRR:.97,tD:.98,tB:.34,tSG:.45,wf:.164,wr:.782,r:.37},
+  kei:{yb:.15,roof:1.79,deck:1.62,tail:1.55,tC:.19,tRF:.31,tRR:.94,tD:.96,tB:.53,tSG:.93,wf:.141,wr:.883,r:.29},
+  gt:{yb:.13,roof:1.28,tC:.41,tRF:.56,tRR:.7,tD:.87,tB:.65,tSG:.76,wf:.184,wr:.776,r:.36},
+  mid:{yb:.1,roof:1.165,tC:.29,tRF:.42,tRR:.56,tD:.86,tB:.5,tSG:.62,wf:.235,wr:.823,r:.34},
+  golf:{yb:.15,n0:.6,hf:.78,belt:.99,roof:1.44,deck:1.04,tail:1.0,tC:.33,tRF:.47,tRR:.84,tD:.95,tB:.58,tSG:.86,wf:.204,wr:.82,r:.34},
+  box:{yb:.19,roof:1.43,tC:.3,tRF:.43,tRR:.74,tD:.82,tB:.57,tSG:.77,wf:.198,wr:.749,r:.31},
+  classic4:{yb:.33,roof:1.64,belt:1.12,tC:.29,tRF:.39,tRR:.93,tD:.965,tB:.55,tSG:.93,wf:.177,wr:.784,r:.37},
+  minivan:{yb:.17,roof:1.74,tC:.21,tRF:.33,tRR:.95,tD:.965,tB:.43,tSG:.93,wf:.188,wr:.77,r:.36},
+  gt3:{yb:.1,roof:1.28,tC:.38,tRF:.52,tRR:.63,tD:.86,tB:.6,tSG:.7,wf:.225,wr:.762,r:.35},
+  wedge:{yb:.11,roof:1.07,tC:.3,tRF:.43,tRR:.53,tD:.72,tB:.5,tSG:.62,wf:.225,wr:.817,r:.33}};
+ for(const k in RL)if(BODY[k])Object.assign(BODY[k],RL[k])}
 const lrp=(a,b,k)=>a+(b-a)*k;
 // a smooth curve through [t,v] key points that never overshoots them (monotone cubic)
 function mono(P){
@@ -9441,22 +9476,25 @@ function faceSpec(s,B){
     case 'hatch':L([[.22,hy-.03],[.468,hy-.012],[.474,hy+.062],[.24,hy+.03]],{drl:'top',proj:1});G({k:'slot',y0:n-.07,y1:n+.02,b:.2,t:.215,fr:'trim',sl:0});LO({y0:y+.07,y1:y+.26,hw:.34});TL({g:'L'});break;
     case 'rally':case 'rallyhatch':L([[.22,hy-.03],[.468,hy-.012],[.474,hy+.062],[.24,hy+.03]],{proj:1});G({y0:n-.1,y1:n+.02,b:.21,t:.2,fr:'trim',sl:0});LO({y0:y+.07,y1:y+.24,hw:.33,vent:0});break;
     case 'suv':L([[.25,hy-.045],[.47,hy-.035],[.474,hy+.07],[.26,hy+.05]]);G({y0:y+.3,y1:n+.03,b:.235,t:.22});LO({k:'skid',y0:y+.03,y1:y+.2});TL({x0:.24,h:.15,g:'L'});break;
-    case 'classic4':L([[.29,n-.04],[.46,n-.04],[.46,n+.12],[.29,n+.12]],{round:[[.5,.5,.072]]});G({k:'wide',y0:n-.08,y1:n+.13,b:.26,t:.26,sl:5,m:'trim'});LO({k:'bar',y0:y+.1,y1:y+.24,m:'chrome'});TL({k:'rect',x0:.38,x1:.475,h:.2});break;
-    case 'wagon':case 'euro':L([[.2,hy-.026],[.466,hy-.016],[.474,hy+.062],[.212,hy+.036]],{drl:'top'});G({k:'wide',y0:y+.24,y1:n+.012,b:.25,t:.23,sl:s==='euro'?6:5});LO({k:'three'});TL({g:'L',h:.12});break;
+    case 'classic4':L([[.3,n-.03],[.47,n-.03],[.47,n+.09],[.3,n+.09]],{rect:1});G({k:'wide',y0:n-.04,y1:n+.1,b:.27,t:.27,sl:8,vs:1,m:'trim',fr:'blk'});LO({k:'bar',y0:y+.1,y1:y+.24,m:'chrome'});TL({k:'rect',x0:.38,x1:.475,h:.2});break;
+    case 'muscle':L([[.21,hy-.03],[.455,hy+.01],[.47,hy+.075],[.27,hy+.035]],{drl:'tri',proj:1});G({k:'trap',y0:y+.2,y1:n+.035,b:.29,t:.265,fr:'trim',sl:0});LO({y0:y+.06,y1:y+.17,hw:.3,vent:0});break;
+    case 'wagon':L([[.21,hy-.02],[.466,hy-.01],[.474,hy+.055],[.24,hy+.03]],{drl:'top',proj:1});G({k:'wide',y0:y+.13,y1:n+.03,b:.3,t:.27,fr:'trim',sl:0});LO({y0:y+.06,y1:y+.24,hw:.37,vent:1});TL({g:'L',h:.1});break;
+    case 'euro':L([[.2,hy-.026],[.466,hy-.016],[.474,hy+.062],[.212,hy+.036]],{drl:'L'});G({k:'kidney',y0:n-.13,y1:n+.03,b:.125,t:.12,fr:'chrome'});LO({k:'three'});TL({g:'L',h:.12});break;
+    case 'gt3':L([[.33,h-.15],[.47,h-.15],[.47,h-.02],[.33,h-.02]],{round:[[.5,.5,.072]],drl:'ring'});G({k:'none'});LO({k:'three',y0:y+.06,y1:n-.04,hw:.17,big:1});TL({k:'bar',h:.07});break;
     case 'vettore':L([[.23,hy-.02],[.468,hy-.006],[.474,hy+.05],[.25,hy+.02]],{drl:'top',proj:1});G({k:'shield',y0:y+.15,y1:n+.02,b:.17,t:.11,sl:7,vs:1});LO({k:'three',hw:.13});TL({h:.1});break;
-    case 'hyper':case 'mid':case 'gt3':L([[.26,h-.1],[.468,h-.075],[.472,h-.03],[.3,h-.06]],{drl:'top',pr:.022});G({k:'none'});LO({k:'three',y0:y+.06,y1:n-.06,hw:.17,big:1});TL({k:'bar',h:.07});break;
+    case 'hyper':case 'mid':L([[.26,h-.1],[.468,h-.075],[.472,h-.03],[.3,h-.06]],{drl:'top',pr:.022});G({k:'none'});LO({k:'three',y0:y+.06,y1:n-.06,hw:.17,big:1});TL({k:'bar',h:.07});break;
     case 'gt':L([[.24,hy-.015],[.468,hy+.005],[.472,hy+.085],[.29,hy+.04]],{drl:'J'});G({k:'mouth',y0:y+.13,y1:n-.01,b:.2,t:.24,sl:4});LO({k:'none'});TL({h:.09,g:'L'});break;
     case 'wedge':L([[.3,n-.11],[.455,n-.11],[.455,n-.06],[.3,n-.06]],{popup:1});G({k:'slot',y0:n-.17,y1:n-.12,b:.27,t:.27,fr:0,sl:3,m:'trim'});LO({k:'three',y0:y+.06,y1:y+.2,hw:.16});TL({k:'rect',x0:.06,x1:.47,h:.13});break;
     case 'ev':L([[.24,hy+.008],[.466,hy+.018],[.472,hy+.06],[.26,hy+.04]],{drl:'bar',pr:.02});G({k:'none'});LO({y0:y+.07,y1:y+.17,hw:.26});TL({k:'bar',h:.075});break;
     case 'van':L([[.3,hy-.07],[.47,hy-.06],[.474,hy+.08],[.31,hy+.06]],{proj:1});G({k:'wide',y0:n-.2,y1:n+.02,b:.21,t:.21});LO({y0:y+.06,y1:y+.2});TL({k:'vert',x0:.42,y0:.55,y1:1.25});break;
     case 'kei':L([[.29,hy-.05],[.46,hy-.05],[.46,hy+.07],[.29,hy+.07]],{round:[[.5,.5,.058]],drl:'ring'});G({k:'slot',y0:n-.06,y1:n-.01,b:.15,t:.15,fr:0,sl:0,m:'trim'});LO({y0:y+.06,y1:y+.16,hw:.25,vent:0});TL({k:'vert',x0:.4,y0:.55,y1:1.0});break;
     case 'minivan':L([[.22,hy-.03],[.468,hy-.02],[.474,hy+.11],[.27,hy+.055]]);G({y0:n-.11,y1:n+.03,b:.2,t:.19,sl:2});TL({k:'vert',x0:.4,y0:.65,y1:1.02});break;
-    case 'golf':L([[.205,hy-.022],[.466,hy-.02],[.474,hy+.058],[.22,hy+.034]],{proj:1});G({k:'band',y0:hy-.018,y1:hy+.03,b:.205,t:.21,fr:0,sl:0,m:'trim'});LO({y0:y+.07,y1:y+.26,hw:.33});TL({g:'L'});break;
+    case 'golf':L([[.205,hy-.022],[.466,hy-.02],[.474,hy+.058],[.22,hy+.034]],{proj:1,stripe:1});G({k:'band',y0:hy-.018,y1:hy+.03,b:.205,t:.21,fr:0,sl:0,m:'trim'});LO({y0:y+.07,y1:y+.26,hw:.33});TL({g:'L'});break;
     case 'box':L([[.2,n-.1],[.45,n-.1],[.45,n+.03],[.2,n+.03]],{rect:1});G({y0:n-.13,y1:n+.04,b:.17,t:.17,sl:7,vs:1,m:'trim'});LO({k:'bar',y0:y+.12,y1:y+.24,m:'blk'});TL({k:'rect',x0:.3,x1:.475,h:.2});break;
     case 'jdmgt':L([[.22,hy-.036],[.468,hy-.012],[.474,hy+.05],[.24,hy+.024]]);G({y0:y+.2,y1:n-.01,b:.23,t:.2,fr:'trim',sl:0});LO({k:'three'});TL({k:'round',n:2});break;
     case 'jdmcoupe':L([[.22,hy-.026],[.468,hy-.01],[.474,hy+.046],[.24,hy+.02]],{drl:'top',proj:1});G({k:'mouth',y0:y+.14,y1:n-.06,b:.2,t:.22,fr:0,sl:0});LO({k:'none'});TL({h:.11});break;
-    case 'jdm86':L([[.2,n-.07],[.45,n-.07],[.46,n+.035],[.2,n+.035]],{rect:1});G({k:'slot',y0:n-.05,y1:n-.01,b:.19,t:.19,fr:0,sl:0,m:'trim'});LO({k:'bar',y0:y+.12,y1:y+.26,m:'blk'});TL({k:'rect',x0:.06,x1:.475,h:.12});break;
-    case 'rotary':L([[.24,n-.03],[.462,n-.018],[.466,n+.026],[.26,n+.008]],{drl:'top',proj:1,pr:.02});G({k:'mouth',y0:y+.1,y1:y+.27,b:.21,t:.24,fr:0,sl:0});LO({k:'none'});TL({k:'round',n:1});break;
+    case 'jdm86':L([[.22,n-.09],[.44,n-.09],[.44,n-.04],[.22,n-.04]],{popup:1});G({k:'slot',y0:n-.05,y1:n-.01,b:.19,t:.19,fr:0,sl:0,m:'trim'});LO({k:'bar',y0:y+.12,y1:y+.26,m:'blk'});TL({k:'rect',x0:.06,x1:.475,h:.12});break;
+    case 'rotary':L([[.26,n-.06],[.44,n-.05],[.44,n-.02],[.27,n-.03]],{popup:1});G({k:'mouth',y0:y+.1,y1:y+.27,b:.21,t:.24,fr:0,sl:0});LO({k:'none'});TL({k:'round',n:1});break;
     case 'drift':L([[.22,hy-.03],[.468,hy-.014],[.474,hy+.042],[.24,hy+.02]]);G({k:'slot',y0:n-.08,y1:n+.01,b:.19,t:.19,fr:'trim',sl:0});LO({y0:y+.07,y1:y+.24,hw:.33});break;
   }
   { // modern lamp units are taller than they once were here: grow each about its middle, kept below the bonnet's leading edge
@@ -9528,7 +9566,7 @@ function bodyKit(st,w,l,o){
       D('amber','f',[[s(.4),.94],[s(.47),.94],[s(.47),.975],[s(.4),.975]],2,1,.008,sd);
       DC('trim','f',s(.38),yb+.33,.05,.006);DC('lens','f',s(.38),yb+.33,.034,.009);
     }
-  }else if(mus){
+  }else if(mus&&st0==='fastback'){
     const gY=B.n0-.2,gW=.36;
     // a wide grille right across the nose, round lamps set in it
     if(hi)D('chrome','f',[[-w*(gW-.01),gY-.012],[w*(gW-.01),gY-.012],[w*(gW+.012),B.n0+.042],[-w*(gW+.012),B.n0+.042]],nu,2,.004);
@@ -9545,12 +9583,16 @@ function bodyKit(st,w,l,o){
     // ---- grille: a mesh (or slats) in a chrome or gloss-black surround, the badge on it
     if(Gr.k!=='none'){
       const e=.016,gm=Gr.m||(hi?'grille':'trim');
+      if(Gr.k==='kidney'){for(const sd of[-1,1]){const xa=sd*w*.012,xb=sd*w*Gr.b,xt=sd*w*Gr.t,q=[[xa,Gr.y0],[xb,Gr.y0],[xt,Gr.y1],[xa,Gr.y1]];
+          if(hi)D('chrome','f',[[xa-sd*e*.6,Gr.y0-e],[xb+sd*e,Gr.y0-e],[xt+sd*e,Gr.y1+e],[xa-sd*e*.6,Gr.y1+e]],3,2,.004,sd);D(gm,'f',q,3,2,.006,sd);
+          if(hi)for(let i=1;i<6;i++){const x=lrp(xa,xb,i/6);D('chrome','f',[[x-.004,Gr.y0+.006],[x+.004,Gr.y0+.006],[x+.004,Gr.y1-.006],[x-.004,Gr.y1-.006]],1,3,.009,sd)}}}
+      else{
       if(Gr.fr&&hi)D(Gr.fr,'f',[[-w*Gr.b-e,Gr.y0-e],[w*Gr.b+e,Gr.y0-e],[w*Gr.t+e,Gr.y1+e],[-w*Gr.t-e,Gr.y1+e]],nu,2,.004);
       D(gm,'f',[[-w*Gr.b,Gr.y0],[w*Gr.b,Gr.y0],[w*Gr.t,Gr.y1],[-w*Gr.t,Gr.y1]],nu,2,.006);
       if(hi&&Gr.sl)for(let i=1;i<=Gr.sl;i++){const k=i/(Gr.sl+1),sm=Gr.fr||'chrome';
         if(Gr.vs){const xb=lrp(-Gr.b,Gr.b,k)*w,xt=lrp(-Gr.t,Gr.t,k)*w;D(sm,'f',[[xb-.006,Gr.y0+.008],[xb+.006,Gr.y0+.008],[xt+.006,Gr.y1-.008],[xt-.006,Gr.y1-.008]],1,3,.009)}
         else{const y=lrp(Gr.y0,Gr.y1,k),h2=lrp(Gr.b,Gr.t,k)*w-.014;D(sm,'f',[[-h2,y-.006],[h2,y-.006],[h2,y+.006],[-h2,y+.006]],nu,1,.009)}}
-      const thin=Gr.k==='slot'||Gr.k==='band';if(hi)DC('badge','f',0,thin?(Gr.y0+Gr.y1)/2:lrp(Gr.y0,Gr.y1,.6),thin?.022:.032,.012);
+      const thin=Gr.k==='slot'||Gr.k==='band';if(hi)DC('badge','f',0,thin?(Gr.y0+Gr.y1)/2:lrp(Gr.y0,Gr.y1,.6),thin?.022:.032,.012);}
     }else if(hi)DC('badge','f',0,B.n0-.02,.026,.009);
     // ---- lower bumper: intakes, a skid plate or an old bumper bar; plate; splitter
     let pY=Math.max(yb+.09,bd.ny-.07),pO=.007; // the plate sits on the upright part of the bumper, round its leading edge
@@ -9592,12 +9634,13 @@ function bodyKit(st,w,l,o){
         const g=Lp.drl;
         if(g==='L'){D('drl','f',hs(q,.04,.93,0,.008,.019),N,1,.0095,sd);D('drl','f',vs(q,.93,0,.78,-.012,-.001,sd),1,2,.0095,sd)}
         else if(g==='top'||g==='bar')D('drl','f',hs(q,.03,.97,1,-.021,-.009),N,1,.0095,sd);
+        else if(g==='tri'){for(const u of[.5,.66,.82])D('drl','f',vs(q,u,.12,.88,-.006,.006,sd),1,2,.0095,sd)}
         else if(g==='J'){D('drl','f',hs(q,.03,.95,0,.008,.019),N,1,.0095,sd);D('drl','f',vs(q,.03,0,.85,.001,.012,sd),1,2,.0095,sd)}
         D('amber','f',q(.66,.8,.28,.66),2,1,.0075,sd);
         if(hi)D('hcov','f',q(0,1,0,1),N+2,3,.0135,sd);
       }
-      if(st==='rally'){Pm('yel','cyl',[.15,.05,.15],[s(.27),yb+.25,fz(s(.27),yb+.25)-.03],[Math.PI/2,0,0]);Pm('blk','cyl',[.17,.06,.17],[s(.27),yb+.25,fz(s(.27),yb+.25)-.005],[Math.PI/2,0,0])}
     }
+    if(Lp.stripe)D('cal','f',[[-w*.47,Gr.y0-.012],[w*.47,Gr.y0-.012],[w*.47,Gr.y0-.003],[-w*.47,Gr.y0-.003]],nu*2,1,.0105); // the red pinstripe through the grille and lamps
     if(Lp.drl==='bar'){const x=w*Lp.c[0][0],y=Lp.c[3][1]-.015;D('drl','f',[[-x,y],[x,y],[x,y+.011],[-x,y+.011]],nu*2,1,.0095);if(hi)D('hcov','f',[[-x,y-.008],[x,y-.008],[x,y+.019],[-x,y+.019]],nu*2,1,.0135)}
     {const p=pt(qd(Lp.c,1),.5,.5);ly=p[1];hx=Math.abs(p[0])}
     if(st==='hatch'&&o.base)D('cal','f',[[-w*.42,yb+.08],[w*.42,yb+.08],[w*.42,yb+.095],[-w*.42,yb+.095]],nu,1,.007);
@@ -9617,10 +9660,11 @@ function bodyKit(st,w,l,o){
       D('white','w',[[s(xi+.01),.75],[X(.75,.008),.75],[X(.785,.008),.785],[s(xi+.01),.785]],2,1,.009,sd)}
     {const xb=y=>w*Math.min(.48,wo(y,-.006));D('chrome','w',[[-xb(yb+.02),yb+.02],[xb(yb+.02),yb+.02],[xb(yb+.22),yb+.22],[-xb(yb+.22),yb+.22]],nu*2,2,.006)}
     D('chrome','r',[[-w*.07,1.12],[w*.07,1.12],[w*.07,1.16],[-w*.07,1.16]],2,1,.007);
-  }else if(mus){ // full-width light bar, squared off at the corners
+  }else if(mus){ // black tail panel with three upright lamp bars each side
     const xo=(y,d)=>w*(Math.min(.47,wo(y,-.004))-d);
-    D('trim','w',[[-xo(tY-.065,0),tY-.065],[xo(tY-.065,0),tY-.065],[xo(tY+.05,0),tY+.05],[-xo(tY+.05,0),tY+.05]],nu*3,2,.004);
-    for(const sd of[-1,1])D('tail','w',[[sd*w*.08,tY-.045],[sd*xo(tY-.045,.01),tY-.045],[sd*xo(tY+.03,.01),tY+.03],[sd*w*.08,tY+.03]],nu*2,2,.007,sd);
+    D('trim','w',[[-xo(tY-.075,0),tY-.075],[xo(tY-.075,0),tY-.075],[xo(tY+.06,0),tY+.06],[-xo(tY+.06,0),tY+.06]],nu*3,2,.004);
+    for(const sd of[-1,1]){const xe=xo(tY,.03)/w;for(let i=0;i<3;i++){const x0=lrp(.16,xe-.06,i/3)+.008,x1=x0+(xe-.16)/3-.022;
+      D('tail','w',[[sd*w*x0,tY-.06],[sd*w*x1,tY-.06],[sd*w*x1,tY+.045],[sd*w*x0,tY+.045]],2,2,.007,sd);if(hi)D('tlg','w',[[sd*w*(x0+.008),tY-.05],[sd*w*(x0+.016),tY-.05],[sd*w*(x0+.016),tY+.035],[sd*w*(x0+.008),tY+.035]],1,2,.0095,sd)}}
   }else if(tl){
     const x0=.17,dy=.072,x1=y=>wo(y,.07);
     for(const sd of[-1,1]){const s=v=>sd*w*v;
@@ -9724,7 +9768,8 @@ function bodyKit(st,w,l,o){
     D('white','t',[[x0,B.tRF+.01],[x1,B.tRF+.01],[x1,B.tRR],[x0,B.tRR]],2,4,.004);
     D('white','t',[[x0,B.tD+.01],[x1,B.tD+.01],[x1,.975],[x0,.975]],2,4,.004)}}
   if(mus){Pm('paint','sph',[w*.17,.1,l*.17],[0,S(.21)+.035,Z(.21)]);Pm('blk','sph',[w*.11,.045,.06],[0,S(.135)+.05,Z(.135)])} // hood bulge and scoop
-  if(st==='rally')D('blk','t',[[-w*.13,.13],[w*.13,.13],[w*.13,.22],[-w*.13,.22]],2,3,.004); // hood vent
+  if(st0==='rally'){Pm('paint','sph',[w*.32,.1,l*.11],[0,S(.2)+.015,Z(.2)]);Pm('blk','box',[w*.22,.035,.02],[0,S(.2)+.045,Z(.2)-l*.05])} // bonnet scoop
+  if(st0==='rallyhatch')for(const sd of[-1,1])D('blk','t',[[sd*w*.08,.12],[sd*w*.2,.12],[sd*w*.2,.2],[sd*w*.08,.2]],2,3,.004,sd); // bonnet vents
   // spoilers and roof parts
   const lip=(k)=>Pm('paint','sph',[w*k,.045,.2],[0,S(bd.re-.012)+.035,Z(bd.re-.012)]);
   if(st==='sedan'||tl||cop)lip(.82);if(mus)lip(.9);
@@ -10092,6 +10137,11 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
     const g=new T.Group();g.position.set(x,0,0);g.rotation.x=ang;par.add(g);const s=big?1:.75;
     rb(B.gold,.05*s,.05,.11*s,[0,rr,0],g);rb(B.gold,.014,.03,.08*s,[x>0?.026:-.026,rr+.02,0],g);
     for(const k of[-.032,.032])cylX(B.alu,.008,.008,.06,[0,rr-.01,k*s],g,8);return g};
+  // hoses and cables: braided lines from the master cylinder to each caliper, the throttle and clutch cables
+  const inSt=(ax,rake,p)=>new THREE.Vector3(...p).applyAxisAngle(new THREE.Vector3(1,0,0),-rake).add(new THREE.Vector3(...ax)).toArray();
+  const lines=(st,ax,rake,cal,mc,top)=>{for(const [x,rr,ang] of cal){const c=inSt(ax,rake,[x,rr*Math.cos(ang)+.03,rr*Math.sin(ang)]);
+      tube(B.rub,[mc,[mc[0]*.6,mc[1]+.04,mc[2]-.06],[x*1.6,top,-.07],[x*1.5,(top+c[1])/2,c[2]-.05],c],.0055,st,hi?28:8)}
+    for(const s of[-1,1])tube(B.rub,[[s*.22,top-.02,.03],[s*.15,top+.03,.1],[s*.06,top-.04,.16],[s*.04,top-.16,.12]],.0045,st,hi?16:6)};
   /* ---------------- geometry of the chassis ---------------- */
   let ly,front,rear,exY;
   if(!ds){
@@ -10200,6 +10250,10 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
       rb(B.led,.125,.007,.008,[0,.017,-.03],hl);rb(B.lens,.15,.055,.03,[0,0,-.02],hl);
       rb(B.rad,.07,.05,.02,[s*.21,.58,-.55],gp,[0,s*.6,0]); // side vents
     }
+    lines(fk.children[0],[0,-.72,-.03],.42,[[-.072,.152,1.25],[.072,.152,1.25]],[.12,-.02,-.03],.02);
+    for(const s of[-1,1]){tube(B.rub,[[s*.19,.72,-.5],[s*.2,.62,-.44],[s*.15,.56,-.36]],.014,gp,8); // coolant hoses
+      for(const [x,y,z] of[[.214,.955,-.6],[.214,.95,-.36],[.27,.78,-.74],[.285,.5,-.5],[.25,.43,-.3]])ball(B.dlc,.0065,[s*(x+.012),y,z],[1,1,.5].map((v,i)=>i===0?.5:1)); // fairing fasteners
+      rb(B.plast,.012,.2,.16,[s*.16,.76,-.6],gp,[0,0,s*.1])} // inner fairing panels
     rb(B.blkP,.085,.04,.03,[0,.757,-1.045],gp,[.25,0,0]);rb(B.rad,.07,.028,.01,[0,.757,-1.062],gp,[.25,0,0]); // ram-air intake
     ly=.8;front=-1.04;rear=.91;
     rb(tailM,.05,.012,.02,[0,1.06,.84],gp,[-.25,0,0]);for(const s of[-1,1])rb(tailM,.008,.03,.12,[s*.05,1.04,.8],gp,[-.25,0,0]);
@@ -10230,6 +10284,8 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
     sh(paint,[[-.64,[[0,1.15],[.07,1.15],[.12,1.12],[.13,1.02],[.12,.9],[.06,.86],[0,.85]]],[-.61,[[0,1.16],[.08,1.16],[.135,1.125],[.145,1.02],[.135,.89],[.07,.85],[0,.84]]],[-.56,[[0,1.13],[.07,1.13],[.12,1.1],[.13,1.02],[.12,.92],[.06,.89],[0,.88]]]],2);
     sh(B.screen,[[-.63,[[0,1.15],[.05,1.145],[.09,1.13],[.1,1.11],[.09,1.12],[.05,1.135],[0,1.14]]],[-.56,[[0,1.27],[.05,1.265],[.08,1.25],[.09,1.23],[.08,1.24],[.05,1.255],[0,1.26]]]],2);
     rb(B.blkP,.15,.1,.03,[0,1.02,-.648],gp,[.25,0,0]);rb(B.lamp,.12,.08,.03,[0,1.02,-.655],gp,[.25,0,0]);ball(B.led,.024,[-.03,1.03,-.665],[1,1,.35]);ball(B.led,.024,[.03,1.03,-.665],[1,1,.35]);rb(B.led,.1,.007,.01,[0,.99,-.668],gp,[.25,0,0]);rb(B.lens,.14,.1,.03,[0,1.02,-.66],gp,[.25,0,0]);
+    lines(fk.children[0],[0,-.88,-.025],.47,[[-.055,.128,1.25]],[.2,.12,.06],.1);
+    for(const s of[-1,1])tube(B.rub,[[s*.12,.7,-.4],[s*.1,.6,-.32],[s*.07,.6,-.22]],.013,gp,8);
     // rear wheel, disc, sprocket, chain
     const rw=wheelB(gp,[0,rR,zr],rR,.24,.13,false,true);disc(rw.sp,.075,.05,.11,false);caliper(rw.g0,.075,.1,2.1,0);
     {const sg=new T.Shape(),n=46,ro=.125,ri=.116;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+.5)/n*Math.PI*2;const f=i?'lineTo':'moveTo';sg[f](Math.cos(a)*ri,Math.sin(a)*ri);sg.lineTo(Math.cos(a+.03)*ro,Math.sin(a+.03)*ro);sg.lineTo(Math.cos(b-.03)*ro,Math.sin(b-.03)*ro);sg.lineTo(Math.cos(b)*ri,Math.sin(b)*ri)}
@@ -10287,6 +10343,8 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
     const hs=new T.Mesh(new T.SphereGeometry(.14,hi?40:16,hi?28:12),helmM);hs.scale.set(.95,1,1.12);hg.add(hs);
     add(helmM,shellG([[-.165,[[0,-.02],[.06,-.025],[.09,-.05],[.095,-.09],[.08,-.12],[.04,-.13],[0,-.13]]],[-.05,[[0,0],[.1,0],[.13,-.04],[.135,-.09],[.12,-.13],[.06,-.145],[0,-.145]]],[.06,[[0,0],[.1,0],[.13,-.04],[.13,-.09],[.12,-.12],[.06,-.13],[0,-.13]]]],2,na,()=>[.05,.5]),hg);
     const vz=new T.Mesh(new T.SphereGeometry(.1432,hi?32:12,hi?12:6,Math.PI*1.12,Math.PI*.76,Math.PI*.36,Math.PI*.21),B.visor);vz.scale.set(.96,1,1.12);hg.add(vz);
+    rb(B.plast,.05,.018,.03,[0,-.105,-.152],hg,[.4,0,0]);for(const s of[-1,1])rb(B.plast,.022,.012,.05,[s*.05,.132,-.02],hg,[-.2,0,0]); // chin and crown vents
+    add(B.plast,new T.TorusGeometry(.142,.004,4,hi?40:12,Math.PI*.8).rotateX(Math.PI/2).rotateY(Math.PI*.6).scale(.96,1,1.12).translate(0,-.03,0),hg); // visor seal
     if(ds){add(helmM,shellG([[-.2,[[0,.1],[.05,.1],[.09,.09],[.1,.08],[.09,.075],[.05,.08],[0,.085]]],[-.08,[[0,.15],[.06,.15],[.11,.12],[.12,.1],[.11,.1],[.06,.13],[0,.14]]]],2,na,()=>[.05,.5]),hg)} // peak
     else rb(helmM,.08,.03,.06,[0,.09,.14],hg,[.3,0,0]);
     const nkM=add(suitM,sweepG([J.nk,[0,J.nk[1]+.04,J.nk[2]-.04],[0,hd[1]-.08,hd[2]+.02]],.055,hi?12:6,4));u.head=[hg,nkM];u.bgs.push(hg);u.eye=ds?[hd[1]-.12,hd[2]+.08]:[hd[1]+.06,hd[2]+.02]; // the cockpit camera rides in the helmet
@@ -10296,7 +10354,8 @@ function bikeMesh(gp,u,ds,col,l,o,hi,paint,spr,tailM){
       add(suitM,sweepG([el,[(el[0]+wr[0])/2,(el[1]+wr[1])/2,(el[2]+wr[2])/2],wr],t=>.054-.014*t+.006*Math.sin(t*Math.PI),hi?14:7,hi?10:5));
       // gloves round the grip with a gauntlet
       add(B.glove,sweepG([[wr[0]-s*.005,wr[1]+.03,wr[2]+.08],[wr[0],wr[1]+.01,wr[2]+.02],[wr[0]+s*.01,wr[1]-.005,wr[2]-.04]],t=>[.045,.035-.01*t,2.4],hi?14:7,6));
-      rb(B.glove,.07,.05,.09,[wr[0]+s*.012,wr[1]-.012,wr[2]-.065],gp,[.2,0,0]);
+      rb(B.glove,.07,.05,.09,[wr[0]+s*.012,wr[1]-.012,wr[2]-.065],gp,[.2,0,0]);rb(B.boot,.062,.016,.05,[wr[0]+s*.012,wr[1]+.016,wr[2]-.07],gp,[.2,0,0]); // carbon knuckle armour
+      rb(B.slider,.012,.02,.05,[wr[0]+s*.03,wr[1]+.02,wr[2]+.06],gp); // wrist cuff
       // legs: thigh, knee armour and slider, shin, boot
       add(suitM,sweepG([hp,[(hp[0]+kn[0])/2+s*.02,(hp[1]+kn[1])/2+.02,(hp[2]+kn[2])/2],kn],t=>.085-.025*t,hi?16:8,hi?10:5));ball(suitM,.062,kn,[1,1,1.1]);
       if(!ds){const ks=rb(B.slider,.03,.085,.11,[kn[0]+s*.055,kn[1]-.02,kn[2]+.03],gp,[0,0,s*.2])}
