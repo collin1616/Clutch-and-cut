@@ -5419,6 +5419,7 @@ const TUNE=[
   {s:'Engine',k:'rev',n:'Rev limit',o:['Stock','+500','+1,000'],v:[0,500,1000],d:0,c:500},
   {s:'Engine',k:'fly',n:'Flywheel',o:['Stock','Lightweight','Ultralight'],v:[1,1.25,1.55],d:0,c:600,note:'The engine revs up and drops faster.'},
   {s:'Engine',k:'exh',n:'Exhaust',o:['Quiet','Stock','Straight pipe'],v:[.55,1,1.5],d:1,c:500},
+  {s:'Engine',k:'exl',n:'Exhaust exit',o:['Stock','Single','Dual','Center','Quad'],v:[0,1,2,3,4],d:0,bike:0,$:[0,350,500,600,800],note:'Where the tips come out: one big single, one each side, twin center, or two each side.'},
   {s:'Power adders & ECU',k:'enx',n:'Engine extras',multi:1,o:['Boost controller','Standalone ECU','Intercooler','Oil cooler','Supercharger'],$:[900,2500,1400,600,8000],note:'Boost controller unlocks boost tuning, standalone ECU unlocks rev and launch tuning. Supercharger: instant boost and a whine; with a turbo it twincharges.'},
   // drivetrain
   {s:'Drivetrain',k:'gear',n:'Final drive',o:['Short','Stock','Long'],v:[1.14,1,.88],d:1,c:600,note:'Short = faster acceleration, lower top speed.'},
@@ -5512,7 +5513,7 @@ function build(i,tt){
     lat:[.86,1,1.1,1.2][susp]*[.985,1,.99][ix('arbFr')]*[.985,1,1.04][ix('arbRr')],roll:[1.8,1,.6,.35][susp]*[1.14,1,.8][ix('arbFr')]*[1.14,1,.8][ix('arbRr')],arbF:.55+.13*(ix('arbFr')-1)-.13*(ix('arbRr')-1),tc:ix('tire'),ride:[.03,0,-.02,-.045][susp],
     cd:(b.cd||.42)*(1+sum('aerx','cd')),df:sum('aerx','df'),wing:(!!(aer&32)||!!b.wingS)&&!b.bike&&b.draw!=='rally',lip:!!(aer&3)&&!b.bike,
     launch:Math.min(b.launch*v('lch'),lim-800),
-    split:b.bike?1:0,rimC:v('rim'),glow:v('glow'),fin:v('fin'),wrap:v('wrap'),tnt:v('tnt'),rs:v('rs'),
+    split:b.bike?1:0,exl:b.snd&&b.snd.ev?0:v('exl'),rimC:v('rim'),glow:v('glow'),fin:v('fin'),wrap:v('wrap'),tnt:v('tnt'),rs:v('rs'),
     snd,key:i+JSON.stringify(t)});
   // forced induction: base turbo cars keep theirs; small/big turbo changes spool and boost; supercharger replaces it
   c.fi=null;c.scG=0;c.spool=E.spool||1.1;c.bthr=E.bthr||2600;c.bmax=1;
@@ -6028,7 +6029,7 @@ function setGear(i){
     else if(i!==P.gi){if(Math.abs(P.v)<1.5){P.gi=i;clunk()}else pop('Slow down first','#ffd0c4')}
     return;
   }
-  if(i===P.gi||!canShift(i))return;P.gi=i;clunk();
+  if(i===P.gi||!canShift(i))return;const up=i>P.gi&&P.gi>=2;P.gi=i;clunk();if(up)shiftPop();
 }
 /* In automatic, ▲ ▼ shift for you with no clutch: the gearbox holds your gear (M on the dash) until you
    stop shifting for 6 seconds. Downshifts blip the throttle to match revs and refuse to over-rev the engine. */
@@ -6046,7 +6047,7 @@ function shift(d){
   }
   setGear(clamp(P.gi+d,0,7));
 }
-function autoShift(t){P.shDn=t<P.gi;P.shT=.22;P.shTo=t;clunk()}
+function autoShift(t){P.shDn=t<P.gi;P.shT=.22;P.shTo=t;clunk();if(t>P.gi)shiftPop()}
 function ignite(){
   if(P.on)return;
   if(P.gi===1||eng()<.15){P.on=true;P.rpm=Math.max(P.rpm,1000);crank()}
@@ -6791,7 +6792,7 @@ function update(dt){
   P.pthr=P.thr;
   if(vOn&&!P.vtec&&time-P.vT>2.5&&Math.abs(P.v)>3){pop('VTEC','#ffd23a');P.vT=time}
   P.vtec=vOn;
-  if(P.on&&P.thr<.2&&P.rpm>Math.min(3800,car.lim*.45)&&time-P.hiT<1.6&&Math.random()<dt*5*(car.popM||1))crackle();
+  if(P.on&&P.thr<.2&&P.rpm>Math.min(3800,car.lim*.45)&&time-P.hiT<1.6&&Math.random()<dt*1.6*Math.sqrt(car.popM||1))crackle();
   if(P.lcPend&&(P.asT>0?Math.abs(P.x-P.tx)<.25:Math.abs(P.si||0)<.15&&Math.abs(P.x-laneX(P.lane))<1.2)){P.lcPend=false;checkCut()}
   P.top=Math.max(P.top,P.v);
   if(P.nosOn){if(!P.nosW){P.nosW=1;pop('Nitrous!','#b99bff');noise(.5,.35,3500,.6)}if(Math.random()<dt*14)flame(false,true)}else P.nosW=0;
@@ -9731,13 +9732,16 @@ function bodyKit(st,w,l,o){
   a.tY=tY;a.tg=[-1,1].map(sd=>{if(pk)return[sd*w*.44,1.02,rz2(sd*w*.44,1.02)+.14];const p=bd.surf('w',sd*w*tgx,tgy,sd);return[p[0],tgy,p[2]+.14]});
   const exY=yb+.11,ez=l/2-.07;a.exY=exY;
   a.exT=[];const tip=(x,r)=>{a.exT.push([x,exY,ez+.1,r]);Pm('chrome','cyl',[r*2,.2,r*2],[x,exY,ez],[Math.PI/2,0,0]);Pm('blk','cyl',[r*1.7,.012,r*1.7],[x,exY,ez+.1],[Math.PI/2,0,0])};
-  if(st==='sedan'){for(const sd of[-1,1])for(const d of[-.06,.06])tip(sd*w*.3+d,.035)}
-  else if(st==='hatch'){tip(-.05,.05);tip(.05,.05)}
-  else if(mus){for(const sd of[-1,1])tip(sd*w*.34,.05)}
+  /* exhaust exit: 1 single (one big tip by the right corner), 2 dual (one each side), 3 center (twin tips in the middle),
+     4 quad (two each side), 0 none (EV). Each car has its own stock layout; the Exhaust exit tune overrides it. */
+  const EXL={sedan:4,hatch:1,muscle:2,rally:1,tl:4,pickup:1,wagon:4,suv:2,jdmgt:2,jdmcoupe:2,jdm86:1,rotary:2,euro:4,vettore:4,hyper:3,drift:1,rallyhatch:1,ev:0,fastback:2,van:1,kei:1,gt:4,mid:2,golf:2,box:1,classic4:1,minivan:1,gt3:3,wedge:4,cop:2};
+  const exl=o.exl||(EXL[st0]??EXL[st]??1);
+  if(exl===0){}
+  else if(exl===1)tip(w*(pk?.36:.3),pk?.06:.058);
+  else if(exl===2){for(const sd of[-1,1])tip(sd*w*(mus?.34:.32),mus?.05:.048)}
+  else if(exl===3){tip(-.065,.05);tip(.065,.05)}
+  else if(exl===4&&!tl){for(const sd of[-1,1])for(const d of[-.06,.06])tip(sd*w*.3+d,.038)}
   else if(tl){for(const sd of[-1,1]){a.exT.push([sd*w*.33,exY+.01,ez+.1,.07]);for(const d of[-.055,.055])Pm('chrome','box',[.085,.06,.16],[sd*w*.33+d,exY+.01,ez])}}
-  else if(st==='rally')tip(w*.3,.07);
-  else if(pk)tip(w*.36,.055);
-  else tip(w*.3,.04);
   // ---------------- sides
   const tM=B.tC+.035,yM=S(tM);
   for(const sd of[-1,1]){
@@ -10527,7 +10531,7 @@ function poseCar(m,c,isP,dt){
     u.cr.material.color.setHex(on&&ph?0xff3030:0x440808);u.cb.material.color.setHex(on&&!ph?0x3a6cff:0x08103a);if(on)c.flash=ph2?.3:0}u.tailM.emissiveIntensity=isP?.8+1.6*clamp(P.brk*1.3,0,1):br?2.2:.8;if(u.cblM)u.cblM.emissiveIntensity=br?2.4:0;for(const s of u.tg){const kk=(br?.95:.55)*(R.night?1:.75);s.scale.set(kk,kk,1);s.material.opacity=br?(R.night?.8:.55):(R.night?.42:.18)}
   const sides=isP?(P.hp<30?[-1,1]:!OFF()&&P.asT>0&&Math.abs(P.tx-P.x)>.45?[Math.sign(P.tx-P.x)]:[]):(c.wreck||c.dF||c.dR)?[-1,1]:c.sig&&!c.nb?[c.sig]:[],on=sides.length&&Math.floor(time*3.2)%2;
   u.sg.forEach((s,i)=>s.visible=!!on&&sides.includes(i%2?1:-1));
-  const fl2=c.flash>0&&Math.floor(time*8)%2;
+  const fl2=!isP&&c.flash>0&&Math.floor(time*8)%2; // the player's flash field is the exhaust-pop glow, not a headlight flash
   u.pool.visible=!!R.night;u.pool.material.opacity=fl2?.75:(isP?.5:.36);
   for(const s of u.hg){const kk=R.night?(fl2?2.2:1.1):.45;s.scale.set(kk,kk,1);s.material.opacity=R.night?.9:.5}
   if(u.beams)for(const b of u.beams)b.visible=!!R.night&&gfxEff().pp>0&&view!=='fp';
@@ -10535,8 +10539,8 @@ function poseCar(m,c,isP,dt){
 }
 // 3D picker thumbnails, rendered once per look
 const thumbs={};let thumbR=null;
-function meshOpts(c){return{bbk:c.brkD>=14.5?1.45:c.brkD>=13?1.2:1,hi:1,cal:1,base:1,rimC:c.rimC,wing:c.wing,lip:c.lip,glow:c.glow,fin:c.fin,wrap:c.wrap,tnt:c.tnt,rs:c.rs,lift:c.lift}}
-function thumbKey(def){return def.draw+def.col+def.l+(def.rimC||'')+(def.wing?'w':'')+(def.lip?'l':'')+(def.glow||'')+'|'+def.fin+'.'+(def.wrap|0)+def.tnt+def.rs}
+function meshOpts(c){return{bbk:c.brkD>=14.5?1.45:c.brkD>=13?1.2:1,hi:1,cal:1,base:1,rimC:c.rimC,wing:c.wing,lip:c.lip,glow:c.glow,fin:c.fin,wrap:c.wrap,tnt:c.tnt,rs:c.rs,lift:c.lift,exl:c.exl}}
+function thumbKey(def){return def.draw+def.col+def.l+(def.rimC||'')+(def.wing?'w':'')+(def.lip?'l':'')+(def.glow||'')+'|'+def.fin+'.'+(def.wrap|0)+def.tnt+def.rs+'e'+(def.exl|0)}
 function thumb(def){
   const key=thumbKey(def);if(thumbs[key])return thumbs[key];
   try{
@@ -11055,7 +11059,7 @@ function makeEngine(sr,cfg){
   const svf=(s,x,fc,q)=>{const f=2*Math.sin(Math.PI*Math.min(fc,sr/7)/sr),h=x-s.lo-q*s.bp;s.bp+=f*h;s.lo+=f*s.bp;return s.bp};
   const pops=[];
   return{
-    pop(a,n){let t=0;for(let k=0;k<n;k++){pops.push({t:-t,a:a*(k?.45+Math.random()*.55:1)});t+=Math.round(sr*(.02+Math.random()*.06))}},
+    pop(a,n){let t=0;for(let k=0;k<n;k++){pops.push({t:-t,a:a*(k?.55+Math.random()*.35:1),w:.8+Math.random()*.4});t+=Math.round(sr*(.11+Math.random()*.12))}},
     render(o,rpmTo,thr,fuel,vtecOn){
       const n=o.length,r0=rp;rp=rpmTo;
       for(let i=0;i<n;i++){
@@ -11080,9 +11084,9 @@ function makeEngine(sr,cfg){
         let crack=0;
         for(let j=pops.length-1;j>=0;j--){
           const p=pops[j];p.t++;if(p.t<0)continue;
-          const ts=p.t/sr;if(ts>.12){pops.splice(j,1);continue}
-          crack+=p.a*nz2*Math.exp(-ts/.0018);
-          const u=ts/.0016;x+=p.a*1.3*u*Math.exp(1-u)+p.a*.35*nz*Math.exp(-ts/.018);
+          const ts=p.t/sr;if(ts>.26){pops.splice(j,1);continue}
+          crack+=p.a*nz2*Math.exp(-ts/.0012)*.8; // one sharp report...
+          const u=ts/(.0042*p.w);x+=p.a*2.1*u*Math.exp(1-u)-p.a*.9*(ts>.006*p.w?Math.exp(-(ts-.006*p.w)/.02):0)*Math.sin(ts*390/p.w)+p.a*.22*nz*Math.exp(-ts/.03); // ...then a deep bang that rings down the pipe
         }
         let ex2;
         if(chB){const b=BANK[cyl];const eA=run(chA,b?x*.08:x),eB=run(chB,b?x:x*.08);const s2=eA+eB*.86;ex2=s2+svf(rum,s2,(cfg.v6?85:62)+rpm*.011,.55)*(cfg.v6?.3:.75)}
@@ -11300,9 +11304,11 @@ function woof(){ // two short barks: a falling buzzy tone through a mouth-like r
 const boom=()=>{noise(.9,1.1,160,.6);noise(.25,.8,900,.8)};
 const glass=()=>{noise(.5,.45,5200,.8);for(let i=0;i<6;i++)setTimeout(()=>tone(2600+Math.random()*2600,.12,.025,'sine'),60+i*55)};
 const bov=()=>noise(.4,.55,2600,.7);
-const bang=()=>{flame(true);engPop(1.3+Math.random()*.5,1+(Math.random()<.4?1:0));shake=Math.max(shake,2.5)};
-const lcPop=()=>{flame(false);if(Math.random()<.7)engPop(.7+Math.random()*.5,1+Math.floor(Math.random()*2))};
-const crackle=()=>{flame(false);engPop((.45+Math.random()*.6)*Math.min(1.4,car.popM||1),1+Math.floor(Math.random()*3*(car.popM||1)))};
+const bang=()=>{flame(true);engPop(1.4+Math.random()*.4,1+(Math.random()<.25?1:0));shake=Math.max(shake,2.5)};
+const lcPop=()=>{flame(false);if(Math.random()<.7)engPop(.8+Math.random()*.5,1)};
+const crackle=()=>{flame(Math.random()<.25);engPop((.75+Math.random()*.45)*Math.min(1.35,.6+.3*(car.popM||1)),1+(Math.random()<.2?1:0))}; // single bangs, now and then a double
+// a bang on the upshift at full throttle (louder exhausts and a pops map do it more often)
+const shiftPop=()=>{if(!P||!P.on||!(car.popM>0)||P.thr<.6||P.rpm<car.lim*.6||Math.random()>Math.min(.95,.35+.25*car.popM))return;setTimeout(()=>{flame(true);engPop(1.1+Math.random()*.4,1);shake=Math.max(shake,1.2)},60)};
 function toggleMute(){if(!ac||ac.state!=='running'&&!elOk){audioInit();muted=false;return}muted=!muted}
 
 /* ---------- loop ---------- */
