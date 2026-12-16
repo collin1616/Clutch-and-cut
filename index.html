@@ -6835,21 +6835,39 @@ function update(dt){
   murphy();
 }
 /* ---------- crash sequence: impact, slow motion, cars spin and slide to a stop, then the results ---------- */
-function body(o,dt){ // free sliding body after a crash
-  o.v=Math.sign(o.v)*Math.max(0,Math.abs(o.v)-6.5*dt);o.vx=(o.vx||0)*Math.exp(-2*dt);
-  o.x+=o.vx*dt;o.z+=o.v*dt;o.yaw=(o.yaw||0)+(o.yr||0)*dt;o.yr=(o.yr||0)*Math.exp(-1.4*dt);
+function body(o,dt){ // free sliding body after a crash: tire friction acts in the car's own frame
+  const yw=o.yaw||0,hx=Math.sin(yw),hz=Math.cos(yw),vx=o.vx||0,vz=o.v;
+  let fwd=vx*hx+vz*hz,lat=vx*hz-vz*hx; // velocity along the car's heading and sideways to it
+  const g=9.81*(1-.35*WX.cur.wet-.5*WX.cur.snow),dmg=o.dF||o.dR?1:0;
+  // rolling along the wheels: engine braking plus a locked/dragging wheel if the car is damaged
+  const aF=g*(.25+.3*dmg),aL=g*.85; // sliding sideways: the tires scrub at full friction
+  fwd=Math.sign(fwd)*Math.max(0,Math.abs(fwd)-aF*dt);lat=Math.sign(lat)*Math.max(0,Math.abs(lat)-aL*dt);
+  o.vx=fwd*hx+lat*hz;o.v=fwd*hz-lat*hx;
+  // spinning: tire scrub brakes the yaw, hardest when the car is nearly stopped; it also tips some side slide into spin
+  const sp=Math.hypot(o.vx,o.v);o.yr=(o.yr||0)*Math.exp(-(1.1+3/(1+sp))*dt);
+  if(Math.abs(o.yr)<.05&&sp<.3)o.yr=0;
+  o.x+=o.vx*dt;o.z+=o.v*dt;o.yaw=yw+o.yr*dt;
   if(OFF()){o.tx=o.x;return}
-  if(o.x<.7){o.x=.7;o.vx=Math.abs(o.vx)*.35;o.yr*=-.5;sparks((o.x-1),o.z,8,Math.abs(o.v))}
-  if(o.x>ROADW-.7){o.x=ROADW-.7;o.vx=-Math.abs(o.vx)*.35;o.yr*=-.5;sparks(o.x+1,o.z,8,Math.abs(o.v))}
+  if(o.x<.7){o.x=.7;o.vx=Math.abs(o.vx)*.3;o.v*=.8;o.yr=o.yr*-.4+rnd(-1,1);sparks((o.x-1),o.z,8,Math.abs(o.v));if(o===P)shake=Math.max(shake,4)}
+  if(o.x>ROADW-.7){o.x=ROADW-.7;o.vx=-Math.abs(o.vx)*.3;o.v*=.8;o.yr=o.yr*-.4+rnd(-1,1);sparks(o.x+1,o.z,8,Math.abs(o.v));if(o===P)shake=Math.max(shake,4)}
   o.tx=o.x;
 }
 function sparks(x,z,n,sp){for(let i=0;i<n;i++)spk.push({x,z,vx:rnd(-8,8),vz:rnd(-6,6)+sp*.6,life:0,max:rnd(.15,.5)})}
 function impact(c,hard){
-  const dv=P.v-c.v,vm=(P.v+c.v)/2,e=.25;
-  P.v=vm-e*dv/2;c.v=vm+e*dv/2;
-  const side=Math.sign(P.x-c.x)||(Math.random()<.5?-1:1);
-  P.vx=side*(1.2+hard*4.5);c.vx=-side*(1+hard*3.5);
-  P.yr=side*(1.4+hard*5)*(Math.random()<.25?-1:1);c.yr=-side*(1+hard*4);
+  // momentum exchange by mass: a light car bounces off a truck, a truck shoves a car aside
+  const m1=car.mass,m2=c.truck?9000:c.cop?1800:1500,M=m1+m2,e=.15+.2*(1-hard); // crumple zones eat most of the energy
+  const dv=P.v-c.v,vm=(m1*P.v+m2*c.v)/M;
+  P.v=vm-e*m2/M*dv;c.v=vm+e*m1/M*dv;
+  const pl=(state==="crash"?P.vx:P.lv)||0,cl=(c.wreck?c.vx:c.lv)||0,lv=pl-cl,lm=(m1*pl+m2*cl)/M;
+  // off-centre hits twist the cars: torque grows with how far the contact is from each car's centreline
+  const off=clamp((P.x-c.x)/((P.w+c.w)/2),-1,1),side=Math.sign(off)||(Math.random()<.5?-1:1);
+  const J=Math.abs(dv)*m1*m2/M; // impulse size
+  const ofs=Math.abs(off)*.8+.2;
+  P.vx=lm-e*m2/M*lv+side*(.8+hard*3.5)*m2/M*2;c.vx=lm+e*m1/M*lv-side*(.8+hard*3.5)*m1/M*2;
+  const fr=P.z<c.z?1:-1; // +1: we hit them with our nose; -1: they hit our tail
+  // a corner hit turns both cars the same way (their contact faces are shoved in opposite directions on the same side)
+  P.yr=-fr*side*J/m1*.22*ofs*rnd(.8,1.2)+rnd(-.3,.3);c.yr=-fr*side*J/m2*.22*ofs*rnd(.8,1.2)+rnd(-.3,.3);
+  P.yr=clamp(P.yr,-9,9);c.yr=clamp(c.yr,-9,9);
   if(P.z<c.z){P.dF=1;c.dR=1}else{P.dR=1;c.dF=1}
   c.wreck=true;c.brake=true;
   const x=(P.x+c.x)/2,z=P.z<c.z?P.z+P.l/2:P.z-P.l/2;
@@ -6857,7 +6875,7 @@ function impact(c,hard){
   const cols=[P.col,c.col,'#22252b','#9aa3ad'];
   for(let i=0;i<10+hard*18;i++)deb.push({x:x+rnd(-.5,.5),z:z+rnd(-.4,.4),vx:rnd(-7,7),vz:vm+rnd(-6,6),rot:rnd(0,6),vr:rnd(-14,14),s:rnd(.12,.4),col:cols[i%4],life:0,max:rnd(2.5,4)});
   for(let i=0;i<14+hard*14;i++)deb.push({x:x+rnd(-.5,.5),z:z+rnd(-.4,.4),vx:rnd(-6,6),vz:vm+rnd(-5,5),rot:rnd(0,6),vr:rnd(-20,20),s:rnd(.05,.12),col:'#bfe3ff',glass:1,life:0,max:rnd(2.5,4)});
-  shake=Math.max(shake,6+hard*16);boom();glass();
+  shake=Math.max(shake,4+hard*18*Math.min(1.4,m2/m1));boom();if(hard>.3||Math.random()<hard*2)glass();
 }
 function startCrash(c,why){
   if(c){const hard=Math.min(1,Math.abs(P.v-c.v)/22+.15);say(hard>.5?'AWOOO! Hold on!':'Ouch! Bump!',1,true);impact(c,hard)}
