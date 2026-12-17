@@ -5539,7 +5539,7 @@ function build(i,tt){
 function revOut(c){
   if(c.bike)return;
   const tq=tqAt(c,c.lim*.97),K=c.lim/60*2*Math.PI*RW/c.fd,roll=c.mass*9.81*.012,cd=c.cd||.42;
-  const ok=x=>tq*x*c.fd/RW*.9>=1.2*(cd*(K/x)**2+roll);
+  const ok=x=>tq*x*c.fd/RW*.9>=1.7*(cd*(K/x)**2+roll); // pull to spare at the limiter left at the limiter, so 5th and 6th rev out quickly
   for(let g=3;g<c.rat.length;g++){const x0=c.rat[g];if(!x0||ok(x0))continue;
     let lo=x0,hi=Math.max(x0*1.001,c.rat[g-1]*.985);if(!ok(hi))hi=x0*3;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}
     c.rat[g]=Math.min(hi,c.rat[g-1]*.985)} // never shorter than the gear below
