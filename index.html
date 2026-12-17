@@ -5330,7 +5330,7 @@ const CARS=[
   {name:'Hot hatch',info:'230 hp · FWD · 9,000 rpm · VTEC · can\'t spin out',col:'#eef0f3',draw:'hatch',l:4.59,w:1.89,mass:1150,drive:'F',grip:1.15,
    pk:250,rpk:6000,k:4.5,min:85,lim:9000,launch:5000,vtec:5500,fd:4.4,snd:{cyl:4,vtec:1,exh:.9,intk:1,pipe:.8,lp:.2},es:{d:2.0,lay:'inline-4',vt:'DOHC VTEC, 16 valves',cr:11.5}},
   {name:'Muscle V8',info:'480 hp · RWD · 7,000 rpm · big rumble, loose rear',col:'#1c2846',draw:'muscle',l:4.79,w:1.92,mass:1650,drive:'R',grip:1.1,lope:1,
-   pk:600,rpk:4300,k:12,min:250,lim:7000,launch:4000,vtec:0,fd:3.55,snd:{cyl:8,v8:1,exh:1.5,intk:.22,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:10.5}},
+   pk:600,rpk:4300,k:12,min:250,lim:7800,launch:4000,vtec:0,fd:3.55,snd:{cyl:8,v8:1,exh:1.5,intk:.22,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:10.5}},
   {name:'Rally turbo',info:'340 hp · AWD · 7,600 rpm · turbo lag, huge grip',col:'#1f4fb8',draw:'rally',l:4.6,w:1.8,mass:1450,drive:'A',grip:1.25,
    pk:430,rpk:4200,k:7,min:160,lim:7600,launch:4500,vtec:0,turbo:1,fd:3.9,snd:{cyl:4,boxer:1,exh:1.45,intk:.55},es:{d:2.5,lay:'flat-4',vt:'DOHC, 16 valves, twin-scroll',cr:8.2}},
   {name:'Superbike',info:'200 hp · 14,000 rpm · wheelies, tiny and quick',col:'#c8102e',draw:'bike',bike:1,l:2.1,w:.8,mass:270,drive:'R',grip:1.15,
@@ -5343,9 +5343,9 @@ const CARS=[
   {name:'Sierra replica diesel',info:'470 hp 6.6 turbo diesel · 4x4 · 1,300 Nm',col:'#2b2e33',draw:'pickup',l:5.85,w:2.06,mass:3300,drive:'A',grip:1.0,hL:.25,cd:.62,
    pk:1320,rpk:1900,k:150,min:420,lim:3600,launch:1800,vtec:0,turbo:1,dsl:1,bthr:900,spool:2.6,fd:2.9,snd:{cyl:8,v8:1,dsl:1,exh:1.05,intk:.3,pipe:1.45,lp:.08},es:{d:6.6,lay:'V8 turbo diesel',vt:'pushrod, 32 valves, common-rail injection',cr:16}},
   {name:'Sierra replica gas',info:'420 hp 6.2 V8 · RWD · 6,000 rpm',col:'#8c1d22',draw:'pickup',l:5.85,w:2.06,mass:2450,drive:'R',grip:1.02,hL:.23,cd:.58,lope:1,
-   pk:640,rpk:4100,k:16,min:300,lim:6000,launch:3500,vtec:0,fd:3.42,snd:{cyl:8,v8:1,exh:1.3,intk:.28,pipe:1.25,lp:.11},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves, cylinder deactivation',cr:11.5}},
+   pk:640,rpk:4100,k:16,min:300,lim:7800,launch:3500,vtec:0,fd:3.42,snd:{cyl:8,v8:1,exh:1.3,intk:.28,pipe:1.25,lp:.11},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves, cylinder deactivation',cr:11.5}},
   {name:'Super wagon',info:'590 hp twin-turbo V8 · AWD · family hauler',col:'#5b6470',draw:'wagon',l:5.0,w:1.95,mass:2080,drive:'A',grip:1.22,
-   pk:640,rpk:3600,k:8,min:320,lim:7000,launch:4000,vtec:0,turbo:1,bthr:1500,spool:2.4,fd:3.2,snd:{cyl:8,v8:1,exh:1.15,intk:.4,pipe:1.1,lp:.12},es:{d:4.0,lay:'V8',vt:'DOHC, 32 valves, twin-turbo',cr:10.1}},
+   pk:640,rpk:3600,k:8,min:320,lim:7800,launch:4000,vtec:0,turbo:1,bthr:1500,spool:2.4,fd:3.2,snd:{cyl:8,v8:1,exh:1.15,intk:.4,pipe:1.1,lp:.12},es:{d:4.0,lay:'V8',vt:'DOHC, 32 valves, twin-turbo',cr:10.1}},
   {name:'Trail SUV',info:'285 hp V6 · 4x4 · made for dirt',col:'#1f6b55',draw:'suv',l:4.83,w:1.93,mass:2050,drive:'A',grip:1.08,hL:.23,cd:.52,
    pk:360,rpk:4400,k:9,min:210,lim:6500,launch:3500,vtec:0,fd:3.9,snd:{cyl:6,v6:1,exh:1,intk:.6,pipe:1,lp:.14},es:{d:3.6,lay:'V6',vt:'DOHC, 24 valves',cr:11.3}},
   /* ---- the expanded garage ---- */
@@ -5358,7 +5358,7 @@ const CARS=[
   {name:'Raijin RX',info:'twin-rotor turbo · RWD · 9,000 rpm · brappy',col:'#c8102e',draw:'rotary',l:4.3,w:1.76,mass:1280,drive:'R',grip:1.17,
    inr:1.5,pk:320,rpk:6500,k:4,min:120,lim:9000,launch:5500,vtec:0,turbo:1,bthr:3200,spool:1.4,fd:4.1,snd:{cyl:2,exh:1.35,intk:.9,pipe:.6,lp:.25},es:{d:1.3,lay:'twin-rotor',vt:'sequential twin-turbo, peripheral ports',cr:9}},
   {name:'Brenner 550',info:'twin-turbo V8 · RWD · executive express',col:'#20262e',draw:'euro',l:4.97,w:1.9,mass:1850,drive:'R',grip:1.18,
-   pk:700,rpk:3200,k:9,min:330,lim:7200,launch:3500,vtec:0,turbo:1,bthr:1600,spool:2.0,fd:3.15,snd:{cyl:8,v8:1,exh:1.2,intk:.45,pipe:1.15,lp:.12},es:{d:4.4,lay:'V8',vt:'DOHC, 32 valves, hot-vee twin-turbo',cr:10.5}},
+   pk:700,rpk:3200,k:9,min:330,lim:7800,launch:3500,vtec:0,turbo:1,bthr:1600,spool:2.0,fd:3.15,snd:{cyl:8,v8:1,exh:1.2,intk:.45,pipe:1.15,lp:.12},es:{d:4.4,lay:'V8',vt:'DOHC, 32 valves, hot-vee twin-turbo',cr:10.5}},
   {name:'Vettore',info:'twin-turbo V6 · RWD · four-door coupe',col:'#a3192a',draw:'vettore',l:4.64,w:1.87,mass:1580,drive:'R',grip:1.2,
    pk:600,rpk:3500,k:7,min:260,lim:7300,launch:4000,vtec:0,turbo:1,bthr:2000,spool:1.8,fd:3.3,snd:{cyl:6,v6:1,exh:1.35,intk:.6,pipe:1,lp:.16},es:{d:2.9,lay:'V6',vt:'DOHC, 24 valves, twin-turbo',cr:9.3}},
   {name:'Halcyon HX',info:'V12 hybrid hypercar · RWD · 9,500 rpm',col:'#e9eef2',draw:'hyper',l:4.7,w:1.99,mass:1380,drive:'R',grip:1.36,cd:.34,
@@ -5366,13 +5366,13 @@ const CARS=[
   {name:'Oni D',info:'big single turbo · RWD · built to slide',col:'#f2c230',draw:'drift',l:4.45,w:1.7,mass:1240,drive:'R',grip:1.0,wingS:1,
    pk:440,rpk:5200,k:6,min:170,lim:8200,launch:5000,vtec:0,turbo:1,bthr:3000,spool:1.4,fd:4.1,snd:{cyl:4,exh:1.45,intk:.9,pipe:.8,lp:.18},es:{d:2.0,lay:'inline-4',vt:'DOHC, 16 valves, big single turbo',cr:8.5}},
   {name:'Ridgeback lifted',info:'6.2 V8 · 4x4 · 37-inch tires',col:'#3d4a2e',draw:'pickup',cls:'pickup',lift:.22,l:5.9,w:2.15,mass:2700,drive:'A',grip:1.05,hL:.27,cd:.66,lope:1,
-   pk:650,rpk:4000,k:16,min:300,lim:6000,launch:3200,vtec:0,fd:3.73,snd:{cyl:8,v8:1,exh:1.4,intk:.28,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:11.5}},
+   pk:650,rpk:4000,k:16,min:300,lim:7800,launch:3200,vtec:0,fd:3.73,snd:{cyl:8,v8:1,exh:1.4,intk:.28,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:11.5}},
   {name:'Gravel hatch',info:'anti-lag turbo · AWD · rally spec',col:'#e6e8ea',draw:'rallyhatch',l:4.0,w:1.81,mass:1230,drive:'A',grip:1.26,
    pk:400,rpk:4200,k:5,min:160,lim:7500,launch:4500,vtec:0,turbo:1,bthr:2400,spool:1.2,fd:4.4,snd:{cyl:4,exh:1.45,intk:.7,pipe:.7,lp:.2},es:{d:1.6,lay:'inline-4',vt:'DOHC, 16 valves, anti-lag turbo',cr:9}},
   {name:'Volt EV',info:'dual motor · AWD · silent and savage',col:'#d8dde3',draw:'ev',cls:'sedan',l:4.69,w:1.85,mass:2100,drive:'A',grip:1.2,cd:.3,
    pk:780,rpk:1000,k:7,min:200,lim:10000,launch:2000,vtec:0,fd:3.2,snd:{ev:1,cyl:4,exh:.2,intk:.2},es:{d:0,lay:'dual electric motors',vt:'two-speed rear unit, 100 kWh pack',cr:0}},
   {name:'Sixty-Nine fastback',info:'7.0 big-block V8 · RWD · old-school muscle',col:'#1f5a3a',draw:'fastback',l:4.8,w:1.83,mass:1550,drive:'R',grip:1.0,lope:1,
-   pk:660,rpk:3800,k:12,min:300,lim:6500,launch:3500,vtec:0,fd:3.5,snd:{cyl:8,v8:1,exh:1.6,intk:.25,pipe:1.4,lp:.09},es:{d:7.0,lay:'V8',vt:'pushrod big-block, 16 valves',cr:10.5}},
+   pk:660,rpk:3800,k:12,min:300,lim:7800,launch:3500,vtec:0,fd:3.5,snd:{cyl:8,v8:1,exh:1.6,intk:.25,pipe:1.4,lp:.09},es:{d:7.0,lay:'V8',vt:'pushrod big-block, 16 valves',cr:10.5}},
   {name:'Cargo van',info:'2.1 turbo diesel · RWD · tall and slow',col:'#f2f2ef',draw:'van',cls:'suv',l:5.93,w:2.02,mass:2300,drive:'R',grip:.95,hL:.3,cd:.7,
    pk:420,rpk:2000,k:30,min:250,lim:4800,launch:2000,vtec:0,turbo:1,dsl:1,bthr:1200,spool:2.2,fd:3.6,snd:{cyl:4,dsl:1,exh:.9,intk:.4,pipe:1.2,lp:.1},es:{d:2.1,lay:'inline-4 turbo diesel',vt:'DOHC, 16 valves, common-rail',cr:16.2}},
   {name:'Dual-sport bike',info:'690 cc single · dirt and road · 10,000 rpm',col:'#ff7a1a',draw:'dsbike',bike:1,l:2.2,w:.85,mass:160,drive:'R',grip:1.05,
@@ -5400,7 +5400,7 @@ const CARS=[
 const SWAP=[null,
   {n:'2.0 L inline-4 VTEC',pk:235,rpk:7000,k:3.2,min:90,lim:9000,vtec:5800,turbo:0,lope:0,dm:-40,snd:{cyl:4,vtec:1,exh:1,intk:1.1},es:{d:2.0,lay:'inline-4',vt:'DOHC VTEC, 16 valves',cr:11.7}},
   {n:'3.7 L V6 VTEC',pk:330,rpk:4800,k:8.5,min:200,lim:6900,vtec:4900,turbo:0,lope:0,dm:30,snd:{cyl:6,v6:1,vtec:1,exh:1.2,intk:.75,pipe:1.05,lp:.15},es:{d:3.7,lay:'V6',vt:'SOHC VTEC, 24 valves',cr:11.2}},
-  {n:'6.2 L V8',pk:600,rpk:4300,k:12,min:250,lim:7000,vtec:0,turbo:0,lope:1,dm:80,snd:{cyl:8,v8:1,exh:1.5,intk:.22,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:10.5}},
+  {n:'6.2 L V8',pk:600,rpk:4300,k:12,min:250,lim:7800,vtec:0,turbo:0,lope:1,dm:80,snd:{cyl:8,v8:1,exh:1.5,intk:.22,pipe:1.3,lp:.1},es:{d:6.2,lay:'V8',vt:'pushrod, 16 valves',cr:10.5}},
   {n:'2.5 L turbo flat-4',pk:430,rpk:4200,k:7,min:160,lim:7600,vtec:0,turbo:1,lope:0,dm:20,snd:{cyl:4,boxer:1,exh:1.45,intk:.55},es:{d:2.5,lay:'flat-4',vt:'DOHC, 16 valves, twin-scroll',cr:8.2}}];
 /* Every part has a price (c: cost unit, scaled by how far from stock; $: exact prices). The stock option is free.
    multi:1 rows are a set of separate parts you can fit together (stored as a bitmask): a splitter AND a wing, pads AND rotors. */
@@ -6848,7 +6848,7 @@ function update(dt){
       const p0=pw(w);let bg=P.gi,bp=p0;
       for(let g=2;g<=G;g++){if(g===P.gi)continue;const r=rg(g);if(r>Math.min(car.lim-450,car.lim*.9))continue;const p=pw(r);if(p>bp){bp=p;bg=g}}
       if(bg<P.gi&&bp>p0*1.04&&time-(P.upT??-99)>1.2)autoShift(bg); // kickdown to the power gear (not straight after an upshift: wheelspin would make it hunt)
-      else if(P.gi<G&&P.ae>.9&&(P.cut||w>car.lim-60)){autoShift(P.gi+1);P.upT=time}} // floored: bang the hard-cut limiter in every gear, then shift
+      else if(P.gi<G&&P.ae>.9&&(P.cut||P.rpm>car.lim-220||w>car.lim-260)){autoShift(P.gi+1);P.upT=time}} // floored: rev it right out, then a quick hard shift just before the cut
     else if(P.gi<G&&P.ae>.9&&(w>car.lim-150&&P.thr>.2||w>Math.min(car.lim-600,2600+P.thr*4600)&&P.thr>.6&&P.thr>=P.pthr-.001&&time-(P.wotT??-99)>2.5))autoShift(P.gi+1);
     else if(P.gi>2&&w<1400+P.thr*(car.lim*.3)&&w*car.rat[P.gi-1]/car.rat[P.gi]<car.lim-1200)autoShift(P.gi-1);
   }
@@ -11963,7 +11963,7 @@ function engineNorm(sr,cfg){
    through, its speed nudged so its pitch follows the game's rpm; when the rpm moves away from what the recording
    was doing, it crossfades to the nearest moment in the recording at the new rpm. Coasting uses the idle burble
    sped up with a soft, dark layer of the revs. On the limiter it stays on the full-throttle sound and stutters. */
-function makeSampEngine(sr,D){
+function makeSampEngine(sr,D,lim){
   const IB={x:D.idle.x,m:D.idle.m.map(s=>s*D.idle.sr),rpm:D.idle.rpm,rms:D.idle.rms,k:D.idle.sr/sr,j:2};
   const R=D.rev,Rx=R.x,Rk=R.sr/sr,H=256,nT=Math.ceil(Rx.length/H),rT=new Float32Array(nT),gT=new Float32Array(nT);
   { // rpm and loudness along the rev recording, from its pulse map
@@ -11974,6 +11974,9 @@ function makeSampEngine(sr,D){
   // skip the gear shifts in the recording (the rpm falls fast while the driver is off the gas), with a margin
   const bad=new Uint8Array(nT),w=Math.max(1,Math.round(.15*R.sr/H)),pad=Math.round(.15*R.sr/H);
   for(let i=w;i<nT-w;i++){const rate=(rT[i+w]-rT[i-w])/(2*w*H/R.sr);if(rate<-600)for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1}
+  // the game's rev range maps onto the recording's: the limiter plays the top of the video at its own speed, never sped up past it
+  let top=0;for(let i=0;i<nT;i++)if(!bad[i]&&rT[i]>top)top=rT[i];top*=.985;
+  const map=x=>!lim||lim<=top||x<=900?x:900+(x-900)*(top-900)/(lim-900);
   const okAhead=new Int32Array(nT);for(let i=nT-1;i>=0;i--)okAhead[i]=bad[i]?0:(i<nT-1?okAhead[i+1]:0)+1; // clean stretch left from here
   const need=Math.round(.4*R.sr/H);
   const at=(T,ph)=>{const i=Math.min(nT-2,Math.max(0,ph/H)),i0=i|0;return T[i0]+(T[i0+1]-T[i0])*(i-i0)};
@@ -11998,7 +12001,7 @@ function makeSampEngine(sr,D){
   return{
     pop(){},
     render(o,rpmTo,thr,fuel){
-      const n=o.length,run=rpmTo>250;r=Math.max(rpmTo,1);
+      const n=o.length,run=rpmTo>250;r=Math.max(map(rpmTo),1);
       // the limiter (fuel cut with the pedal down) is not a lift: stay on the pulling sound, just stutter
       const lift=!fuel&&thr<.5,th=lift?0:thr;
       let wR=0,wI=1,lv=.5;
@@ -12048,7 +12051,7 @@ const SAMP_G=${SAMP_G};
 class EngP extends AudioWorkletProcessor{
   constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;this.sd=null;this.cfg=null;
     this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.cfg)this.cfg=d.cfg;
-      if(d.cfg||d.samp&&this.cfg){const c=this.cfg;if(c.samp&&this.sd){this.e=makeSampEngine(sampleRate,this.sd);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
+      if(d.cfg||d.samp&&this.cfg){const c=this.cfg;if(c.samp&&this.sd){this.e=makeSampEngine(sampleRate,this.sd,c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
       if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1])}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
     this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
@@ -12075,7 +12078,7 @@ const useSamp=c=>!!(c.samp&&SAMP);
 let revSrc=null;
 function revEngine(){
   audioInit();if(!ac)return;try{ac.resume&&ac.resume()}catch(e){}
-  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,SAMP):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
+  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,SAMP,cfg.lim):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
   const idle=sm?912:cfg.dsl?700:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
   for(let i=0;i<N;i+=B){const t=i/sr,on=t>.7&&t<1.55;
     rpm+=on?(top-rpm)*Math.min(1,B/sr*(rpm<top*.6?3.2:2.4)):(idle-rpm)*Math.min(1,B/sr*1.6);
@@ -12091,7 +12094,7 @@ function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd
 function setEngine(){
   if(!ac)return;
   if(engN)engN.port.postMessage({cfg:sndCfg()});
-  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,SAMP);engG=SAMP_G}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
+  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,SAMP,c.lim);engG=SAMP_G}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
 }
 function engPop(a,n){if(engN)engN.port.postMessage({pop:[a,n]});else if(eng6)eng6.pop(a,n)}
 function startEngineNode(){
