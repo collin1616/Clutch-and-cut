@@ -12099,7 +12099,7 @@ const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8)c.samp
 let SAMP=null,SAMP6=null,sampLd=0,sampLd6=0,revWant=0;
 function loadV6(){ // the V6: the author's Acura TL 3.7 (idle outside the car, holds and pulls inside)
   if(sampLd6||!ac)return;sampLd6=1;
-  const get=f=>fetch('audio/'+f+'?v=tl2').then(r=>{if(!r.ok)throw 0;return r});
+  const get=f=>fetch('audio/'+f+'?v=tl3').then(r=>{if(!r.ok)throw 0;return r});
   Promise.all([get('v6-idle.wav').then(r=>r.arrayBuffer()),get('v6-rev.wav').then(r=>r.arrayBuffer()),get('v6.json').then(r=>r.json())])
     .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b)]).then(([I,R])=>{
       const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms,cut:M.cut,pref:M.pref});
