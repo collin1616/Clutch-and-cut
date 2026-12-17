@@ -11982,7 +11982,11 @@ function makeSampEngine(sr,D,lim){
   // the game's rev range maps onto the recording's: the limiter plays the top of the video at its own speed, never sped up past it
   let top=0,rLo=1e9;for(let i=0;i<nT;i++)if(!bad[i]){if(rT[i]>top)top=rT[i];if(rT[i]<rLo)rLo=rT[i]}const rHi=top;top*=.985;
   // the game's rev range plays the recordings at their own speed: its idle is the recorded idle, its limiter the top of the recorded pull
-  const idR=(D.idle.rpm&&D.idle.rpm[0])||900,TOPr=lim&&lim>top?top:lim||top,map=x=>x<=900?x*idR/900:!lim?idR+(x-900):idR+(x-900)*(TOPr-idR)/(lim-900);
+  const idR=(D.idle.rpm&&D.idle.rpm[0])||900,TOPr=lim&&lim>top?top:lim||top,LOOPI=PPR===3,KN=1400,
+    map=LOOPI?x=>x<=900?x*idR/900:x<=KN?idR+(x-900)*(rLo-idR)/(KN-900):rLo+(x-KN)*(TOPr-rLo)/Math.max(1,(lim||TOPr+KN)-KN) // V6: idle is the idle clip, just above idle is already the real pulls
+      :x=>x<=900?x*idR/900:!lim?idR+(x-900):idR+(x-900)*(TOPr-idR)/(lim-900);
+  // V6: the idle clip plays straight through as a loop (crossfaded seam), not cut into pulses
+  const IX=D.idle.x,IN=IX.length,ILX=Math.round(D.idle.sr*.35);let ip=0,iRm=1,wIs=1;{let q=0;for(let i=0;i<IN;i+=2)q+=IX[i]*IX[i];iRm=Math.sqrt(q/(IN/2))||1}
   const wLo=rLo-940; // the rev recording fades in just below the lowest rpm it has
   for(const c of R.cut||[]){const i=Math.round(c*R.sr/H);for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1} // joins between recordings
   const pI=R.pref?Math.round(R.pref*R.sr/H):nT; // the IS500 pulls: preferred up top
@@ -12020,15 +12024,17 @@ function makeSampEngine(sr,D,lim){
       // the limiter (fuel cut with the pedal down) is not a lift: stay on the pulling sound, just stutter
       const lift=!fuel&&thr<.5,th=lift?0:thr;
       let wR=0,wI=1,lv=.5;
-      if(!run)nextT=Math.max(nextT,pos+n+1700);
-      while(run&&nextT<pos+n+1700){
+      if(!run||LOOPI)nextT=Math.max(nextT,pos+n+1700);
+      if(LOOPI)thrS+=(th-thrS)*Math.min(1,n/sr*12);
+      const w6=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
+      while(run&&!LOOPI&&nextT<pos+n+1700){
         const Pt=sr/(r*PPR/60);thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
         wR=Math.min(1,Math.max(0,(r-wLo)/1000))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
         lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
         let step=1;if(wI>=.02){const st=grain(Pt,wI,lv);if(wI>=.7)step=st}
         nextT+=Pt*step;
       }
-      wR=Math.min(1,Math.max(0,(r-wLo)/1000))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
+      wR=LOOPI?w6((r-idR*1.04)/(rLo-idR*1.04)):Math.min(1,Math.max(0,(r-wLo)/1000))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
       // rev recording: jump (with a crossfade) only when it has drifted well away from the game's rpm
       hold-=n;const v=V[cur];
       const ci=Math.min(nT-1,Math.round(v.ph/H)),into=okAhead[ci]<Math.round(.1*R.sr/H); // about to run into a gear shift or the end
@@ -12043,7 +12049,8 @@ function makeSampEngine(sr,D,lim){
         else{if(j<0)j=find(rq,v.ph)/H;const nv=V[1-cur];nv.ph=j*H;cur=1-cur;xf=0;xfN=Math.round(sr*.035);hold=Math.round(sr*.05)}
       }
       const dark=thrS<.9?ka(.08+.6*thrS):0,wRt=Math.sqrt(wR);
-      const sp0=Math.min(2.5,r/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r/Math.max(800,at(rT,V[1].ph)))*Rk;
+      const r2=LOOPI?Math.max(r,rLo*.85):r,sp0=Math.min(2.5,r2/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r2/Math.max(800,at(rT,V[1].ph)))*Rk;
+      const sI=Math.min(1.4,Math.max(.8,1+(rpmTo-900)/1500))*IB.k; // idle clip: only nudged in pitch
       const aw=1/200,cutT=!fuel&&!lift&&!LB?.3:1;
       if(LB&&!fuel&&thr>.5)limH=sr*.25;else limH-=n;const tL=limH>0?1:0; // on the limiter: the real limiter from the recording
       for(let i=0;i<n;i++){
@@ -12056,6 +12063,7 @@ function makeSampEngine(sr,D,lim){
         if(xf>=1&&cur===0)V[1].ph=V[0].ph;else if(xf>=1)V[0].ph=V[1].ph;
         if(dark){dk1+=(rv-dk1)*dark;dk2+=(dk1-dk2)*dark;rv=dk2*1.6}else{dk1=dk2=rv}
         wRs+=(wRt-wRs)*.003;lvS+=(lv-lvS)*.003;cutS+=(cutT-cutS)*(cutT<cutS?.01:.004);
+        if(LOOPI){wIs+=(Math.sqrt(Math.max(0,1-wRs*wRs))-wIs)*.003;if(wIs>.002){let is;const a=IN-ILX;if(ip>a){const t=(ip-a)/ILX;is=smp(IX,ip)*Math.cos(t*1.5708)+smp(IX,ip-a)*Math.sin(t*1.5708)}else is=smp(IX,ip);y+=is/iRm*wIs*lvS}ip+=sI;if(ip>=IN)ip-=IN-ILX}
         y+=rv*wRs*lvS;y*=cutS;
         if(LB){wL+=(tL-wL)*(tL>wL?.004:.0015);if(wL>.001){let ls;const a=Ln-LX;if(lp>a){const t=(lp-a)/LX;ls=smp(LB.x,lp)*Math.cos(t*1.5708)+smp(LB.x,lp-a)*Math.sin(t*1.5708)}else ls=smp(LB.x,lp);
           lp+=Lk;if(lp>=Ln)lp-=a;y=y*(1-wL)+ls/lr*lvS*wL}else lp=0}
