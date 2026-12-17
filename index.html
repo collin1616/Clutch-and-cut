@@ -6061,9 +6061,11 @@ function shift(d){
     }else setGear(P.gi+d);
     return;
   }
+  if(d<0&&P.gi>2&&P.on)engBlip();
   setGear(clamp(P.gi+d,0,7));
 }
-function autoShift(t){P.shDn=t<P.gi;P.shT=.22;P.shTo=t;clunk();if(t>P.gi)shiftPop()}
+function autoShift(t){P.shDn=t<P.gi;P.shT=.22;P.shTo=t;clunk();if(t>P.gi)shiftPop();else if(t>=2)engBlip()}
+function engBlip(){try{if(engN)engN.port.postMessage({blip:1});else if(typeof eng6!=='undefined'&&eng6&&eng6.blip)eng6.blip()}catch(e){}}
 function ignite(){
   if(P.on)return;
   if(P.gi===1||eng()<.15){P.on=true;P.rpm=Math.max(P.rpm,1000);crank()}
@@ -11977,19 +11979,24 @@ function makeSampEngine(sr,D,lim){
   // the game's rev range maps onto the recording's: the limiter plays the top of the video at its own speed, never sped up past it
   let top=0;for(let i=0;i<nT;i++)if(!bad[i]&&rT[i]>top)top=rT[i];top*=.985;
   const map=x=>!lim||lim<=top||x<=900?x:900+(x-900)*(top-900)/(lim-900);
+  for(const c of R.cut||[]){const i=Math.round(c*R.sr/H);for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1} // joins between recordings
+  const pI=R.pref?Math.round(R.pref*R.sr/H):nT; // the IS500 pulls: preferred up top
   const okAhead=new Int32Array(nT);for(let i=nT-1;i>=0;i--)okAhead[i]=bad[i]?0:(i<nT-1?okAhead[i+1]:0)+1; // clean stretch left from here
   const need=Math.round(.4*R.sr/H);
   const at=(T,ph)=>{const i=Math.min(nT-2,Math.max(0,ph/H)),i0=i|0;return T[i0]+(T[i0+1]-T[i0])*(i-i0)};
   const N=16384,MK=N-1,acc=new Float32Array(N),wac=new Float32Array(N),gb=new Float32Array(4096);
   const ka=a=>1-Math.pow(1-a,44100/sr);
   const V=[{ph:0,g:1},{ph:0,g:0}];let cur=0,xf=1,xfN=Math.round(sr*.07),hold=0;
+  const LB=D.lim,Lk=LB?LB.sr/sr:1,Ln=LB?LB.x.length:0,LX=LB?Math.round(LB.sr*.04):1;let lr=1;if(LB){let q=0;for(const v of LB.x)q+=v*v;lr=Math.sqrt(q/Ln)||1}
+  const BB=D.blip,Bk=BB?BB.sr/sr:1;let lp=0,limH=0,wL=0,bp=-1,be=0,bg=1,bE=0;
+  const smp=(x,p)=>{const i0=p|0,f=p-i0;return i0>=0&&i0+1<x.length?x[i0]+(x[i0+1]-x[i0])*f:0};
   let pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,wRs=0,lvS=.5,dk1=0,dk2=0,cutS=1,r=900;
   function find(rr,from){ // nearest spot in the recording (in time) where it was at this rpm
     // a spot at this rpm (within 12%: the speed nudge covers that cleanly) with the longest clean run ahead,
     // so a steady rpm (cruising, the limiter) plays seconds of the real recording between crossfades
     const tol=Math.max(300,rr*.12),i0=Math.round(from/H),cap=Math.round(2.5*R.sr/H);let best=-1,bs=-1e9,nn=0,nd=1e9;
     for(let i=4;i<nT;i++){if(okAhead[i]<need)continue;const dr=Math.abs(rT[i]-rr);
-      if(dr<tol){const sc=Math.min(okAhead[i],cap)-dr/rr*400-(Math.abs(i-i0)<need?1e6:0)+Math.random()*20;if(sc>bs){bs=sc;best=i}}if(dr<nd){nd=dr;nn=i}}
+      if(dr<tol){const sc=Math.min(okAhead[i],cap)-dr/rr*400-(Math.abs(i-i0)<need?1e6:0)+Math.random()*20+(i>=pI&&rr>4800?400:0);if(sc>bs){bs=sc;best=i}}if(dr<nd){nd=dr;nn=i}}
     return (best>=0?best:nn)*H;
   }
   function grain(Pt,wgt,lv){ // one idle pulse at nextT
@@ -12000,6 +12007,9 @@ function makeSampEngine(sr,D,lim){
   }
   return{
     pop(){},
+    blip(){ // a real rev-matched downshift blip from the recording
+      if(!BB||!BB.seg||!BB.seg.length)return;const sg=BB.seg[Math.floor(Math.random()*BB.seg.length)];bp=sg[0]*BB.sr;be=sg[1]*BB.sr;
+      let q=0,c=0;for(let i=bp|0;i<be;i+=4){q+=BB.x[i]*BB.x[i];c++}bg=1/(Math.sqrt(q/Math.max(1,c))||1)},
     render(o,rpmTo,thr,fuel){
       const n=o.length,run=rpmTo>250;r=Math.max(map(rpmTo),1);
       // the limiter (fuel cut with the pedal down) is not a lift: stay on the pulling sound, just stutter
@@ -12022,7 +12032,8 @@ function makeSampEngine(sr,D,lim){
       }
       const dark=thrS<.9?ka(.08+.6*thrS):0,wRt=Math.sqrt(wR);
       const sp0=Math.min(2.5,r/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r/Math.max(800,at(rT,V[1].ph)))*Rk;
-      const aw=1/200,cutT=!fuel&&!lift?.3:1;
+      const aw=1/200,cutT=!fuel&&!lift&&!LB?.3:1;
+      if(LB&&!fuel&&thr>.5)limH=sr*.25;else limH-=n;const tL=limH>0?1:0; // on the limiter: the real limiter from the recording
       for(let i=0;i<n;i++){
         const k=(pos+i)&MK;wsS+=(Math.max(wac[k],.5)-wsS)*aw;let y=acc[k]/wsS;acc[k]=0;wac[k]=0;
         // rev layer: two playheads, equal-power crossfade between them
@@ -12034,6 +12045,9 @@ function makeSampEngine(sr,D,lim){
         if(dark){dk1+=(rv-dk1)*dark;dk2+=(dk1-dk2)*dark;rv=dk2*1.6}else{dk1=dk2=rv}
         wRs+=(wRt-wRs)*.003;lvS+=(lv-lvS)*.003;cutS+=(cutT-cutS)*(cutT<cutS?.01:.004);
         y+=rv*wRs*lvS;y*=cutS;
+        if(LB){wL+=(tL-wL)*(tL>wL?.004:.0015);if(wL>.001){let ls;const a=Ln-LX;if(lp>a){const t=(lp-a)/LX;ls=smp(LB.x,lp)*Math.cos(t*1.5708)+smp(LB.x,lp-a)*Math.sin(t*1.5708)}else ls=smp(LB.x,lp);
+          lp+=Lk;if(lp>=Ln)lp-=a;y=y*(1-wL)+ls/lr*lvS*wL}else lp=0}
+        if(bp>=0){bE=Math.min(1,bE+.01);const bs=smp(BB.x,bp)*bg;bp+=Bk;const fo=Math.min(1,(be-bp)/(BB.sr*.04));y=y*(1-.8*bE*fo)+bs*bE*fo;if(bp>=be){bp=-1;bE=0}}
         gOn+=((run?1:0)-gOn)*.002;y*=gOn;
         hp=.9985*(hp+y-hpx);hpx=y;o[i]=hp;
       }
@@ -12052,7 +12066,7 @@ class EngP extends AudioWorkletProcessor{
   constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;this.sd=null;this.cfg=null;
     this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.cfg)this.cfg=d.cfg;
       if(d.cfg||d.samp&&this.cfg){const c=this.cfg;if(c.samp&&this.sd){this.e=makeSampEngine(sampleRate,this.sd,c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
-      if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1])}}
+      if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1]);if(d.blip&&this.e&&this.e.blip)this.e.blip()}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
     this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
 }
@@ -12064,11 +12078,12 @@ const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8)c.samp
 let SAMP=null,sampLd=0,revWant=0;
 function loadV8(){
   if(sampLd||!ac)return;sampLd=1;
-  const get=f=>fetch('audio/'+f).then(r=>{if(!r.ok)throw 0;return r});
+  const get=f=>fetch('audio/'+f+'?v=is500').then(r=>{if(!r.ok)throw 0;return r});
+  const opt=f=>get(f).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).catch(()=>null);
   Promise.all([get('v8-idle.wav').then(r=>r.arrayBuffer()),get('v8-rev.wav').then(r=>r.arrayBuffer()),get('v8.json').then(r=>r.json())])
-    .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b)]).then(([I,R])=>{
-      const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms});
-      SAMP={idle:bk(I,m.idle),rev:bk(R,m.rev)};
+    .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b),opt('v8-lim.wav'),opt('v8-blip.wav')]).then(([I,R,L,B])=>{
+      const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms,cut:M.cut,pref:M.pref});
+      SAMP={idle:bk(I,m.idle),rev:bk(R,m.rev),lim:L&&{x:L.getChannelData(0),sr:L.sampleRate},blip:B&&m.blip&&{x:B.getChannelData(0),sr:B.sampleRate,seg:m.blip}};
       if(engN)engN.port.postMessage({samp:SAMP});else if(sp)setEngine();
       if(revWant){revWant=0;revEngine()}
     })).catch(()=>{sampLd=0;if(revWant){revWant=0;revEngine()}});
