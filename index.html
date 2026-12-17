@@ -5531,6 +5531,8 @@ function build(i,tt){
    c.brkD*=(1-.012*Math.max(0,-camF-1.5))*(1-Math.abs(A('bb')-65)*.006);
    if(c.wing&&aer&32){c.df+=(A('wa')-6)*.014;c.cd*=1+(A('wa')-6)*.005}if(aer&2){c.df+=(A('spl')-3)*.006;c.cd*=1+(A('spl')-3)*.002}
    if(A('fdx')>0)c.fd=A('fdx');c.lock=A('lk')/100;c.bl*=1+A('bst')*.035;c.launch=clamp(c.launch+A('lcx'),1500,c.lim-500)}
+  if(!c.bike){c.pk*=1.2;c.min*=1.2} // a fifth more pull everywhere: revs climb fast in every gear
+  if(!c.bike&&c.lim>c.rpk)c.k=Math.min(c.k,.06*c.pk/((c.lim-c.rpk)/1000)**2); // flat torque all the way to the limiter: every car keeps pulling hard, no fall-off past 5k
   revOut(c);
   return c;
 }
