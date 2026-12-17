@@ -6848,7 +6848,7 @@ function update(dt){
       const p0=pw(w);let bg=P.gi,bp=p0;
       for(let g=2;g<=G;g++){if(g===P.gi)continue;const r=rg(g);if(r>Math.min(car.lim-450,car.lim*.9))continue;const p=pw(r);if(p>bp){bp=p;bg=g}}
       if(bg<P.gi&&bp>p0*1.04&&time-(P.upT??-99)>1.2)autoShift(bg); // kickdown to the power gear (not straight after an upshift: wheelspin would make it hunt)
-      else if(P.gi<G&&P.ae>.9&&w>car.lim-60){autoShift(P.gi+1);P.upT=time}} // floored: rev it out to the limiter, then shift
+      else if(P.gi<G&&P.ae>.9&&(P.cut||w>car.lim-60)){autoShift(P.gi+1);P.upT=time}} // floored: bang the hard-cut limiter in every gear, then shift
     else if(P.gi<G&&P.ae>.9&&(w>car.lim-150&&P.thr>.2||w>Math.min(car.lim-600,2600+P.thr*4600)&&P.thr>.6&&P.thr>=P.pthr-.001&&time-(P.wotT??-99)>2.5))autoShift(P.gi+1);
     else if(P.gi>2&&w<1400+P.thr*(car.lim*.3)&&w*car.rat[P.gi-1]/car.rat[P.gi]<car.lim-1200)autoShift(P.gi-1);
   }
