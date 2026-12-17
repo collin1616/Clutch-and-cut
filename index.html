@@ -11996,9 +11996,9 @@ function makeSampEngine(sr,D,lim){
   function find(rr,from){ // nearest spot in the recording (in time) where it was at this rpm
     // a spot at this rpm (within 12%: the speed nudge covers that cleanly) with the longest clean run ahead,
     // so a steady rpm (cruising, the limiter) plays seconds of the real recording between crossfades
-    const tol=Math.max(300,rr*.12),i0=Math.round(from/H),cap=Math.round(2.5*R.sr/H);let best=-1,bs=-1e9,nn=0,nd=1e9;
-    for(let i=4;i<nT;i++){if(okAhead[i]<need)continue;const dr=Math.abs(rT[i]-rr);
-      if(dr<tol){const sc=Math.min(okAhead[i],cap)-dr/rr*400-(Math.abs(i-i0)<need?1e6:0)+Math.random()*20+(i>=pI&&rr>4800?400:0);if(sc>bs){bs=sc;best=i}}if(dr<nd){nd=dr;nn=i}}
+    const tol=Math.max(150,rr*.04),i0=Math.round(from/H),cap=Math.round(2.5*R.sr/H);let best=-1,bs=-1e9,nn=0,nd=1e9;
+    for(let i=4;i<nT;i++){if(okAhead[i]<need)continue;const dr=Math.abs(rT[i]-rr);if(pI<nT&&rr>5000&&i<pI){if(dr<nd){nd=dr;nn=i}continue}
+      if(dr<tol){const sc=Math.min(okAhead[i],cap)-dr/rr*6000-(Math.abs(i-i0)<need?1e6:0)+Math.random()*20+(i>=pI&&rr>4800?400:0);if(sc>bs){bs=sc;best=i}}if(dr<nd){nd=dr;nn=i}}
     return (best>=0?best:nn)*H;
   }
   function grain(Pt,wgt,lv){ // one idle pulse at nextT
@@ -12029,8 +12029,14 @@ function makeSampEngine(sr,D,lim){
       // rev recording: jump (with a crossfade) only when it has drifted well away from the game's rpm
       hold-=n;const v=V[cur];
       const ci=Math.min(nT-1,Math.round(v.ph/H)),into=okAhead[ci]<Math.round(.1*R.sr/H); // about to run into a gear shift or the end
-      if(wR>.02&&xf>=1&&(into||hold<=0&&Math.abs(at(rT,v.ph)-r)>Math.max(450,r*.16))){
-        const nv=V[1-cur];nv.ph=find(r,v.ph);cur=1-cur;xf=0;hold=Math.round(sr*.5);
+      const rv0=at(rT,v.ph),dft=r-rv0;
+      if(wR>.02&&xf>=1&&(into||hold<=0&&Math.abs(dft)>Math.max(450,r*.16))){
+        const nv=V[1-cur];nv.ph=find(r,v.ph);cur=1-cur;xf=0;xfN=Math.round(sr*.07);hold=Math.round(sr*.15);
+      }else if(wR>.02&&xf>=1&&hold<=0&&Math.abs(dft)>Math.max(80,r*.015)){
+        // the game revs faster (or slower) than the recording did: glide along the same pull to where it is at this rpm (short crossfade, same tone)
+        let j=-1;const c0=Math.round(v.ph/H),sp=Math.round(3*R.sr/H),up=dft>0;
+        for(let q=c0+(up?1:-1);up?q<Math.min(nT-1,c0+sp):q>Math.max(1,c0-sp);q+=up?1:-1){if(bad[q]||(pI<nT&&r>5000&&q<pI))break;if(up?rT[q]>=r:rT[q]<=r){j=q;break}}
+        if(j<0)j=find(r,v.ph)/H;const nv=V[1-cur];nv.ph=j*H;cur=1-cur;xf=0;xfN=Math.round(sr*.035);hold=Math.round(sr*.05);
       }
       const dark=thrS<.9?ka(.08+.6*thrS):0,wRt=Math.sqrt(wR);
       const sp0=Math.min(2.5,r/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r/Math.max(800,at(rT,V[1].ph)))*Rk;
