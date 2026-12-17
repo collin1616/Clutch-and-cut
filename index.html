@@ -11979,7 +11979,7 @@ function makeSampEngine(sr,D,lim){
   const bad=new Uint8Array(nT),w=Math.max(1,Math.round(.15*R.sr/H)),pad=Math.round(.15*R.sr/H);
   for(let i=w;i<nT-w;i++){const rate=(rT[i+w]-rT[i-w])/(2*w*H/R.sr);if(rate<-600)for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1}
   // the game's rev range maps onto the recording's: the limiter plays the top of the video at its own speed, never sped up past it
-  let top=0;for(let i=0;i<nT;i++)if(!bad[i]&&rT[i]>top)top=rT[i];top*=.985;
+  let top=0,rLo=1e9;for(let i=0;i<nT;i++)if(!bad[i]){if(rT[i]>top)top=rT[i];if(rT[i]<rLo)rLo=rT[i]}const rHi=top;top*=.985;
   const map=x=>!lim||lim<=top||x<=900?x:900+(x-900)*(top-900)/(lim-900);
   for(const c of R.cut||[]){const i=Math.round(c*R.sr/H);for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1} // joins between recordings
   const pI=R.pref?Math.round(R.pref*R.sr/H):nT; // the IS500 pulls: preferred up top
@@ -12020,23 +12020,24 @@ function makeSampEngine(sr,D,lim){
       if(!run)nextT=Math.max(nextT,pos+n+1700);
       while(run&&nextT<pos+n+1700){
         const Pt=sr/(r/15);thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
-        wR=Math.min(1,Math.max(0,(r-1500)/1300))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
+        wR=Math.min(1,Math.max(0,(r-2100)/1000))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
         lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
         let step=1;if(wI>=.02){const st=grain(Pt,wI,lv);if(wI>=.7)step=st}
         nextT+=Pt*step;
       }
-      wR=Math.min(1,Math.max(0,(r-1500)/1300))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
+      wR=Math.min(1,Math.max(0,(r-2100)/1000))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
       // rev recording: jump (with a crossfade) only when it has drifted well away from the game's rpm
       hold-=n;const v=V[cur];
       const ci=Math.min(nT-1,Math.round(v.ph/H)),into=okAhead[ci]<Math.round(.1*R.sr/H); // about to run into a gear shift or the end
-      const rv0=at(rT,v.ph),dft=r-rv0;
+      const rq=Math.min(rHi,Math.max(rLo*1.01,r)),rv0=at(rT,v.ph),dft=rq-rv0; // below/above what was recorded: aim at its nearest end and bend the pitch
       if(wR>.02&&xf>=1&&(into||hold<=0&&Math.abs(dft)>Math.max(450,r*.16))){
-        const nv=V[1-cur];nv.ph=find(r,v.ph);cur=1-cur;xf=0;xfN=Math.round(sr*.07);hold=Math.round(sr*.15);
+        const nv=V[1-cur];nv.ph=find(rq,v.ph);cur=1-cur;xf=0;xfN=Math.round(sr*.07);hold=Math.round(sr*.15);
       }else if(wR>.02&&xf>=1&&hold<=0&&Math.abs(dft)>Math.max(80,r*.015)){
         // the game revs faster (or slower) than the recording did: glide along the same pull to where it is at this rpm (short crossfade, same tone)
         let j=-1;const c0=Math.round(v.ph/H),sp=Math.round(3*R.sr/H),up=dft>0;
-        for(let q=c0+(up?1:-1);up?q<Math.min(nT-1,c0+sp):q>Math.max(1,c0-sp);q+=up?1:-1){if(bad[q]||(pI<nT&&r>5000&&q<pI))break;if(up?rT[q]>=r:rT[q]<=r){j=q;break}}
-        if(j<0)j=find(r,v.ph)/H;const nv=V[1-cur];nv.ph=j*H;cur=1-cur;xf=0;xfN=Math.round(sr*.035);hold=Math.round(sr*.05);
+        for(let q=c0+(up?1:-1);up?q<Math.min(nT-1,c0+sp):q>Math.max(1,c0-sp);q+=up?1:-1){if(bad[q]||(pI<nT&&rq>5000&&q<pI))break;if(up?rT[q]>=rq:rT[q]<=rq){j=q;break}}
+        if(j<0&&Math.abs(dft)<Math.max(300,rq*.08))hold=Math.round(sr*.3); // nothing closer on this pull (below or between what was recorded): just bend the pitch, don't hop
+        else{if(j<0)j=find(rq,v.ph)/H;const nv=V[1-cur];nv.ph=j*H;cur=1-cur;xf=0;xfN=Math.round(sr*.035);hold=Math.round(sr*.05)}
       }
       const dark=thrS<.9?ka(.08+.6*thrS):0,wRt=Math.sqrt(wR);
       const sp0=Math.min(2.5,r/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r/Math.max(800,at(rT,V[1].ph)))*Rk;
