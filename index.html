@@ -11981,7 +11981,9 @@ function makeSampEngine(sr,D,lim){
   for(let i=w;i<nT-w;i++){const rate=(rT[i+w]-rT[i-w])/(2*w*H/R.sr);if(rate<-600)for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1}
   // the game's rev range maps onto the recording's: the limiter plays the top of the video at its own speed, never sped up past it
   let top=0,rLo=1e9;for(let i=0;i<nT;i++)if(!bad[i]){if(rT[i]>top)top=rT[i];if(rT[i]<rLo)rLo=rT[i]}const rHi=top;top*=.985;
-  const map=x=>!lim||lim<=top||x<=900?x:900+(x-900)*(top-900)/(lim-900);
+  // the game's rev range plays the recordings at their own speed: its idle is the recorded idle, its limiter the top of the recorded pull
+  const idR=(D.idle.rpm&&D.idle.rpm[0])||900,TOPr=lim&&lim>top?top:lim||top,map=x=>x<=900?x*idR/900:!lim?idR+(x-900):idR+(x-900)*(TOPr-idR)/(lim-900);
+  const wLo=rLo-940; // the rev recording fades in just below the lowest rpm it has
   for(const c of R.cut||[]){const i=Math.round(c*R.sr/H);for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1} // joins between recordings
   const pI=R.pref?Math.round(R.pref*R.sr/H):nT; // the IS500 pulls: preferred up top
   const okAhead=new Int32Array(nT);for(let i=nT-1;i>=0;i--)okAhead[i]=bad[i]?0:(i<nT-1?okAhead[i+1]:0)+1; // clean stretch left from here
@@ -12021,12 +12023,12 @@ function makeSampEngine(sr,D,lim){
       if(!run)nextT=Math.max(nextT,pos+n+1700);
       while(run&&nextT<pos+n+1700){
         const Pt=sr/(r*PPR/60);thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
-        wR=Math.min(1,Math.max(0,(r-2100)/1000))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
+        wR=Math.min(1,Math.max(0,(r-wLo)/1000))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
         lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
         let step=1;if(wI>=.02){const st=grain(Pt,wI,lv);if(wI>=.7)step=st}
         nextT+=Pt*step;
       }
-      wR=Math.min(1,Math.max(0,(r-2100)/1000))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
+      wR=Math.min(1,Math.max(0,(r-wLo)/1000))*(.3+.7*thrS);lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
       // rev recording: jump (with a crossfade) only when it has drifted well away from the game's rpm
       hold-=n;const v=V[cur];
       const ci=Math.min(nT-1,Math.round(v.ph/H)),into=okAhead[ci]<Math.round(.1*R.sr/H); // about to run into a gear shift or the end
@@ -12075,7 +12077,7 @@ const SAMP_G=${SAMP_G};
 class EngP extends AudioWorkletProcessor{
   constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;this.sd=null;this.cfg=null;
     this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.samp6)this.sd6=d.samp6;if(d.cfg)this.cfg=d.cfg;
-      if(d.cfg||(d.samp||d.samp6)&&this.cfg){const c=this.cfg,bk=c.samp===6?this.sd6:this.sd;if(c.samp&&bk){this.e=makeSampEngine(sampleRate,bk,c.samp===6?0:c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
+      if(d.cfg||(d.samp||d.samp6)&&this.cfg){const c=this.cfg,bk=c.samp===6?this.sd6:this.sd;if(c.samp&&bk){this.e=makeSampEngine(sampleRate,bk,c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
       if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1]);if(d.blip&&this.e&&this.e.blip)this.e.blip()}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
     this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
@@ -12088,7 +12090,7 @@ const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8)c.samp
 let SAMP=null,SAMP6=null,sampLd=0,sampLd6=0,revWant=0;
 function loadV6(){ // the V6: the author's Acura TL 3.7 (idle outside the car, holds and pulls inside)
   if(sampLd6||!ac)return;sampLd6=1;
-  const get=f=>fetch('audio/'+f+'?v=tl1').then(r=>{if(!r.ok)throw 0;return r});
+  const get=f=>fetch('audio/'+f+'?v=tl2').then(r=>{if(!r.ok)throw 0;return r});
   Promise.all([get('v6-idle.wav').then(r=>r.arrayBuffer()),get('v6-rev.wav').then(r=>r.arrayBuffer()),get('v6.json').then(r=>r.json())])
     .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b)]).then(([I,R])=>{
       const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms,cut:M.cut,pref:M.pref});
@@ -12110,7 +12112,7 @@ function loadV8(){
       if(revWant){revWant=0;revEngine()}
     })).catch(()=>{sampLd=0;if(revWant){revWant=0;revEngine()}});
 }
-const useSamp=c=>!!(c.samp===6?SAMP6:c.samp&&SAMP),sampOf=c=>c.samp===6?SAMP6:SAMP,sampLim=c=>c.samp===6?0:c.lim;
+const useSamp=c=>!!(c.samp===6?SAMP6:c.samp&&SAMP),sampOf=c=>c.samp===6?SAMP6:SAMP,sampLim=c=>c.lim;
 /* Tuning's Rev button: render a short blip (idle, floor it to near the limiter, lift, settle) and play it */
 let revSrc=null;
 function revEngine(){
