@@ -11987,6 +11987,7 @@ function makeSampEngine(sr,D,lim){
       :x=>x<=900?x*idR/900:!lim?idR+(x-900):idR+(x-900)*(TOPr-idR)/(lim-900);
   // V6: the idle clip plays straight through as a loop (crossfaded seam), not cut into pulses
   const IX=D.idle.x,IN=IX.length,ILX=Math.round(D.idle.sr*.35);let ip=0,iRm=1,wIs=1;{let q=0;for(let i=0;i<IN;i+=2)q+=IX[i]*IX[i];iRm=Math.sqrt(q/(IN/2))||1}
+  let IO=0;if(PPR===3){let bc=-2;const a=IN-ILX;for(let o=0;o<Math.round(D.idle.sr*.6);o+=2){let xy=0,yy=0;for(let k=0;k<ILX;k+=4){xy+=IX[a+k]*IX[o+k];yy+=IX[o+k]*IX[o+k]}const c=xy/Math.sqrt(yy||1);if(c>bc){bc=c;IO=o}}} // loop back to a spot in phase with the clip's end: no dip at the seam
   const wLo=rLo-940; // the rev recording fades in just below the lowest rpm it has
   for(const c of R.cut||[]){const i=Math.round(c*R.sr/H);for(let q=Math.max(0,i-pad);q<Math.min(nT,i+pad);q++)bad[q]=1} // joins between recordings
   const pI=R.pref?Math.round(R.pref*R.sr/H):nT; // the IS500 pulls: preferred up top
@@ -11999,7 +12000,7 @@ function makeSampEngine(sr,D,lim){
   const LB=D.lim,Lk=LB?LB.sr/sr:1,Ln=LB?LB.x.length:0,LX=LB?Math.round(LB.sr*.04):1;let lr=1;if(LB){let q=0;for(const v of LB.x)q+=v*v;lr=Math.sqrt(q/Ln)||1}
   const BB=D.blip,Bk=BB?BB.sr/sr:1;let lp=0,limH=0,wL=0,bp=-1,be=0,bg=1,bE=0;
   const smp=(x,p)=>{const i0=p|0,f=p-i0;return i0>=0&&i0+1<x.length?x[i0]+(x[i0+1]-x[i0])*f:0};
-  let pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,wRs=0,lvS=.5,dk1=0,dk2=0,cutS=1,r=900;
+  let dW=0,pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,wRs=0,lvS=.5,dk1=0,dk2=0,cutS=1,r=900;
   function find(rr,from){ // nearest spot in the recording (in time) where it was at this rpm
     // a spot at this rpm (within 12%: the speed nudge covers that cleanly) with the longest clean run ahead,
     // so a steady rpm (cruising, the limiter) plays seconds of the real recording between crossfades
@@ -12061,9 +12062,9 @@ function makeSampEngine(sr,D,lim){
         for(let u=0;u<2;u++){const vv=V[u],gg=u===cur?gbb:ga;if(gg<.001){vv.ph+=u?sp1:sp0;continue}
           const p=vv.ph,i0=p|0,f=p-i0,s=i0+1<Rx.length?Rx[i0]+(Rx[i0+1]-Rx[i0])*f:0;rv+=s*gg/at(gT,p);vv.ph=Math.min(Rx.length-2,p+(u?sp1:sp0))}
         if(xf>=1&&cur===0)V[1].ph=V[0].ph;else if(xf>=1)V[0].ph=V[1].ph;
-        if(dark){dk1+=(rv-dk1)*dark;dk2+=(dk1-dk2)*dark;rv=dk2*1.6}else{dk1=dk2=rv}
+        dW+=((dark?1:0)-dW)*.002;{const c=dark||ka(.62);dk1+=(rv-dk1)*c;dk2+=(dk1-dk2)*c;rv=rv*(1-dW)+dk2*1.6*dW} // lifting off: fade into the muffled sound, no click
         wRs+=(wRt-wRs)*.003;lvS+=(lv-lvS)*.003;cutS+=(cutT-cutS)*(cutT<cutS?.01:.004);
-        if(LOOPI){wIs+=(Math.sqrt(Math.max(0,1-wRs*wRs))-wIs)*.003;if(wIs>.002){let is;const a=IN-ILX;if(ip>a){const t=(ip-a)/ILX;is=smp(IX,ip)*Math.cos(t*1.5708)+smp(IX,ip-a)*Math.sin(t*1.5708)}else is=smp(IX,ip);y+=is/iRm*wIs*lvS}ip+=sI;if(ip>=IN)ip-=IN-ILX}
+        if(LOOPI){wIs+=(Math.sqrt(Math.max(0,1-wRs*wRs))-wIs)*.003;if(wIs>.002){let is;const a=IN-ILX;if(ip>a){const t=(ip-a)/ILX;is=smp(IX,ip)*(1-t)+smp(IX,ip-a+IO)*t}else is=smp(IX,ip);y+=is/iRm*wIs*lvS}ip+=sI;if(ip>=IN)ip-=IN-ILX-IO}
         y+=rv*wRs*lvS;y*=cutS;
         if(LB){wL+=(tL-wL)*(tL>wL?.004:.0015);if(wL>.001){let ls;const a=Ln-LX;if(lp>a){const t=(lp-a)/LX;ls=smp(LB.x,lp)*Math.cos(t*1.5708)+smp(LB.x,lp-a)*Math.sin(t*1.5708)}else ls=smp(LB.x,lp);
           lp+=Lk;if(lp>=Ln)lp-=a;y=y*(1-wL)+ls/lr*lvS*wL}else lp=0}
