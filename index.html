@@ -12001,8 +12001,6 @@ function makeSampEngine(sr,D,lim){
   const BB=D.blip,Bk=BB?BB.sr/sr:1;let lp=0,limH=0,wL=0,bp=-1,be=0,bg=1,bE=0;
   const smp=(x,p)=>{const i0=p|0,f=p-i0;return i0>=0&&i0+1<x.length?x[i0]+(x[i0+1]-x[i0])*f:0};
   let dW=0,pos=0,nextT=0,thrS=0,wsS=1,hp=0,hpx=0,gOn=0,wRs=0,lvS=.5,dk1=0,dk2=0,cutS=1,r=900;
-  // bang limiter: a hard fuel cut bouncing about 10 times a second; every cut fires a bang down the exhaust
-  let limA=0,limB=0,bc=0,bL=1,bF=1,gG=1,bl=0;const BN=[],LIMR=lim||7000;
   function find(rr,from){ // nearest spot in the recording (in time) where it was at this rpm
     // a spot at this rpm (within 12%: the speed nudge covers that cleanly) with the longest clean run ahead,
     // so a steady rpm (cruising, the limiter) plays seconds of the real recording between crossfades
@@ -12054,10 +12052,8 @@ function makeSampEngine(sr,D,lim){
       const dark=thrS<.9?ka(.08+.6*thrS):0,wRt=Math.sqrt(wR);
       const r2=LOOPI?Math.max(r,rLo*.85):r,sp0=Math.min(2.5,r2/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r2/Math.max(800,at(rT,V[1].ph)))*Rk;
       const sI=Math.min(1.4,Math.max(.8,1+(rpmTo-900)/1500))*IB.k; // idle clip: only nudged in pitch
-      const aw=1/200,cutT=1;
-      if(!fuel&&thr>.5){limA=Math.round(sr*.2);limB=Math.round(sr*1.2)}else{limA-=n;limB-=n}
-      const onL=thr>.5&&run&&(limA>0||limB>0&&rpmTo>LIMR-550); // on the limiter (the bounce runs here, not at the physics' slower rhythm)
-      if(LB&&onL)limH=sr*.25;else limH-=n;const tL=limH>0?1:0; // on the limiter: the real limiter from the recording
+      const aw=1/200,cutT=!fuel&&!lift&&!LB?.3:1;
+      if(LB&&!fuel&&thr>.5)limH=sr*.25;else limH-=n;const tL=limH>0?1:0; // on the limiter: the real limiter from the recording
       for(let i=0;i<n;i++){
         const k=(pos+i)&MK;wsS+=(Math.max(wac[k],.5)-wsS)*aw;let y=acc[k]/wsS;acc[k]=0;wac[k]=0;
         // rev layer: two playheads, equal-power crossfade between them
@@ -12073,16 +12069,6 @@ function makeSampEngine(sr,D,lim){
         if(LB){wL+=(tL-wL)*(tL>wL?.004:.0015);if(wL>.001){let ls;const a=Ln-LX;if(lp>a){const t=(lp-a)/LX;ls=smp(LB.x,lp)*Math.cos(t*1.5708)+smp(LB.x,lp-a)*Math.sin(t*1.5708)}else ls=smp(LB.x,lp);
           lp+=Lk;if(lp>=Ln)lp-=a;y=y*(1-wL)+ls/lr*lvS*wL}else lp=0}
         if(bp>=0){bE=Math.min(1,bE+.01);const bs=smp(BB.x,bp)*bg;bp+=Bk;const fo=Math.min(1,(be-bp)/(BB.sr*.04));y=y*(1-.8*bE*fo)+bs*bE*fo;if(bp>=be){bp=-1;bE=0}}
-        if(onL){ // fire ~45 ms, cut ~50 ms: the sound slams off and a bang goes off at every cut
-          if(++bc>=bL){bc=0;bL=Math.round(sr*(.088+Math.random()*.018));bF=Math.round(bL*(.44+Math.random()*.08))}
-          if(bc===bF){const a=(Math.random()<.22?1.5:.85+Math.random()*.4);BN.push({t:0,a,w:.85+Math.random()*.3});if(Math.random()<.15)BN.push({t:-Math.round(sr*(.022+Math.random()*.012)),a:a*.6,w:.8+Math.random()*.3})}
-          const gt=bc<bF?1+.6*Math.exp(-bc/(sr*.01)):.03;gG+=(gt-gG)*(gt>gG?ka(.05):ka(.035));
-        }else{bc=bL;gG+=(1-gG)*ka(.01)}
-        y*=gG;
-        if(BN.length){let bx=0;for(let j=BN.length-1;j>=0;j--){const p=BN[j];p.t++;if(p.t<0)continue;const ts=p.t/sr;if(ts>.22){BN.splice(j,1);continue}
-            const nz=Math.random()*2-1,u=ts/(.0042*p.w);
-            bx+=p.a*(nz*Math.exp(-ts/.0012)*.8+2.1*u*Math.exp(1-u)-.9*(ts>.006*p.w?Math.exp(-(ts-.006*p.w)/.02):0)*Math.sin(ts*390/p.w)+.22*nz*Math.exp(-ts/.03))}
-          bl+=(bx-bl)*ka(.55);y+=bl*1.6*lvS}else bl*=.99;
         gOn+=((run?1:0)-gOn)*.002;y*=gOn;
         hp=.9985*(hp+y-hpx);hpx=y;o[i]=hp;
       }
