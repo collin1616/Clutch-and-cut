@@ -12053,7 +12053,7 @@ function makeSampEngine(sr,D,lim){
       const r2=LOOPI?Math.max(r,rLo*.85):r,sp0=Math.min(2.5,r2/Math.max(800,at(rT,V[0].ph)))*Rk,sp1=Math.min(2.5,r2/Math.max(800,at(rT,V[1].ph)))*Rk;
       const sI=Math.min(1.4,Math.max(.8,1+(rpmTo-900)/1500))*IB.k; // idle clip: only nudged in pitch
       const aw=1/200,cutT=!fuel&&!lift&&!LB?.3:1;
-      if(LB&&!fuel&&thr>.5)limH=sr*.25;else limH-=n;const tL=limH>0?1:0; // on the limiter: the real limiter from the recording
+      if(LB&&thr>.5&&(!fuel||limH>0&&rpmTo>(lim||7000)-600))limH=sr*.25;else limH-=n;const tL=limH>0?1:0; // on the limiter: the real limiter from the recording
       for(let i=0;i<n;i++){
         const k=(pos+i)&MK;wsS+=(Math.max(wac[k],.5)-wsS)*aw;let y=acc[k]/wsS;acc[k]=0;wac[k]=0;
         // rev layer: two playheads, equal-power crossfade between them
@@ -12100,10 +12100,11 @@ let SAMP=null,SAMP6=null,sampLd=0,sampLd6=0,revWant=0;
 function loadV6(){ // the V6: the author's Acura TL 3.7 (idle outside the car, holds and pulls inside)
   if(sampLd6||!ac)return;sampLd6=1;
   const get=f=>fetch('audio/'+f+'?v=tl2').then(r=>{if(!r.ok)throw 0;return r});
+  const opt=f=>get(f).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).catch(()=>null);
   Promise.all([get('v6-idle.wav').then(r=>r.arrayBuffer()),get('v6-rev.wav').then(r=>r.arrayBuffer()),get('v6.json').then(r=>r.json())])
-    .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b)]).then(([I,R])=>{
+    .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b),opt('v6-lim.wav')]).then(([I,R,L])=>{
       const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms,cut:M.cut,pref:M.pref});
-      SAMP6={ppr:m.ppr||3,idle:bk(I,m.idle),rev:bk(R,m.rev)};
+      SAMP6={ppr:m.ppr||3,idle:bk(I,m.idle),rev:bk(R,m.rev),lim:L&&{x:L.getChannelData(0),sr:L.sampleRate}}; // the limiter: cut straight from the author's TL video
       if(engN)engN.port.postMessage({samp6:SAMP6});else if(sp)setEngine();
       if(revWant){revWant=0;revEngine()}
     })).catch(()=>{sampLd6=0;if(revWant){revWant=0;revEngine()}});
