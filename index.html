@@ -11968,6 +11968,7 @@ function engineNorm(sr,cfg){
    was doing, it crossfades to the nearest moment in the recording at the new rpm. Coasting uses the idle burble
    sped up with a soft, dark layer of the revs. On the limiter it stays on the full-throttle sound and stutters. */
 function makeSampEngine(sr,D,lim){
+  const PPR=D.ppr||4; // exhaust pulses per crank turn: 4 for a V8, 3 for a V6
   const IB={x:D.idle.x,m:D.idle.m.map(s=>s*D.idle.sr),rpm:D.idle.rpm,rms:D.idle.rms,k:D.idle.sr/sr,j:2};
   const R=D.rev,Rx=R.x,Rk=R.sr/sr,H=256,nT=Math.ceil(Rx.length/H),rT=new Float32Array(nT),gT=new Float32Array(nT);
   { // rpm and loudness along the rev recording, from its pulse map
@@ -12019,7 +12020,7 @@ function makeSampEngine(sr,D,lim){
       let wR=0,wI=1,lv=.5;
       if(!run)nextT=Math.max(nextT,pos+n+1700);
       while(run&&nextT<pos+n+1700){
-        const Pt=sr/(r/15);thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
+        const Pt=sr/(r*PPR/60);thrS+=(th-thrS)*Math.min(1,Pt/sr*12);
         wR=Math.min(1,Math.max(0,(r-2100)/1000))*(.3+.7*thrS);wI=Math.sqrt(1-wR);
         lv=(.55+.45*thrS)*(.75+.35*Math.min(1,(r-900)/4000))*(thrS>.5||r<1200?1:.85);
         let step=1;if(wI>=.02){const st=grain(Pt,wI,lv);if(wI>=.7)step=st}
@@ -12073,19 +12074,31 @@ ${makeSampEngine.toString()}
 const SAMP_G=${SAMP_G};
 class EngP extends AudioWorkletProcessor{
   constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;this.sd=null;this.cfg=null;
-    this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.cfg)this.cfg=d.cfg;
-      if(d.cfg||d.samp&&this.cfg){const c=this.cfg;if(c.samp&&this.sd){this.e=makeSampEngine(sampleRate,this.sd,c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
+    this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.samp6)this.sd6=d.samp6;if(d.cfg)this.cfg=d.cfg;
+      if(d.cfg||(d.samp||d.samp6)&&this.cfg){const c=this.cfg,bk=c.samp===6?this.sd6:this.sd;if(c.samp&&bk){this.e=makeSampEngine(sampleRate,bk,c.samp===6?0:c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
       if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1]);if(d.blip&&this.e&&this.e.blip)this.e.blip()}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
     this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
 }
 registerProcessor('eng',EngP);`;
 let mstG=null,ambG=null,engN=null,engG=1,engIn=null,bus=null,cab=null,rvS=null,noiseB=null;
-const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8)c.samp=1;return c}; // every V8 in the game, the diesel too
+const sndCfg=()=>{const c=Object.assign({},car.snd,{lim:car.lim});if(c.v8)c.samp=1;else if(c.v6)c.samp=6;return c}; // every V8 (the diesel too) and every V6 runs on a real recording // every V8 in the game, the diesel too
 /* the V8 sound is the author's own car: an idle and a rev recording plus a map of every exhaust pulse in them.
    Loaded once; until then (or when the files can't load, e.g. opened from disk) V8s use the synth. */
-let SAMP=null,sampLd=0,revWant=0;
+let SAMP=null,SAMP6=null,sampLd=0,sampLd6=0,revWant=0;
+function loadV6(){ // the V6: the author's Acura TL 3.7 (idle outside the car, holds and pulls inside)
+  if(sampLd6||!ac)return;sampLd6=1;
+  const get=f=>fetch('audio/'+f+'?v=tl1').then(r=>{if(!r.ok)throw 0;return r});
+  Promise.all([get('v6-idle.wav').then(r=>r.arrayBuffer()),get('v6-rev.wav').then(r=>r.arrayBuffer()),get('v6.json').then(r=>r.json())])
+    .then(([a,b,m])=>Promise.all([ac.decodeAudioData(a),ac.decodeAudioData(b)]).then(([I,R])=>{
+      const bk=(B,M)=>({x:B.getChannelData(0),sr:B.sampleRate,m:M.m,rpm:M.rpm,rms:M.rms,cut:M.cut,pref:M.pref});
+      SAMP6={ppr:m.ppr||3,idle:bk(I,m.idle),rev:bk(R,m.rev)};
+      if(engN)engN.port.postMessage({samp6:SAMP6});else if(sp)setEngine();
+      if(revWant){revWant=0;revEngine()}
+    })).catch(()=>{sampLd6=0;if(revWant){revWant=0;revEngine()}});
+}
 function loadV8(){
+  loadV6();
   if(sampLd||!ac)return;sampLd=1;
   const get=f=>fetch('audio/'+f+'?v=is500').then(r=>{if(!r.ok)throw 0;return r});
   const opt=f=>get(f).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).catch(()=>null);
@@ -12097,12 +12110,12 @@ function loadV8(){
       if(revWant){revWant=0;revEngine()}
     })).catch(()=>{sampLd=0;if(revWant){revWant=0;revEngine()}});
 }
-const useSamp=c=>!!(c.samp&&SAMP);
+const useSamp=c=>!!(c.samp===6?SAMP6:c.samp&&SAMP),sampOf=c=>c.samp===6?SAMP6:SAMP,sampLim=c=>c.samp===6?0:c.lim;
 /* Tuning's Rev button: render a short blip (idle, floor it to near the limiter, lift, settle) and play it */
 let revSrc=null;
 function revEngine(){
   audioInit();if(!ac)return;try{ac.resume&&ac.resume()}catch(e){}
-  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,SAMP,cfg.lim):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
+  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,sampOf(cfg),sampLim(cfg)):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
   const idle=sm?912:cfg.dsl?700:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
   for(let i=0;i<N;i+=B){const t=i/sr,on=t>.7&&t<1.55;
     rpm+=on?(top-rpm)*Math.min(1,B/sr*(rpm<top*.6?3.2:2.4)):(idle-rpm)*Math.min(1,B/sr*1.6);
@@ -12113,12 +12126,12 @@ function revEngine(){
 }
 function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd&&b.snd.v8;
   el.innerHTML=`<div class="tcard"><h3>Engine sound</h3><div class="trow"><div class="lbl">${b.es?b.es.lay:'Engine'}${v8?' · real recorded V8':''} · hear it</div><div class="chips"><button class="chip sel" id="revB" tabindex="-1">🔊 Rev it</button></div></div></div>`;
-  $('revB').onclick=()=>{if(v8&&!SAMP){audioInit();loadV8();if(sampLd){revWant=1;return}}revEngine()}; // first time: wait for the recordings
+  $('revB').onclick=()=>{const c0=sndCfg();if(c0.samp&&!useSamp(c0)){audioInit();loadV8();if(c0.samp===6?sampLd6:sampLd){revWant=1;return}}revEngine()}; // first time: wait for the recordings
 }
 function setEngine(){
   if(!ac)return;
   if(engN)engN.port.postMessage({cfg:sndCfg()});
-  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,SAMP,c.lim);engG=SAMP_G}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
+  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,sampOf(c),sampLim(c));engG=SAMP_G}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
 }
 function engPop(a,n){if(engN)engN.port.postMessage({pop:[a,n]});else if(eng6)eng6.pop(a,n)}
 function startEngineNode(){
@@ -12130,7 +12143,7 @@ function startEngineNode(){
   };
   try{
     if(!ac.audioWorklet||typeof AudioWorkletNode==='undefined'){fallback();return}
-    const src=ENG_WORKLET(),ok=()=>{engN=new AudioWorkletNode(ac,'eng',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});engN.connect(engIn);if(SAMP)engN.port.postMessage({samp:SAMP});setEngine()};
+    const src=ENG_WORKLET(),ok=()=>{engN=new AudioWorkletNode(ac,'eng',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});engN.connect(engIn);if(SAMP)engN.port.postMessage({samp:SAMP});if(SAMP6)engN.port.postMessage({samp6:SAMP6});setEngine()};
     // load the worklet from a blob URL; if the page's origin blocks that, try a data: URL, then fall back
     ac.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'application/javascript'}))).then(ok)
       .catch(()=>ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(src)).then(ok)).catch(fallback);
