@@ -7168,7 +7168,7 @@ const STARTER=1,CR0=()=>({done:0,cash:5000,owned:[STARTER],earned:0});
 let CR=(()=>{try{const o=JSON.parse(store('cc-career')||'null');if(o&&typeof o==='object'){const c=Object.assign(CR0(),o);if(!Array.isArray(c.owned))c.owned=[STARTER];c.cash=Math.max(0,+c.cash||0);c.done=clamp(+c.done||0,0,EVT.length);return c}}catch(e){}return CR0()})();
 /* owner's device: opening the game once with ?vip=<secret> unlocks unlimited cash on that device (only a hash of the secret is in this file) */
 const VIP=(()=>{const fh=t=>{let h=0x811c9dc5;for(const b of new TextEncoder().encode(t)){h^=b;h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')};
-  try{const u=new URL(location.href),v=u.searchParams.get('vip');if(v!==null){if(fh(v)+fh([...v].reverse().join('')+'cc')==='c88e447ab2490da6')store('cc-vip','1');u.searchParams.delete('vip');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}
+  try{const u=new URL(location.href),v=u.searchParams.get('vip');if(v!==null){if(fh(v)+fh([...v].reverse().join('')+'cc')==='5a90513af8583e26')store('cc-vip','1');u.searchParams.delete('vip');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}
   return store('cc-vip')==='1'})();
 if(VIP)CR.cash=Math.max(CR.cash,1e9);
 const saveCR=()=>{if(VIP)CR.cash=Math.max(CR.cash,1e9);store('cc-career',JSON.stringify(CR))};
