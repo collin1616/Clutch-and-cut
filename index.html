@@ -402,7 +402,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         <div id="netCodeBig" hidden></div><p class="pnote" id="netst"></p>
         <div id="netList"></div>
         <div class="nrow"><button class="go2" id="netGo" tabindex="-1" hidden>Start the race for everyone</button><button class="go2" id="netLeave" tabindex="-1" hidden>Leave room</button></div>
-        <p class="pnote">Up to 4 players. The host's time trial race, map and weather are used; everyone starts together from a countdown. Friends show as ghost cars (no contact) and everyone has their own traffic. Fastest time to the line wins.</p>
+        <p class="pnote">Up to 4 players. The host's time trial race, map and weather are used; everyone starts together from a countdown. You see each other live and can bump into each other; everyone has their own traffic. Fastest time to the line wins.</p>
       </div>
       <div class="pickh">Mode</div><div class="chips" id="lvl"></div><div class="pickh" id="ttch">Time trial race</div><div class="chips" id="ttc"></div>
       <div class="pickh">Map</div><div class="chips" id="maps"></div>
@@ -8046,7 +8046,7 @@ function signTex(a,b){
    and steps it back up when there is steady headroom (with a lock so it never flip-flops).
    ================================================================================================== */
 const GFX=[
-  {n:'Low',pp:0,sh:0,shR:0,pr:1.25,ss:1,view:1.2,imp:520,wood:620,road:0,grass:0,msaa:0,aa:1,bloom:0,det:70,ao:0,shafts:0,flare:0,clouds:2,vol:0,skyRes:128,skyRate:.25},
+  {n:'Low',pp:0,sh:0,shR:0,pr:1.4,ss:1,view:1.2,imp:520,wood:620,road:0,grass:0,msaa:0,aa:1,bloom:0,det:70,ao:0,shafts:0,flare:0,clouds:2,vol:0,skyRes:128,skyRate:.25},
   {n:'Medium',pp:1,sh:1536,shR:2,pr:1.5,ss:1,view:1.55,imp:820,wood:900,road:1,grass:1,msaa:4,aa:0,bloom:1,det:120,ao:1,shafts:16,flare:2,clouds:3,vol:10,skyRes:256,skyRate:.5},
   {n:'High',pp:1,sh:2048,shR:3,pr:1.75,ss:1.15,view:1.8,imp:1000,wood:1150,road:1,grass:2,msaa:4,aa:0,bloom:1,det:170,ao:2,shafts:32,flare:3,clouds:4,vol:16,skyRes:512,skyRate:1},
   {n:'Ultra',pp:2,sh:4096,shR:4,pr:2,ss:1.35,view:2,imp:1150,wood:1300,road:1,grass:2,msaa:4,aa:0,bloom:1,det:230,ao:3,shafts:48,flare:4,clouds:4,vol:20,skyRes:512,skyRate:2}];
@@ -8056,10 +8056,10 @@ const isPhone=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(nav
 // old saves had three tiers (0 Fast, 1 Balanced, 2 Ultra): Ultra moves to the new Ultra (3)
 if(store('cc-gfxv')!=='4'){if(store('cc-gfx')==='2')store('cc-gfx','3');store('cc-gfxv','4')}
 const gfx={sel:['auto','0','1','2','3'].includes(store('cc-gfx'))?store('cc-gfx'):'auto',q:1,rs:1,acc:0,n:0,low:0,hi:0,lock:0,raised:0,up:0,qT:-99,qlock:0,maxQ:isPhone?2:3};
-function gfxStart(){return isPhone||(navigator.hardwareConcurrency||4)<=4?0:1} // Auto starts smooth and climbs when there is headroom
+function gfxStart(){return 1} // Auto starts smooth and climbs when there is headroom
 gfx.q=gfx.sel==='auto'?gfxStart():+gfx.sel;
 const TMO=[['0','Filmic','punchy'],['1','Natural','soft highlights']];let tmo=store('cc-tmo')==='1'?1:0;
-function pixRatio(){const G=gfxEff(),d=devicePixelRatio||1,cap=isPhone?Math.min(G.pr,1.5):G.pr,base=Math.min(Math.max(d,isPhone?1:(G.ss||1)),cap);return Math.max(.75,Math.max(Math.min(d,1),base*gfx.rs)*SET.rs)} // native resolution or better; 1x screens are supersampled
+function pixRatio(){const G=gfxEff(),d=devicePixelRatio||1,cap=G.pr,base=Math.min(Math.max(d,isPhone?1:(G.ss||1)),cap);return Math.max(.75,Math.max(Math.min(d,1),base*gfx.rs)*SET.rs)} // native resolution or better; 1x screens are supersampled
 function applyGfx(){
   if(!R)return;const G=gfxEff(),T=THREE,s=R.sun.shadow;
   R.pp.conf({msaa:G.msaa,aa:G.aa,bloom:G.bloom,tmo,ao:G.ao,shafts:G.shafts,flare:G.flare});
@@ -8077,7 +8077,7 @@ function applyGfx(){
 function gfxTick(rdt){
   if(state!=='play'||rdt>.25||!R)return;gfx.acc+=rdt;gfx.n++;if(gfx.acc<1)return;
   const fps=gfx.n/gfx.acc;gfx.acc=0;gfx.n=0;gfx.lock=Math.max(0,(gfx.lock||0)-1);
-  if(fps<47){gfx.hi=0;gfx.up=0;if(gfx.raised>0&&gfx.raised<12)gfx.lock=120;gfx.raised=0;
+  if(fps<(isPhone?38:47)){gfx.hi=0; // phones look fine at 40 fps: only step down when they really strugglegfx.up=0;if(gfx.raised>0&&gfx.raised<12)gfx.lock=120;gfx.raised=0;
     if(gfx.rs>.82){gfx.rs=Math.max(.8,gfx.rs-(fps<35?.12:.06));size3D()}
     else if(gfx.sel==='auto'&&gfx.q>0&&++gfx.low>=(fps<35?1:2)){if(performance.now()/1000-gfx.qT<25)gfx.qlock=1; // it was just raised and could not hold: stay down
       gfx.q--;gfx.low=0;gfx.rs=.9;applyGfx();pop('Graphics: '+GFX[gfx.q].n+' for a smoother ride','#9fd0ff')}}
@@ -12501,6 +12501,7 @@ let fpsN=0,fpsT=0;
    ================================================================================================== */
 const NET={on:false,host:false,peer:null,code:'',id:'',hc:null,peers:new Map(),rs:null,nx:0,stT:0,status:'',seq:0,
   name:(store('cc-name')||'').slice(0,14)||'Driver '+Math.floor(100+Math.random()*900)};
+const hNow=()=>performance.now()+(NET.off||0); // the host's clock: every player's GO happens at the same moment
 const NETCD=4,NETLANES=[1,2,0,3],NETCOL=['#ffd23a','#6fe3ff','#ff7ad9','#9dff6a'];
 function netOpts(){const o={debug:0};try{const q=new URL(location.href).searchParams.get('peer');if(q){const [h,p]=q.split(':');o.host=h;o.port=+p||9000;o.path='/';o.secure=location.protocol==='https:'&&h!=='localhost';if(h==='localhost')o.config={iceServers:[]}}}catch(e){}return o}
 const netMe=()=>({name:NET.name,car:carI,tune:getTune(carI)});
@@ -12534,7 +12535,8 @@ function netJoin(code){
   pr.on('error',e=>{netStatus(e.type==='peer-unavailable'?'No room with code '+code+'. Check the code and try again.':'Online error: '+(e.type||e.message||e));if(e.type==='peer-unavailable')netLeave(true,1)});
   pr.on('open',()=>{
     const c=NET.hc=pr.connect('cnc-'+code,{reliable:true,serialization:'json'});
-    c.on('open',()=>{netStatus('Connected. Waiting for the host to start.');c.send(Object.assign({t:'hello'},netMe()))});
+    c.on('open',()=>{netStatus('Connected. Waiting for the host to start.');c.send(Object.assign({t:'hello'},netMe()));NET.cs=[];
+      const ping=()=>{if(NET.hc===c&&c.open)try{c.send({t:'ping',c:performance.now()})}catch(e){}};for(const d of [0,250,500,800])setTimeout(ping,d);clearInterval(NET.pingI);NET.pingI=setInterval(ping,1500)});
     c.on('data',m=>netRecv(m,null));
     c.on('close',()=>{if(NET.hc===c){pop('The host left','#ff9a7a');netLeave(true);netStatus('The host closed the room.')}});
   });
@@ -12543,7 +12545,7 @@ function netLeave(quiet,keepStatus){
   try{if(NET.on)netSend({t:'bye'})}catch(e){}
   for(const p of NET.peers.values())netDrop(p);
   try{if(NET.peer)NET.peer.destroy()}catch(e){}
-  Object.assign(NET,{on:false,host:false,peer:null,hc:null,code:'',id:'',rs:null});NET.peers=new Map();
+  clearInterval(NET.pingI);Object.assign(NET,{on:false,host:false,peer:null,hc:null,code:'',id:'',rs:null,off:0,cs:[]});NET.peers=new Map();
   if(!keepStatus)netStatus(quiet?'':'Left the room.');
 }
 function netDrop(p){if(p.mesh){freeMesh(p.mesh);p.mesh=null}if(p.tag){R.sc.remove(p.tag);p.tag=null}}
@@ -12558,8 +12560,10 @@ function netRecv(m,from){
     if(m.t==='hello'||m.t==='me'){from.name=String(m.name||'Friend').slice(0,14);from.car=clamp(+m.car|0,0,CARS.length-1);from.tune=m.tune||null;from.built=null;netRoster();netUI();if(m.t==='hello'){pop(from.name+' joined','#7cf0a0');sayMenu(from.name+' joined the room!')}return}
     if(m.t==='again'){from.again=1;netUI();if(state!=='play')sayMenu(from.name+' wants a rematch! Hit Drive to start.');else pop(from.name+' wants a rematch','#ffd23a');return}
     if(m.t==='bye'){netGone(from.id);return}
+    if(m.t==='ping'){try{from.conn.send({t:'pong',c:m.c,h:performance.now()})}catch(e){}return}
     for(const p of NET.peers.values())if(p!==from&&p.conn&&p.conn.open)try{p.conn.send(m)}catch(e){}
   }
+  if(m.t==='pong'){const now=performance.now(),rtt=now-m.c;NET.cs=(NET.cs||[]).concat([{rtt,off:m.h+rtt/2-now}]).slice(-10);const b=NET.cs.reduce((a,q)=>q.rtt<a.rtt?q:a);NET.off=b.off;NET.rtt=b.rtt;return}
   if(m.t==='full'){netStatus('That room is full (4 players).');netLeave(true,1);return}
   if(m.t==='roster'){NET.id=m.you;const seen=new Set();
     for(const q of m.pl){if(q.id===NET.id)continue;seen.add(q.id);let p=NET.peers.get(q.id);if(!p){p={id:q.id,smp:[],fin:null,dnf:false};NET.peers.set(q.id,p)}
@@ -12569,14 +12573,14 @@ function netRecv(m,from){
   if(m.t==='left'){const p=NET.peers.get(m.who);if(p){netDrop(p);NET.peers.delete(m.who);pop(p.name+' left','#ff9a7a');netUI();netResults()}return}
   if(m.t==='start'){if(!NET.host)netBegin(m);return}
   const p=NET.peers.get(m.id);if(!p)return;
-  if(m.t==='st'){if(!NET.rs||m.seq!==NET.rs.seq)return;p.smp.push(m);if(p.smp.length>40)p.smp.shift();p.last=performance.now();return}
+  if(m.t==='st'){if(!NET.rs||m.seq!==NET.rs.seq)return;const ls=p.smp[p.smp.length-1];if(ls&&m.ht<ls.ht)return;p.smp.push(m);if(p.smp.length>10)p.smp.shift();p.last=performance.now();return}
   if(m.t==='fin'){if(NET.rs&&m.seq===NET.rs.seq){p.fin=+m.time;p.dnf=false;if(state==='play')pop(p.name+' finished '+fmtT(p.fin),'#fff');netResults()}return}
   if(m.t==='dnf'){if(NET.rs&&m.seq===NET.rs.seq){p.dnf=true;if(state==='play')pop(p.name+' is out!','#7cf0a0');netResults()}return}
 }
 function sayMenu(t){const el=$('mtip');if(el)el.textContent=t;netUI()}
 function netStart(){ // host: everyone goes
   if(!NET.host)return;
-  const m={t:'start',seq:++NET.seq,k:ttcK,map:mapK,wx:WX.sel,order:['H',...NET.peers.keys()]};
+  const m={t:'start',seq:++NET.seq,k:ttcK,map:mapK,wx:WX.sel,order:['H',...NET.peers.keys()],goAt:performance.now()+6000}; // GO in 6 s on the host's clock: time for everyone to load the map
   for(const p of NET.peers.values())p.again=0;netSend(m);netBegin(m);
 }
 function netBegin(m){
@@ -12590,35 +12594,36 @@ function netBegin(m){
   for(const p of NET.peers.values()){p.smp=[];p.fin=null;p.dnf=false}
   const slot=Math.max(0,(m.order||[]).indexOf(NET.id)),ln=NETLANES[slot%4];
   P.lane=car.split?clamp(ln*2,0,laneMax()):ln;P.x=P.tx=lc(ln);
-  NET.rs={seq:m.seq,t:-NETCD,go:false,cn:9,sent:false,my:null,n:(m.order||[]).length};
+  NET.rs={seq:m.seq,goAt:m.goAt||hNow()+NETCD*1000,t:-NETCD,go:false,cn:9,sent:false,my:null,n:(m.order||[]).length};
   traffic=traffic.filter(c=>c.z>P.z+60); // a clean grid
-  say('Online race! Hold on for the countdown, then floor it. Fastest time to the line wins.',1,true);
+  say('Online race! Wait for the countdown, then floor it. First to the line wins, and watch out, they can bump you!',1,true);
 }
 const netRacing=()=>!!(NET.rs&&NET.rs.go&&state==='play');
 function netTick(dt){
   const rs=NET.rs;if(!NET.on||!rs||state!=='play')return;
-  rs.t+=dt;
+  rs.t=(hNow()-rs.goAt)/1000; // real time since the shared GO
   if(!rs.go){ // the countdown: you can rev, but the car stays on the line
     P.v=0;P.vw=Math.min(P.vw,0);P.z=0;P.x+=(P.tx-P.x)*Math.min(1,dt*8);
     const n=Math.ceil(-rs.t);if(n!==rs.cn&&n<=3){rs.cn=n;if(n>0){pop(String(n),'#ffd23a');clunk()}}
     if(rs.t>=0){rs.go=true;pop('GO!','#7cf0a0');say('GO GO GO!',1,true)}
   }
-  NET.stT-=dt;if(NET.stT<=0){NET.stT=1/15;netSend({t:'st',seq:rs.seq,rt:+rs.t.toFixed(3),z:+P.z.toFixed(2),x:+P.x.toFixed(2),v:+P.v.toFixed(2),lv:+(P.lv||0).toFixed(2),yaw:+((P.yaw||0)+(P.hd||0)).toFixed(3),b:P.brk>.2?1:0})}
+  if(rs.go)for(const p of NET.peers.values()){const g=p.gp;if(!g)continue; // other players are solid: bump into them and you both feel it
+    const o=p.co||(p.co={});Object.assign(o,{x:g.x,z:g.z,v:g.v,lv:g.lv,l:p.gl||4.6,w:p.gw||1.85,wreck:false,chase:0});if(hit(P,o)){crunch(o);if(state!=='play')return}}
+  NET.stT-=dt;if(NET.stT<=0){NET.stT=1/20;netSend({t:'st',seq:rs.seq,ht:Math.round(hNow()),z:+P.z.toFixed(2),x:+P.x.toFixed(2),v:+P.v.toFixed(2),lv:+(P.lv||0).toFixed(2),yaw:+((P.yaw||0)+(P.hd||0)).toFixed(3),b:P.brk>.2?1:0})}
 }
-function netPose(p){ // where a friend was at this same race time (a quarter second back, so there are samples on both sides)
-  const s=p.smp;if(!s.length||!NET.rs)return null;const tt0=NET.rs.t-.25;
-  if(performance.now()-(p.last||0)>4000&&!(p.fin>0))return null;
-  let a=s[0],b=null;for(const q of s){if(q.rt<=tt0)a=q;else{b=q;break}}
-  if(!b){const k=clamp(tt0-a.rt,0,.5);return {x:a.x,z:a.z+a.v*k,v:a.v,lv:a.lv,yaw:a.yaw,b:a.b}}
-  if(tt0<a.rt)return {x:a.x,z:a.z,v:a.v,lv:a.lv,yaw:a.yaw,b:a.b};
-  const k=clamp((tt0-a.rt)/Math.max(.001,b.rt-a.rt),0,1),L=(u,v)=>u+(v-u)*k;
-  return {x:L(a.x,b.x),z:L(a.z,b.z),v:L(a.v,b.v),lv:L(a.lv,b.lv),yaw:L(a.yaw,b.yaw),b:k<.5?a.b:b.b};
+function netPose(p,dt){ // where a friend is right now: their latest report, moved on by their speed for the time it took to arrive, smoothed
+  const s=p.smp[p.smp.length-1];if(!s||!NET.rs)return null;const now=hNow();
+  if(now-s.ht>3000)return null;
+  const ex=clamp((now-s.ht)/1000,0,.5),tz=s.z+s.v*ex,tx=s.x+(s.lv||0)*ex*.6;
+  if(p.pz===undefined||Math.abs(tz-p.pz)>30||p.pseq!==NET.rs.seq){p.pz=tz;p.px=tx;p.pseq=NET.rs.seq}
+  else{p.pz+=s.v*dt;p.pz+=(tz-p.pz)*Math.min(1,dt*10);p.px+=(tx-p.px)*Math.min(1,dt*12)}
+  return {x:p.px,z:p.pz,v:s.v,lv:s.lv||0,yaw:s.yaw||0,b:s.b};
 }
 function netGhosts(){const o=[];if(!NET.rs)return o;for(const p of NET.peers.values()){const g=p.gp;if(g)o.push(g)}return o}
 function netRender(dt){
   const show=NET.on&&NET.rs&&(state==='play'||state==='crash'||state==='over'||state==='photo');let i=0;
   for(const p of NET.peers.values()){i++;
-    const g=show?netPose(p):null;p.gp=g;
+    const g=show?netPose(p,dt||0):null;p.gp=g;
     if(!g){if(p.mesh)p.mesh.visible=false;if(p.tag)p.tag.visible=false;continue}
     if(!p.mesh){try{const b=p.built||(p.built=build(p.car,p.tune||undefined));p.mesh=carMesh(b.draw,b.col,b.w,b.l,meshOpts(b));p.gl=b.l;p.gw=b.w}catch(e){const b=build(0);p.built=b;p.mesh=carMesh(b.draw,b.col,b.w,b.l,meshOpts(b));p.gl=b.l;p.gw=b.w}R.sc.add(p.mesh)}
     if(!p.tag){const col=NETCOL[i%4],nm=p.name;p.tag=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(256,64,(x)=>{x.font='700 30px sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.8)';x.strokeText(nm,128,32);x.fillStyle=col;x.fillText(nm,128,32);x.beginPath();x.moveTo(112,44);x.lineTo(144,44);x.lineTo(128,60);x.closePath();x.fill()}),depthTest:false,transparent:true,fog:false}));
@@ -12645,7 +12650,7 @@ function netHud(y){
 }
 function netOver(why){ // your run ended: tell the others your time (or that you're out) and show the standings
   const rs=NET.rs;if(!NET.on||!rs||rs.sent)return;rs.sent=true;
-  if(tt.done&&rs.go){rs.my=Math.max(.01,rs.t);netSend({t:'fin',seq:rs.seq,time:+rs.my.toFixed(3)})}else{rs.dnf=true;netSend({t:'dnf',seq:rs.seq})}
+  if(tt.done&&rs.go){rs.my=Math.max(.01,(hNow()-rs.goAt)/1000);netSend({t:'fin',seq:rs.seq,time:+rs.my.toFixed(3)})}else{rs.dnf=true;netSend({t:'dnf',seq:rs.seq})}
   netResults();
 }
 function netResults(){
