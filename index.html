@@ -5845,7 +5845,7 @@ function buildOpts(){
   $('maps').innerHTML=[['night','Night'],['day','Day'],['coast','Coast sunset'],['city','Neon city'],['pass','Mountain pass'],['desert','Desert'],['snow','Snowy forest']].map(([k,n])=>`<button class="chip${k===mapK?' sel':''}" data-k="${k}" tabindex="-1">${n}</button>`).join('');
   for(const b of $('maps').children)b.onclick=()=>{mapK=b.dataset.k;store('cc-map',mapK);applyMap();buildOpts()};
   $('gfx').innerHTML=[['auto','Auto',GFX[gfx.q].n],['0','Low','smoothest'],['1','Medium','glow, shadows'],['2','High','sharp, MSAA'],['3','Ultra','everything']].map(([k,n,s])=>`<button class="chip${k===gfx.sel?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${s}</small></button>`).join('');
-  for(const b of $('gfx').children)b.onclick=()=>{gfx.sel=b.dataset.k;store('cc-gfx',gfx.sel);gfx.q=gfx.sel==='auto'?(isPhone?1:2):+gfx.sel;gfx.rs=1;gfx.low=0;applyGfx();buildOpts()};
+  for(const b of $('gfx').children)b.onclick=()=>{gfx.sel=b.dataset.k;store('cc-gfx',gfx.sel);gfx.q=gfx.sel==='auto'?gfxStart():+gfx.sel;gfx.rs=1;gfx.low=0;applyGfx();buildOpts()};
   $('aids').innerHTML=[['abs',AS.abs,'ABS',AS.abs?'on':'off'],['tc',AS.tc!=='off','Traction',AS.tc==='auto'?'auto gearbox':AS.tc],['esc',AS.esc,'Stability',AS.esc?'on':'off']]
     .map(([k,on,n,sm])=>`<button class="chip${on?' sel':''}" data-k="${k}" tabindex="-1">${n}<small>${sm}</small></button>`).join('');
   for(const b of $('aids').children)b.onclick=()=>{const k=b.dataset.k;if(k==='abs'){AS.abs=!AS.abs;store('cc-abs',AS.abs?'1':'0')}
@@ -8047,18 +8047,19 @@ function signTex(a,b){
    ================================================================================================== */
 const GFX=[
   {n:'Low',pp:0,sh:0,shR:0,pr:1.25,ss:1,view:1.2,imp:520,wood:620,road:0,grass:0,msaa:0,aa:1,bloom:0,det:70,ao:0,shafts:0,flare:0,clouds:2,vol:0,skyRes:128,skyRate:.25},
-  {n:'Medium',pp:1,sh:2048,shR:2,pr:1.75,ss:1.15,view:1.55,imp:820,wood:900,road:1,grass:1,msaa:4,aa:0,bloom:1,det:120,ao:1,shafts:16,flare:2,clouds:3,vol:10,skyRes:256,skyRate:.5},
-  {n:'High',pp:1,sh:3072,shR:3,pr:2,ss:1.35,view:1.8,imp:1000,wood:1150,road:1,grass:2,msaa:4,aa:0,bloom:1,det:170,ao:2,shafts:32,flare:3,clouds:4,vol:16,skyRes:512,skyRate:1},
-  {n:'Ultra',pp:2,sh:4096,shR:4,pr:2.25,ss:1.6,view:2,imp:1150,wood:1300,road:1,grass:2,msaa:4,aa:0,bloom:1,det:230,ao:3,shafts:48,flare:4,clouds:4,vol:20,skyRes:512,skyRate:2}];
+  {n:'Medium',pp:1,sh:1536,shR:2,pr:1.5,ss:1,view:1.55,imp:820,wood:900,road:1,grass:1,msaa:4,aa:0,bloom:1,det:120,ao:1,shafts:16,flare:2,clouds:3,vol:10,skyRes:256,skyRate:.5},
+  {n:'High',pp:1,sh:2048,shR:3,pr:1.75,ss:1.15,view:1.8,imp:1000,wood:1150,road:1,grass:2,msaa:4,aa:0,bloom:1,det:170,ao:2,shafts:32,flare:3,clouds:4,vol:16,skyRes:512,skyRate:1},
+  {n:'Ultra',pp:2,sh:4096,shR:4,pr:2,ss:1.35,view:2,imp:1150,wood:1300,road:1,grass:2,msaa:4,aa:0,bloom:1,det:230,ao:3,shafts:48,flare:4,clouds:4,vol:20,skyRes:512,skyRate:2}];
 // what the levels change: ao 0 off / 1 quarter-res 6 samples / 2 half-res 8 / 3 half-res 12; shafts: radial samples;
 // flare: lens-flare ghosts; clouds: noise octaves in the sky; skyRes: sky cube size; skyRate: sky faces redrawn per frame
 const isPhone=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);
 // old saves had three tiers (0 Fast, 1 Balanced, 2 Ultra): Ultra moves to the new Ultra (3)
 if(store('cc-gfxv')!=='4'){if(store('cc-gfx')==='2')store('cc-gfx','3');store('cc-gfxv','4')}
 const gfx={sel:['auto','0','1','2','3'].includes(store('cc-gfx'))?store('cc-gfx'):'auto',q:1,rs:1,acc:0,n:0,low:0,hi:0,lock:0,raised:0,up:0,qT:-99,qlock:0,maxQ:isPhone?2:3};
-gfx.q=gfx.sel==='auto'?(isPhone?1:2):+gfx.sel;
+function gfxStart(){return isPhone||(navigator.hardwareConcurrency||4)<=4?0:1} // Auto starts smooth and climbs when there is headroom
+gfx.q=gfx.sel==='auto'?gfxStart():+gfx.sel;
 const TMO=[['0','Filmic','punchy'],['1','Natural','soft highlights']];let tmo=store('cc-tmo')==='1'?1:0;
-function pixRatio(){const G=gfxEff(),d=devicePixelRatio||1,cap=isPhone?Math.min(G.pr,2):G.pr,base=Math.min(Math.max(d,isPhone?1:(G.ss||1)),cap);return Math.max(.75,Math.max(Math.min(d,1),base*gfx.rs)*SET.rs)} // native resolution or better; 1x screens are supersampled
+function pixRatio(){const G=gfxEff(),d=devicePixelRatio||1,cap=isPhone?Math.min(G.pr,1.5):G.pr,base=Math.min(Math.max(d,isPhone?1:(G.ss||1)),cap);return Math.max(.75,Math.max(Math.min(d,1),base*gfx.rs)*SET.rs)} // native resolution or better; 1x screens are supersampled
 function applyGfx(){
   if(!R)return;const G=gfxEff(),T=THREE,s=R.sun.shadow;
   R.pp.conf({msaa:G.msaa,aa:G.aa,bloom:G.bloom,tmo,ao:G.ao,shafts:G.shafts,flare:G.flare});
@@ -8077,11 +8078,11 @@ function gfxTick(rdt){
   if(state!=='play'||rdt>.25||!R)return;gfx.acc+=rdt;gfx.n++;if(gfx.acc<1)return;
   const fps=gfx.n/gfx.acc;gfx.acc=0;gfx.n=0;gfx.lock=Math.max(0,(gfx.lock||0)-1);
   if(fps<47){gfx.hi=0;gfx.up=0;if(gfx.raised>0&&gfx.raised<12)gfx.lock=120;gfx.raised=0;
-    if(gfx.rs>.87){gfx.rs=Math.max(.85,gfx.rs-(fps<35?.08:.05));size3D()}
-    else if(gfx.sel==='auto'&&gfx.q>0&&++gfx.low>=4){if(performance.now()/1000-gfx.qT<25)gfx.qlock=1; // it was just raised and could not hold: stay down
+    if(gfx.rs>.82){gfx.rs=Math.max(.8,gfx.rs-(fps<35?.12:.06));size3D()}
+    else if(gfx.sel==='auto'&&gfx.q>0&&++gfx.low>=(fps<35?1:2)){if(performance.now()/1000-gfx.qT<25)gfx.qlock=1; // it was just raised and could not hold: stay down
       gfx.q--;gfx.low=0;gfx.rs=.9;applyGfx();pop('Graphics: '+GFX[gfx.q].n+' for a smoother ride','#9fd0ff')}}
   else if(fps>57){gfx.low=0;if(gfx.raised>0)gfx.raised++;if(gfx.rs<1&&!gfx.lock&&++gfx.hi>=6){gfx.hi=0;gfx.rs=Math.min(1,gfx.rs+.06);gfx.raised=1;size3D()}
-    else if(gfx.rs>=1&&gfx.sel==='auto'&&gfx.q<gfx.maxQ&&!gfx.qlock&&!gfx.lock&&++gfx.up>=12){gfx.up=0;gfx.q++;gfx.qT=performance.now()/1000;gfx.rs=.94;applyGfx()}}
+    else if(gfx.rs>=1&&gfx.sel==='auto'&&gfx.q<gfx.maxQ&&!gfx.qlock&&!gfx.lock&&++gfx.up>=8){gfx.up=0;gfx.q++;gfx.qT=performance.now()/1000;gfx.rs=.94;applyGfx()}}
   else{gfx.low=0;gfx.hi=0;gfx.up=0}
 }
 /* ==================================================================================================
