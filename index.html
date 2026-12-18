@@ -12092,7 +12092,7 @@ const SAMP_G=${SAMP_G};
 class EngP extends AudioWorkletProcessor{
   constructor(){super();this.e=null;this.g=1;this.r=0;this.t=0;this.thr=0;this.f=false;this.v=false;this.sd=null;this.cfg=null;
     this.port.onmessage=m=>{const d=m.data;if(d.samp)this.sd=d.samp;if(d.samp6)this.sd6=d.samp6;if(d.cfg)this.cfg=d.cfg;
-      if(d.cfg||(d.samp||d.samp6)&&this.cfg){const c=this.cfg,bk=c.samp===6?this.sd6:this.sd;if(c.samp&&bk){this.e=makeSampEngine(sampleRate,bk,c.lim);this.g=SAMP_G}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
+      if(d.cfg||(d.samp||d.samp6)&&this.cfg){const c=this.cfg,bk=c.samp===6?this.sd6:this.sd;if(c.samp&&bk){this.e=makeSampEngine(sampleRate,bk,c.lim);this.g=SAMP_G*(c.samp===6?1.6:1)}else{this.e=makeEngine(sampleRate,c);this.g=engineNorm(sampleRate,c)}}
       if(d.st){this.t=d.st[0];this.thr=d.st[1];this.f=d.st[2];this.v=d.st[3]}if(d.pop&&this.e)this.e.pop(d.pop[0],d.pop[1]);if(d.blip&&this.e&&this.e.blip)this.e.blip()}}
   process(i,o){const out=o[0][0];if(!this.e){out.fill(0);return true}
     this.r+=(this.t-this.r)*.3;this.e.render(out,this.r,this.thr,this.f,this.v);const g=this.g;for(let k=0;k<out.length;k++)out[k]*=g;return true}
@@ -12133,7 +12133,7 @@ const useSamp=c=>!!(c.samp===6?SAMP6:c.samp&&SAMP),sampOf=c=>c.samp===6?SAMP6:SA
 let revSrc=null;
 function revEngine(){
   audioInit();if(!ac)return;try{ac.resume&&ac.resume()}catch(e){}
-  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,sampOf(cfg),sampLim(cfg)):makeEngine(sr,cfg),g=sm?SAMP_G:engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
+  const sr=ac.sampleRate,cfg=sndCfg(),sm=useSamp(cfg),e=sm?makeSampEngine(sr,sampOf(cfg),sampLim(cfg)):makeEngine(sr,cfg),g=sm?SAMP_G*(cfg.samp===6?1.6:1):engineNorm(sr,cfg),T=3.4,N=Math.round(sr*T),B=256,buf=ac.createBuffer(1,N,sr),d=buf.getChannelData(0),o=new Float32Array(B);
   const idle=sm?912:cfg.dsl?700:850,top=(car.lim||7000)*.94;let rpm=idle,popd=0;
   for(let i=0;i<N;i+=B){const t=i/sr,on=t>.7&&t<1.55;
     rpm+=on?(top-rpm)*Math.min(1,B/sr*(rpm<top*.6?3.2:2.4)):(idle-rpm)*Math.min(1,B/sr*1.6);
@@ -12149,7 +12149,7 @@ function drawSnd(){const el=$('tsnd');if(!el)return;const b=build(carI),v8=b.snd
 function setEngine(){
   if(!ac)return;
   if(engN)engN.port.postMessage({cfg:sndCfg()});
-  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,sampOf(c),sampLim(c));engG=SAMP_G}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
+  else{const c=sndCfg();if(useSamp(c)){eng6=makeSampEngine(ac.sampleRate,sampOf(c),sampLim(c));engG=SAMP_G*(c.samp===6?1.6:1)}else{eng6=makeEngine(ac.sampleRate,c);engG=engineNorm(ac.sampleRate,c)}}
 }
 function engPop(a,n){if(engN)engN.port.postMessage({pop:[a,n]});else if(eng6)eng6.pop(a,n)}
 function startEngineNode(){
@@ -12288,7 +12288,7 @@ function audio(){
     const vr=clamp((sir.pd-d)/dt,-60,60);sir.pd=d;sir.vr=(sir.vr||0)*.9+vr*.1;const dop=343/(343-sir.vr);
     sir.o1.frequency.setTargetAtTime(f*dop,t,sir.mode===2?.004:.012);sir.o2.frequency.setTargetAtTime(f*dop,t,sir.mode===2?.004:.012);
     const cl=clamp(1-d/300,0,1),inC=view==='fp'&&!car.bike;
-    sirG.gain.setTargetAtTime(son?(.015+.08*cl*cl)*(inC?.6:1):0,t,.08);
+    sirG.gain.setTargetAtTime(son?(.007+.035*cl*cl)*(inC?.6:1):0,t,.08); // sirens about half as loud
     sir.air.frequency.setTargetAtTime((1200+9000*cl*cl)*(inC?.45:1),t,.1);
     sir.eg.gain.setTargetAtTime(.08+.25*(1-cl),t,.2);
     if(sir.pan)sir.pan.pan.setTargetAtTime(clamp((chase.nx||0)/14,-.75,.75),t,.1)}
